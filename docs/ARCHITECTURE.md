@@ -1,0 +1,23 @@
+# 구조와 경계
+
+루트의 SafeAreaProvider와 ThemeProvider가 폰트와 로컬 설정을 준비한다. 로딩 중 로고를 표시하며 폰트 실패 시 시스템 글꼴로 진행한다. Stack.Protected가 개발 빌드에서 명시적으로 선택한 미리보기만 탭에 허용한다. app/(tabs)/index.tsx가 /를 단독 소유한다.
+
+화면은 features에서 구성하고 라우트 파일은 화면을 다시 내보낸다. 공통 UI는 components에 둔다. 설정은 brand.json과 package.json의 버전을 app.config.ts가 읽는다. AsyncStorage에는 days.theme만 기록한다. SecureSessionStore는 향후 네이티브 보안 저장소와 Web 세션 정책을 분리할 계약이다.
+
+## 후속 데이터 흐름
+
+화면 → 기능별 유스케이스 → 계정 단위 저장소 → SQLite 또는 Supabase/PostgreSQL 어댑터 순으로 연결할 계획이다. CalendarSource가 개인·Google·공유 원본을 구분한다. CalendarEvent, DDay, Task는 revision을 가지며 Reminder는 대상과 오프셋을 참조한다. UserPreferences, NotificationSettings, WidgetConfiguration은 서로 다른 수명과 공개 범위를 갖는다. src/types/domain.ts에서 모델을 확인한다.
+
+시각은 UTC와 IANA 시간대, 종일·기념일은 현지 달력 날짜로 구분한다. 종일 종료일은 배타적으로 해석한다. 날짜 경계, 윤년 및 포함 계산 규칙은 향후 공통 도메인에서 한 번 정의하고 화면·알림·SnapshotBuilder가 재사용한다. 저장 확정 후에만 변경 이벤트를 발행한다. [알림](NOTIFICATION_ARCHITECTURE.md)과 [위젯](WIDGET_ARCHITECTURE.md)은 src/services/contracts.ts의 계약으로 분리했다.
+
+## 링크 설계
+
+|대상|예정 경로|
+|---|---|
+|Today|/|
+|날짜별 월간 화면|/calendar?date=YYYY-MM-DD|
+|일정 상세·등록|/event/{id}, /event/new|
+|디데이 상세·등록|/dday/{id}, /dday/new|
+|할 일 상세|/task/{id}|
+
+앱 스킴 days와 허용된 웹 호스트에서 들어온 링크, 푸시 응답, 위젯 탭을 단일 Destination으로 정규화한다. 고정 경로 new를 ID보다 먼저 판별하고 날짜, ID, 허용 경로를 검증한다. 세션 복원 전에는 목적지 하나만 임시 보관한다. 인증 후 계정과 리소스 접근 권한을 다시 확인하고 중복 클릭을 제거한다. 접근 불가·삭제 대상은 Today로 복귀한다. 계정 변경 시 보류 링크를 폐기한다. 상세·등록 경로와 실제 핸들러는 후속 범위다.

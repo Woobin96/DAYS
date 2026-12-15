@@ -1,0 +1,9 @@
+{
+  "name": "DAYS",
+  "korean": "데이즈",
+  "slogan": "나의 모든 순간을 기록하다.",
+  "zone": "Asia/Seoul",
+  "identifier": "com.woobin96.days",
+  "scheme": "days",
+  "midnight": "#121418"
+}
