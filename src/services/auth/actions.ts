@@ -2,13 +2,8 @@ import { Platform } from "react-native";
 import { openAuthSessionAsync } from "expo-web-browser";
 import { recoveryClient, redirect, supabase, forgetRecovery } from "./client";
 import { singleExchange, type Fields } from "./policy";
-export type Account = {
-  id: string;
-  email: string;
-  nickname: string;
-  provider: string;
-  avatar_url: string | null;
-};
+import type { UserProfile } from "@/types/domain";
+export type Account = UserProfile;
 export async function currentAccount(
   isCurrent: () => boolean,
 ): Promise<Account | null> {

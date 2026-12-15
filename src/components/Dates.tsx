@@ -4,14 +4,22 @@ import { dateLayout, weekdays } from "@/utils/dates";
 import brand from "@/constants/brand.json";
 import { useTheme } from "@/theme";
 import { AppText, AppIconButton, Row } from "./index";
-export function Dates({ monthly = false }: { monthly?: boolean }) {
+export function Dates({
+  monthly = false,
+  selectedDate,
+}: {
+  monthly?: boolean;
+  selectedDate?: string;
+}) {
   const { colors } = useTheme();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(timer);
   }, []);
-  const { year, month, day, weekday, week, grid } = dateLayout(now, brand.zone);
+  const { year, month, day, weekday, week, grid } = selectedDate
+    ? dateLayout(new Date(selectedDate + "T00:00:00Z"), "UTC")
+    : dateLayout(now, brand.zone);
   const { width } = useWindowDimensions();
   const cell = Math.max(36, Math.floor(Math.min(width - 48, 572) / 7));
   return (

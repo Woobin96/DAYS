@@ -1,11 +1,30 @@
 import type { Mode } from "../storage/preferences";
-type Entity = { id: string; revision: number };
+export type UserProfile = {
+  id: string;
+  email: string;
+  nickname: string;
+  provider: string;
+  avatar_url: string | null;
+};
+export type Accent = "primary" | "blue" | "success" | "warning" | "error";
+type Entity = {
+  id: string;
+  userId: string;
+  revision: number;
+  createdAt?: string;
+  updatedAt?: string;
+  deletedAt?: string;
+  syncStatus?: "local" | "pending" | "synced" | "error";
+};
 export type CalendarSource = Entity & {
   kind: "personal" | "google" | "shared";
+  name?: string;
   zone: string;
 };
 export type CalendarEvent = Entity & {
   sourceId: string;
+  location?: string;
+  color?: Accent;
   title: string;
   startsAt: string;
   endsAt: string;
@@ -13,11 +32,18 @@ export type CalendarEvent = Entity & {
   allDay: boolean;
 };
 export type DDay = Entity & {
+  category?: string;
+  pinned?: boolean;
+  color?: Accent;
+  // Supplied by the shared D-Day service, never computed by the dashboard.
+  displayValue?: string;
   title: string;
   localDate: string;
   count: "down" | "inclusive";
 };
 export type Task = Entity & {
+  localDate?: string;
+  priority?: "normal" | "high";
   title: string;
   dueAt?: string;
   completed: boolean;
@@ -29,7 +55,18 @@ export type Reminder = Entity & {
   offsetMinutes: number;
   repeatRule?: string;
 };
-export type UserPreferences = { theme: Mode; zone: string; locale: string };
+export type UserPreferences = {
+  theme: Mode;
+  zone: string;
+  locale: string;
+  weekStartsOn?: 0 | 1;
+};
+export type DashboardSummary = {
+  featured: DDay | null;
+  events: CalendarEvent[];
+  tasks: Task[];
+  upcoming: CalendarEvent[];
+};
 export type NotificationSettings = {
   local: boolean;
   push: boolean;

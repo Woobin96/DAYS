@@ -1,41 +1,116 @@
-import { AppScreen, AppHeader, EmptySection } from "@/components";
-import { Dates } from "@/components/Dates";
-import { Featured } from "../dday/Featured";
-import brand from "@/constants/brand.json";
+import { View } from "react-native";
+import { useRouter } from "expo-router";
+import { AppScreen, AppText } from "@/components";
+import { dateLabel, greeting, shiftDay } from "@/utils/dates";
 import { useTheme } from "@/theme";
-import Feather from "@expo/vector-icons/Feather";
+import { useSession } from "../auth/Session";
+import { useTodayDashboard } from "./useTodayDashboard";
+import { Week } from "./Week";
+import { FeaturedCard } from "./FeaturedCard";
+import { Header, QuickAdd } from "./Controls";
+import { Heading, SectionData, Schedule, Tasks } from "./Sections";
+
 export default function Today() {
+  const { state } = useSession();
+  return <Dashboard key={state.account?.id ?? "preview"} />;
+}
+function Dashboard() {
   const { colors } = useTheme();
+  const router = useRouter();
+  const {
+    now,
+    today,
+    hour,
+    zone,
+    selected,
+    week,
+    pick,
+    events,
+    tasks,
+    toggleTask,
+    featured,
+    upcoming,
+    refresh,
+    refreshing,
+  } = useTodayDashboard();
+  const prefix = today === selected ? "오늘의 " : dateLabel(selected) + " ";
+  function calendar(date: string) {
+    router.navigate({ pathname: "/calendar", params: { date } });
+  }
   return (
-    <AppScreen>
-      <AppHeader
-        title={brand.name}
-        right={
-          <Feather
-            name="user"
-            accessibilityLabel="프로필"
-            size={22}
-            color={colors.muted}
-            style={{
-              backgroundColor: colors.surface,
-              padding: 12,
-              borderRadius: 24,
-            }}
-          />
-        }
-      />
-      <Dates />
-      <Featured />
-      <EmptySection
-        title="오늘의 일정"
-        icon="calendar"
-        message="오늘은 등록된 일정이 없어요."
-      />
-      <EmptySection
-        title="오늘의 할 일"
-        icon="check-square"
-        message="오늘은 등록된 할 일이 없어요."
-      />
+    <AppScreen
+      floating={<QuickAdd />}
+      onRefresh={refresh}
+      refreshing={refreshing}
+    >
+      <Header />
+      <View style={{ gap: 8 }}>
+        <AppText style={{ color: colors.muted }}>
+          {dateLabel(today, true)}
+        </AppText>
+        <AppText variant="h1" style={{ letterSpacing: -1 }}>
+          {greeting(hour)}
+        </AppText>
+        <Week
+          week={week}
+          selected={selected}
+          today={today}
+          data={events.data}
+          pick={pick}
+          calendar={() => calendar(selected)}
+        />
+      </View>
+      <SectionData result={featured}>
+        {(item) => <FeaturedCard item={item} />}
+      </SectionData>
+      <View>
+        <Heading
+          title={prefix + "일정"}
+          open={() => calendar(selected)}
+          hint="Calendar 열기"
+        />
+        <SectionData result={events}>
+          {(value) => (
+            <Schedule
+              key={selected}
+              events={value.byDate[selected] ?? []}
+              date={selected}
+              now={now}
+              zone={zone}
+              open={calendar}
+            />
+          )}
+        </SectionData>
+      </View>
+      <View>
+        <Heading
+          title={prefix + "할 일"}
+          open={() => router.navigate("/task")}
+          hint="Task 열기"
+        />
+        <SectionData result={tasks}>
+          {(rows) => <Tasks tasks={rows} onToggle={toggleTask} zone={zone} />}
+        </SectionData>
+      </View>
+      <View>
+        <Heading
+          title="다가오는 일정"
+          open={() => calendar(shiftDay(today, 1))}
+          hint="Calendar 열기"
+        />
+        <SectionData result={upcoming}>
+          {(rows) => (
+            <Schedule
+              events={rows}
+              date={today}
+              now={now}
+              zone={zone}
+              open={calendar}
+              upcoming
+            />
+          )}
+        </SectionData>
+      </View>
     </AppScreen>
   );
 }

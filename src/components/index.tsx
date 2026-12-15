@@ -2,6 +2,7 @@ import {
   View,
   Text,
   ScrollView,
+  RefreshControl,
   Pressable,
   TextInput,
   ActivityIndicator,
@@ -42,9 +43,15 @@ export function AppText({
 export function AppScreen({
   children,
   full = false,
+  onRefresh,
+  refreshing = false,
+  floating,
 }: {
   children: ReactNode;
   full?: boolean;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  floating?: ReactNode;
 }) {
   const { colors } = useTheme();
   return (
@@ -55,6 +62,16 @@ export function AppScreen({
       style={{ flex: 1, backgroundColor: colors.background }}
     >
       <ScrollView
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
+            />
+          ) : undefined
+        }
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1 }}
@@ -65,7 +82,7 @@ export function AppScreen({
             maxWidth: 620,
             alignSelf: "center",
             padding: 24,
-            paddingBottom: 48,
+            paddingBottom: floating ? 16 : 48,
             gap: 24,
             flexGrow: 1,
           }}
@@ -73,6 +90,7 @@ export function AppScreen({
           {children}
         </View>
       </ScrollView>
+      {floating}
     </SafeAreaView>
   );
 }

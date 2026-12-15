@@ -2,7 +2,7 @@
 
 나의 모든 순간을 기록하다.
 
-개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마 위에 Phase 01 인증 경로를 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
+개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마, Phase 01 인증에 Phase 02 Today 대시보드를 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
 
 ## 설치와 실행
 
@@ -32,6 +32,12 @@ npm.cmd run typecheck
 npm.cmd test
 ```
 
+## Today 둘러보기
+
+로그인 후 Today에서 날짜를 선택하거나 주간 스트립을 좌우로 밀어 이동합니다. 연월을 누르면 선택한 날짜의 Calendar가 열립니다. 오늘 버튼은 현재 날짜로 돌아옵니다. + 메뉴에서 등록 예정 항목을 확인할 수 있습니다.
+
+개발용 Preview에서는 예시 일정과 디데이, 할 일을 표시합니다. 체크 변경은 메모리에만 남습니다. 실제 계정에서는 원본 서비스 연결 전까지 빈 상태가 표시됩니다. [Today 화면과 데이터 규칙](docs/TODAY_SPEC.md)
+
 ## 검증
 
 `npm run typecheck`는 엄격한 타입 검사, `npm test`는 테마·날짜·인증 입력·콜백·저장소 테스트입니다. `npx expo install --check`와 `npx expo export --platform all`로 의존성과 번들을 확인합니다. [플랫폼별 QA 기록](docs/QA_CHECKLIST.md)
@@ -44,4 +50,4 @@ npm.cmd test
 - `src/types`, `src/services`, `src/storage`는 모델, 서비스 계약, 저장 경계입니다. `assets`에 로고와 Pretendard 및 라이선스가 있습니다.
 - `tests`는 단위 테스트, `docs`는 설계와 QA 기록입니다. `app/auth`에 콜백, `src/services/auth`에 SDK 연동, `supabase/migrations`에 프로필과 RLS 정의가 있습니다. [인증 구조](docs/AUTH_ARCHITECTURE.md)
 
-[개발 계획](docs/DEVELOPMENT_PLAN.md)에 따라 인증, 데이터 기반, 캘린더, 디데이, 할 일을 차례로 추가합니다. Google 동기화와 푸시·위젯은 후속 단계에서 별도로 구현합니다.
+[개발 계획](docs/DEVELOPMENT_PLAN.md)에 따라 다음 단계에서 캘린더, 디데이, 할 일을 차례로 추가합니다. Google 동기화와 푸시·위젯은 후속 단계에서 별도로 구현합니다.

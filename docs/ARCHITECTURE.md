@@ -4,6 +4,12 @@
 
 화면은 features에서 구성하고 라우트 파일은 화면을 다시 내보낸다. 공통 UI는 components에 둔다. 설정은 brand.json과 package.json의 버전을 app.config.ts가 읽는다. AsyncStorage에는 days.theme만 기록한다. 세션은 storage/session.ts가 네이티브 SecureStore와 Web localStorage로 분리한다. /auth/callback과 /auth/recovery는 전용 인증 경로다. [인증 설계](AUTH_ARCHITECTURE.md)
 
+## Phase 02 Today
+
+features/today의 useTodayDashboard가 사용자별 DashboardReader를 읽는다. services/dashboard.ts가 날짜별 일정·할 일, 대표 디데이와 다음 7일 조회 규칙을 제공한다. 계정 데이터는 현재 비어 있으며 Preview 예시는 개발 빌드에서만 제공한다. 로그인 프로필은 기존 사용자 객체를 재사용한다. 각 영역은 독립적으로 로딩과 실패를 처리한다. 날짜 이동 시 같은 주의 일정은 재사용하며 다가오는 일정은 실제 오늘을 기준으로 한다. [상세 규칙](TODAY_SPEC.md)
+
+Calendar는 /calendar?date=YYYY-MM-DD를 검증하고 선택된 월과 날짜를 표시한다. 등록 및 상세 경로는 추후 연결한다. 공통 조회 규칙은 알림과 위젯에서도 재사용할 수 있도록 UI 의존성 없이 유지한다.
+
 ## 후속 데이터 흐름
 
 화면 → 기능별 유스케이스 → 계정 단위 저장소 → SQLite 또는 Supabase/PostgreSQL 어댑터 순으로 연결할 계획이다. CalendarSource가 개인·Google·공유 원본을 구분한다. CalendarEvent, DDay, Task는 revision을 가지며 Reminder는 대상과 오프셋을 참조한다. UserPreferences, NotificationSettings, WidgetConfiguration은 서로 다른 수명과 공개 범위를 갖는다. src/types/domain.ts에서 모델을 확인한다.
