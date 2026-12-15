@@ -5,7 +5,8 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { useColorScheme, Image, View } from "react-native";
+import { useColorScheme, Image, View, Text } from "react-native";
+import brand from "@/constants/brand.json";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFonts } from "expo-font";
 import * as Splash from "expo-splash-screen";
@@ -29,6 +30,7 @@ export function useTheme() {
 export function ThemeProvider({ children }: PropsWithChildren) {
   const system = useColorScheme();
   const [mode, select] = useState<Mode>();
+  const [fallback, setFallback] = useState(false);
   const [fonts, error] = useFonts({
     ...Feather.font,
     Regular: require("../../assets/Pretendard-Regular.otf"),
@@ -37,13 +39,24 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     Bold: require("../../assets/Pretendard-Bold.otf"),
   });
   useEffect(() => {
+    let pending = true;
+    const timeout = setTimeout(() => {
+      pending = false;
+      select((value) => value ?? "system");
+      setFallback(true);
+    }, 8000);
     AsyncStorage.getItem(key)
-      .then((value) => select(parseMode(value)))
-      .catch(() => select("system"));
+      .then((value) => pending && select(parseMode(value)))
+      .catch(() => pending && select("system"));
+    return () => {
+      pending = false;
+      clearTimeout(timeout);
+    };
   }, []);
-  if (!mode || (!fonts && !error))
+  if (!mode || (!fonts && !error && !fallback))
     return (
       <View
+        onLayout={() => Splash.hide()}
         style={{
           flex: 1,
           backgroundColor: dark.background,
@@ -53,8 +66,12 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       >
         <Image
           source={require("../../assets/mark.png")}
-          style={{ width: 160, height: 160 }}
+          style={{ width: 96, height: 96 }}
         />
+        <Text style={{ color: dark.text, fontSize: 32, fontWeight: "700" }}>
+          {brand.name}
+        </Text>
+        <Text style={{ color: dark.muted, marginTop: 8 }}>{brand.slogan}</Text>
       </View>
     );
   const night = (mode === "system" ? system : mode) === "dark";

@@ -1,0 +1,61 @@
+import "./crypto";
+import { createClient } from "@supabase/supabase-js";
+import { Platform } from "react-native";
+import { storage, recoveryStorage } from "@/storage/session";
+import brand from "@/constants/brand.json";
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
+const web = Platform.OS === "web";
+export const configured = !!(
+  url &&
+  /^https:\/\/[\w.-]+(:\d+)?\/?$/.test(url) &&
+  key?.startsWith("sb_publishable_") &&
+  (!web || (typeof window !== "undefined" && window.isSecureContext))
+);
+export function redirect(recovery = false) {
+  const path = recovery ? "auth/recovery" : "auth/callback";
+  return web
+    ? window.location.origin + "/" + path
+    : brand.scheme + "://" + path;
+}
+const temporary = recoveryStorage();
+async function timedFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  const abort = () => controller.abort();
+  init?.signal?.addEventListener("abort", abort);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch {
+    return new Response("{}", { status: 503 });
+  } finally {
+    clearTimeout(timeout);
+    init?.signal?.removeEventListener("abort", abort);
+  }
+}
+function client(recovery: boolean) {
+  if (!configured || !url || !key) throw { code: "config" };
+  return createClient(url, key, {
+    global: { fetch: timedFetch },
+    auth: {
+      storageKey:
+        "days." + new URL(url).hostname + (recovery ? ".reset" : ".auth"),
+      storage: recovery ? temporary : storage,
+      persistSession: true,
+      autoRefreshToken: !recovery,
+      detectSessionInUrl: false,
+      flowType: "pkce",
+    },
+  });
+}
+let main: ReturnType<typeof client> | undefined;
+let reset: ReturnType<typeof client> | undefined;
+export function supabase() {
+  return (main ??= client(false));
+}
+export function recoveryClient() {
+  return (reset ??= client(true));
+}
+export function forgetRecovery() {
+  temporary.clear();
+}

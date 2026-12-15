@@ -1,5 +1,11 @@
 # 변경 이력
 
+## Phase 01 · 2026-12-15
+
+앱 표기 버전은 0.1.0을 유지했다. 시작 화면, Google 및 이메일 인증, 재전송, 복구 세션, MY 계정과 로그아웃, 보호 라우트, 프로필 및 RLS 마이그레이션을 추가했다. 개발용 Preview는 외부 설정이 없는 환경에서 제공한다.
+
+@supabase/supabase-js 2.120.0, expo-secure-store 58.0.4, expo-web-browser 58.1.0, expo-crypto 58.0.9, react-native-url-polyfill 4.0.0을 설치했다. Chrome 모의 응답과 로컬 PostgreSQL 호환 환경에서 검증했다. 실제 Supabase 적용, Google 로그인, 메일 발송 및 네이티브 기기 검증은 남아 있다.
+
 ## 0.1.0 · 2026-12-15
 
 Phase 00 프로젝트 생성. 개발용 Preview, 5개 탭, 로컬 테마, 브랜드 리소스, 날짜 표시, 서비스 계약 및 QA 문서를 추가했다.

@@ -13,7 +13,7 @@ export default function Today() {
         right={
           <Feather
             name="user"
-            accessibilityLabel="미리보기 프로필"
+            accessibilityLabel="프로필"
             size={22}
             color={colors.muted}
             style={{

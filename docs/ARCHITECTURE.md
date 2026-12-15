@@ -1,8 +1,8 @@
 # 구조와 경계
 
-루트의 SafeAreaProvider와 ThemeProvider가 폰트와 로컬 설정을 준비한다. 로딩 중 로고를 표시하며 폰트 실패 시 시스템 글꼴로 진행한다. Stack.Protected가 개발 빌드에서 명시적으로 선택한 미리보기만 탭에 허용한다. app/(tabs)/index.tsx가 /를 단독 소유한다.
+루트의 SafeAreaProvider와 ThemeProvider가 폰트와 로컬 설정을 준비한다. 로딩 중 로고를 표시하며 폰트 실패 시 시스템 글꼴로 진행한다. SessionProvider의 세션 확인 후 Stack.Protected가 인증 화면과 탭을 전환한다. 미설정 개발 빌드에서는 별도 Preview를 허용한다. app/(tabs)/index.tsx가 /를 단독 소유한다.
 
-화면은 features에서 구성하고 라우트 파일은 화면을 다시 내보낸다. 공통 UI는 components에 둔다. 설정은 brand.json과 package.json의 버전을 app.config.ts가 읽는다. AsyncStorage에는 days.theme만 기록한다. SecureSessionStore는 향후 네이티브 보안 저장소와 Web 세션 정책을 분리할 계약이다.
+화면은 features에서 구성하고 라우트 파일은 화면을 다시 내보낸다. 공통 UI는 components에 둔다. 설정은 brand.json과 package.json의 버전을 app.config.ts가 읽는다. AsyncStorage에는 days.theme만 기록한다. 세션은 storage/session.ts가 네이티브 SecureStore와 Web localStorage로 분리한다. /auth/callback과 /auth/recovery는 전용 인증 경로다. [인증 설계](AUTH_ARCHITECTURE.md)
 
 ## 후속 데이터 흐름
 
