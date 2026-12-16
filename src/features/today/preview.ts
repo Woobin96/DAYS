@@ -5,7 +5,7 @@ import { shiftDay } from "@/utils/dates";
 export function previewRecords(
   today: string,
   zone: string,
-): Pick<AccountData, "events" | "sources" | "tasks" | "ddays"> {
+): Pick<AccountData, "events" | "sources" | "tasks"> {
   const entity = { revision: 1, userId: "preview" };
   const day = (offset: number) => shiftDay(today, offset);
   const time = (offset: number, hour: string) =>
@@ -100,18 +100,5 @@ export function previewRecords(
     events,
     tasks,
     sources: [{ ...entity, id: "local", kind: "personal", zone }],
-    ddays: [
-      {
-        ...entity,
-        id: "trip",
-        pinned: true,
-        category: "여행",
-        title: "제주 여행",
-        localDate: day(3),
-        displayValue: "D-3",
-        count: "down",
-        color: "primary",
-      },
-    ],
   };
 }

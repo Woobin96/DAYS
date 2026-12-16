@@ -1,3 +1,4 @@
+import { calculate, featured, calendarDays } from "./dday/calculate.ts";
 import type {
   CalendarEvent,
   CalendarSource,
@@ -78,12 +79,9 @@ export function getUpcomingEvents<T extends CalendarEvent>(
     .map((row) => row.event);
 }
 export function getFeaturedDday(items: DDay[], today: string) {
-  return (
-    items.find((day) => day.pinned) ??
-    items
-      .filter((day) => day.localDate >= today)
-      .sort((a, b) => a.localDate.localeCompare(b.localDate))[0] ??
-    null
+  return featured(
+    items.map((d) => calculate(d, today)),
+    today,
   );
 }
 export function getTasksForDate(items: Task[], date: string, zone: string) {
@@ -110,6 +108,7 @@ export function dashboardReader(
   zone: string,
   records?: Records,
   range?: (from: string, to: string) => Promise<EventRow[]>,
+  realAccount = !records,
 ): DashboardReader {
   const owned = (item: { userId: string; deletedAt?: string }) =>
     item.userId === userId && !item.deletedAt;
@@ -120,11 +119,11 @@ export function dashboardReader(
       return source ? [{ ...event, sourceName: source.name ?? "DAYS" }] : [];
     }) ?? [];
   const tasks = records?.tasks.filter(owned) ?? [];
-  const ddays = records?.ddays.filter(owned) ?? [];
+  const ddays = records?.ddays.filter((d) => d.user_id === userId) ?? [];
   const readEvents = async (from: string, to: string) =>
     range ? (await range(from, to)).filter(owned) : events;
   return {
-    connected: !!range && !records,
+    connected: !!range && realAccount,
     async week(start) {
       const rows = await readEvents(start, shiftDay(start, 7));
       const byDate: WeekData["byDate"] = {};
@@ -134,9 +133,9 @@ export function dashboardReader(
       }
       return {
         byDate,
-        specialDates: ddays
-          .map((item) => item.localDate)
-          .filter((date) => date in byDate),
+        specialDates: Object.keys(
+          calendarDays(ddays, start, shiftDay(start, 7)),
+        ),
       };
     },
     async featured(today) {

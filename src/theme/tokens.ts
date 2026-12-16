@@ -42,3 +42,13 @@ export const typography = {
   body: [14, "Regular", "400"],
   caption: [12, "Regular", "400"],
 } as const;
+export const swatches = [
+  dark.primary,
+  "#F29CB5",
+  "#BDA5F8",
+  dark.blue,
+  dark.success,
+  dark.warning,
+  "#F28B82",
+] as const;
+export const inkColors = { dark: "#101116", light: "#FFFFFF" };

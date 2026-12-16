@@ -41,13 +41,21 @@ export function Swipe({
   );
 }
 export type GridProps = {
+  special?: Record<string, unknown[]>;
   days: string[];
   selected: string;
   today: string;
   pick: (date: string) => void;
   byDay: Record<string, Occurrence[]>;
 };
-export function Month({ days, selected, today, pick, byDay }: GridProps) {
+export function Month({
+  special,
+  days,
+  selected,
+  today,
+  pick,
+  byDay,
+}: GridProps) {
   const { colors } = useTheme();
   const { zone } = useCalendar();
   const { width, fontScale } = useWindowDimensions();
@@ -95,7 +103,10 @@ export function Month({ days, selected, today, pick, byDay }: GridProps) {
                     (current ? ", 오늘" : "") +
                     ", 일정 " +
                     events.length +
-                    "개"
+                    "개" +
+                    (special?.[date]
+                      ? ", 디데이 " + special[date].length + "개"
+                      : "")
                   }
                   accessibilityState={{ selected: chosen }}
                   onPress={() => pick(date)}
@@ -145,6 +156,14 @@ export function Month({ days, selected, today, pick, byDay }: GridProps) {
                       marginTop: 4,
                     }}
                   >
+                    {special?.[date] && (
+                      <AppText
+                        style={{ color: colors.primary, lineHeight: 14 }}
+                        variant="caption"
+                      >
+                        ♥
+                      </AppText>
+                    )}
                     {events.slice(0, 2).map((e) => {
                       const color = colors[e.color ?? "primary"];
                       const span = eventDays(e, zone)!;

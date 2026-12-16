@@ -22,6 +22,7 @@ type State =
     }
   | { status: "AUTHENTICATED"; account: Account; notice?: undefined };
 type SessionValue = {
+  drafts: Map<string, unknown>;
   state: State;
   preview: boolean;
   enterPreview: () => void;
@@ -58,10 +59,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [preview, showPreview] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState("");
   const generation = useRef(0);
+  const drafts = useRef(new Map<string, unknown>());
   const activeId = useRef<string | null>(null);
   const signingOut = useRef(false);
   const clear = useCallback((notice?: string) => {
     generation.current++;
+    drafts.current = new Map();
     activeId.current = null;
     setVerifyEmail("");
     showPreview(false);
@@ -87,6 +90,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         clear(activeId.current ? expired : undefined);
         return;
       }
+      if (activeId.current !== account.id) drafts.current = new Map();
       activeId.current = account.id;
       setVerifyEmail("");
       showPreview(false);
@@ -218,6 +222,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       value={{
         state,
         preview,
+        drafts: drafts.current,
         enterPreview: () => {
           if (__DEV__ && !configured && !state.account) {
             setVerifyEmail("");

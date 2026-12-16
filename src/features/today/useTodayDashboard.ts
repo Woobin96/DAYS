@@ -1,3 +1,4 @@
+import { useDays } from "../dday/Store";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
@@ -64,6 +65,7 @@ function useSection<T>(
 }
 export function useTodayDashboard() {
   const { preview } = useSession();
+  const days = useDays();
   const { userId, range, categories, failure, retry, invalidate } =
     useCalendar();
   const now = useClock();
@@ -77,13 +79,23 @@ export function useTodayDashboard() {
     if (__DEV__ && fixtureDay) {
       const { previewRecords } =
         require("./preview") as typeof import("./preview");
-      const { tasks, ddays } = previewRecords(fixtureDay, zone);
-      return { tasks, ddays, events: [], sources: [] };
+      const { tasks } = previewRecords(fixtureDay, zone);
+      return { tasks, events: [], sources: [] };
     }
   }, [fixtureDay, zone]);
   const reader = useMemo(
-    () => dashboardReader(userId, zone, fixtures, range),
-    [userId, zone, fixtures, range],
+    () =>
+      dashboardReader(
+        userId,
+        zone,
+        {
+          ...(fixtures ?? { tasks: [], events: [], sources: [] }),
+          ddays: days.items ?? [],
+        },
+        range,
+        !preview,
+      ),
+    [userId, zone, fixtures, range, days.items, preview],
   );
   const pending = !categories.length && !failure;
   const events = useSection(week[0], reader.week, pending);
@@ -103,7 +115,12 @@ export function useTodayDashboard() {
           [task.id]: !(previous[task.id] ?? task.completed),
         }))
     : undefined;
-  const featured = useSection(today, reader.featured);
+  const featured = {
+    data: days.items ? days.hero : undefined,
+    error: days.failed,
+    loading: !days.items && !days.failed,
+    retry: days.load,
+  };
   const upcoming = useSection(today, reader.upcoming, pending);
   const sections = [events, tasks, featured, upcoming];
   const refreshing = sections.some((section) => section.loading);
@@ -123,7 +140,10 @@ export function useTodayDashboard() {
     refreshing,
     refresh: reader.connected
       ? () => {
-          if (!refreshing) (failure ? retry : invalidate)();
+          if (!refreshing) {
+            (failure ? retry : invalidate)();
+            void days.load();
+          }
         }
       : undefined,
   };

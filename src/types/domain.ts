@@ -50,16 +50,7 @@ export type CalendarEvent = Entity & {
   zone: string;
   allDay: boolean;
 };
-export type DDay = Entity & {
-  category?: string;
-  pinned?: boolean;
-  color?: Accent;
-  // Supplied by the shared D-Day service, never computed by the dashboard.
-  displayValue?: string;
-  title: string;
-  localDate: string;
-  count: "down" | "inclusive";
-};
+export type DDay = import("../services/dday/model").DayItem;
 export type Task = Entity & {
   localDate?: string;
   priority?: "normal" | "high";
@@ -81,7 +72,7 @@ export type UserPreferences = {
   weekStartsOn?: 0 | 1;
 };
 export type DashboardSummary = {
-  featured: DDay | null;
+  featured: import("../services/dday/model").CardData | null;
   events: CalendarEvent[];
   tasks: Task[];
   upcoming: CalendarEvent[];

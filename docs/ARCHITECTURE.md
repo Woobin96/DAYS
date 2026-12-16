@@ -2,13 +2,13 @@
 
 루트의 SafeAreaProvider와 ThemeProvider가 폰트와 로컬 설정을 준비한다. 로딩 중 로고를 표시하며 폰트 실패 시 시스템 글꼴로 진행한다. SessionProvider의 세션 확인 후 Stack.Protected가 인증 화면과 탭을 전환한다. 미설정 개발 빌드에서는 별도 Preview를 허용한다. app/(tabs)/index.tsx가 /를 단독 소유한다.
 
-화면은 features에서 구성하고 라우트 파일은 화면을 다시 내보낸다. 공통 UI는 components에 둔다. 설정은 brand.json과 package.json의 버전을 app.config.ts가 읽는다. AsyncStorage에는 days.theme만 기록한다. 세션은 storage/session.ts가 네이티브 SecureStore와 Web localStorage로 분리한다. /auth/callback과 /auth/recovery는 전용 인증 경로다. [인증 설계](AUTH_ARCHITECTURE.md)
+화면은 features에서 구성하고 라우트 파일은 화면을 다시 내보낸다. 공통 UI는 components에 둔다. 설정은 brand.json과 package.json의 버전을 app.config.ts가 읽는다. AsyncStorage에는 테마와 계정별 캘린더·디데이 보기 설정을 기록한다. 세션은 storage/session.ts가 네이티브 SecureStore와 Web localStorage로 분리한다. /auth/callback과 /auth/recovery는 전용 인증 경로다. [인증 설계](AUTH_ARCHITECTURE.md)
 
 ## Phase 02 Today
 
-features/today의 useTodayDashboard가 사용자별 DashboardReader를 읽는다. services/dashboard.ts가 날짜별 일정·할 일, 대표 디데이와 다음 7일 조회 규칙을 제공한다. 계정 데이터는 현재 비어 있으며 Preview 예시는 개발 빌드에서만 제공한다. 로그인 프로필은 기존 사용자 객체를 재사용한다. 각 영역은 독립적으로 로딩과 실패를 처리한다. 날짜 이동 시 같은 주의 일정은 재사용하며 다가오는 일정은 실제 오늘을 기준으로 한다. [상세 규칙](TODAY_SPEC.md)
+features/today의 useTodayDashboard가 사용자별 DashboardReader를 읽는다. services/dashboard.ts가 날짜별 일정·할 일, 대표 디데이와 다음 7일 조회 규칙을 제공한다. 실제 일정과 디데이는 원본 저장소에서 읽으며 Preview 예시는 개발 빌드에서만 제공한다. 로그인 프로필은 기존 사용자 객체를 재사용한다. 각 영역은 독립적으로 로딩과 실패를 처리한다. 날짜 이동 시 같은 주의 일정은 재사용하며 다가오는 일정은 실제 오늘을 기준으로 한다. [상세 규칙](TODAY_SPEC.md)
 
-Calendar는 /calendar?date=YYYY-MM-DD를 검증하고 선택된 월과 날짜를 표시한다. 등록 및 상세 경로는 추후 연결한다. 공통 조회 규칙은 알림과 위젯에서도 재사용할 수 있도록 UI 의존성 없이 유지한다.
+Calendar는 /calendar?date=YYYY-MM-DD를 검증하고 선택된 월과 날짜를 표시한다. 일정과 디데이 등록 및 상세는 보호 탭 내부 모달로 표시한다. 공통 조회 규칙은 알림과 위젯에서도 재사용할 수 있도록 UI 의존성 없이 유지한다.
 
 ## 후속 데이터 흐름
 
@@ -27,3 +27,7 @@ Calendar는 /calendar?date=YYYY-MM-DD를 검증하고 선택된 월과 날짜를
 |할 일 상세|/task/{id}|
 
 앱 스킴 days와 허용된 웹 호스트에서 들어온 링크, 푸시 응답, 위젯 탭을 단일 Destination으로 정규화한다. 고정 경로 new를 ID보다 먼저 판별하고 날짜, ID, 허용 경로를 검증한다. 세션 복원 전에는 목적지 하나만 임시 보관한다. 인증 후 계정과 리소스 접근 권한을 다시 확인하고 중복 클릭을 제거한다. 접근 불가·삭제 대상은 Today로 복귀한다. 계정 변경 시 보류 링크를 폐기한다. 상세·등록 경로와 실제 핸들러는 후속 범위다.
+
+## Phase 03~04 데이터 연결
+
+계정 ID를 key로 가진 CalendarProvider 내부에 DayProvider를 둔다. 로그아웃이나 계정 전환 시 두 저장소가 함께 해제된다. Calendar의 일정 RPC와 dday_items 쿼리는 독립적이다. Week, Today 대표와 날짜별 Calendar 표시는 동일한 디데이 원본과 계산 정책을 읽는다. 업로드 및 정리, CRUD, 사용자 정렬은 services/dday에 모았다. [Calendar](CALENDAR_SPEC.md) · [D-Day](DDAY_SPEC.md)

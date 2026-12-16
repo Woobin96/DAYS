@@ -13,3 +13,5 @@
 - 프로필 변경은 새 마이그레이션으로 관리하고 본인 접근 및 철회된 세션 차단 정책을 검증한다. 모의 응답, 로컬 SQL, 실제 Supabase와 Google 검증을 구분한다.
 - Phase 02 Today는 docs/TODAY_SPEC.md의 읽기 전용 DashboardReader와 공통 날짜 규칙을 따른다. 실제 오늘과 선택일, 날짜 키와 시각을 구분하고 종일 종료일을 제외한다. 후속 기능에서 Today 전용 저장소와 디데이 계산을 중복 구현하지 않는다.
 - Today 예시는 개발 Preview에서만 읽는다. 계정 변경 시 이전 결과를 제거하고 선택일, 자정, 계정 격리, GNB 복귀와 배포본 예시 노출 여부를 회귀 검사한다.
+- Phase 04는 docs/DDAY_SPEC.md, DDAY_DATA_MODEL.md, DDAY_CALCULATION_POLICY.md를 먼저 읽는다. 날짜 계산은 services/dday/calculate.ts로 통일하고 events에 디데이를 복제하지 않는다. 대표·고정·Calendar 표시를 구별한다.
+- 이미 적용된 SQL 파일은 변경하지 않는다. dday-images 비공개, 활성 세션 RLS, 고유 사진 경로, 이미지 정리와 복제 독립성을 보호한다. 서명 URL은 DB·로그·위젯에 넣지 않는다. DDAY-001~045와 기존 인증·일정 회귀 여부를 기록한다.

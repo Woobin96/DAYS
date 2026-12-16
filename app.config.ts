@@ -19,6 +19,14 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     "expo-font",
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "디데이 배경으로 선택한 사진을 사용합니다.",
+        cameraPermission: false,
+        microphonePermission: false,
+      },
+    ],
     "expo-secure-store",
     "expo-web-browser",
     [

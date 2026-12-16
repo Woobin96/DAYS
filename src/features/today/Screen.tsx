@@ -1,3 +1,4 @@
+import { useDays } from "../dday/Store";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { AppScreen, AppText } from "@/components";
@@ -17,6 +18,7 @@ export default function Today() {
 function Dashboard() {
   const { colors } = useTheme();
   const router = useRouter();
+  const { create } = useDays();
   const {
     now,
     today,
@@ -39,7 +41,7 @@ function Dashboard() {
   }
   return (
     <AppScreen
-      floating={<QuickAdd />}
+      floating={<QuickAdd routes={{ "dday/new": create }} />}
       onRefresh={refresh}
       refreshing={refreshing}
     >

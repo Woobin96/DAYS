@@ -1,3 +1,5 @@
+import { useDays } from "../dday/Store";
+import { calendarDays } from "@/services/dday/calculate";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -157,7 +159,12 @@ export default function Calendar() {
     [days, items, zone],
   );
   const move = (step: number) => pick((value) => advance(value, mode, step));
-  const grid = { selected, days, pick, byDay, today };
+  const dd = useDays();
+  const special = useMemo(
+    () => calendarDays(dd.items ?? [], from, to),
+    [dd.items, from, to],
+  );
+  const grid = { selected, days, pick, byDay, today, special };
   const header = (
     <View style={{ gap: 12 }}>
       <Row>
@@ -233,6 +240,33 @@ export default function Calendar() {
         <Month {...grid} />
       </Swipe>
       <SectionHeader>{dateLabel(selected)} 일정</SectionHeader>
+      {dd.failed && (
+        <AppButton label="디데이 불러오기 실패 · 다시 시도" onPress={dd.load} />
+      )}
+      {special[selected]?.map(({ item, mark }) => (
+        <Pressable
+          key={item.id}
+          accessibilityRole="button"
+          onPress={() => dd.open(item)}
+          style={{
+            backgroundColor: colors.secondary,
+            borderRadius: 12,
+            padding: 14,
+            minHeight: 56,
+          }}
+        >
+          <Row>
+            <Feather name="heart" size={20} color={colors.primary} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <AppText variant="large">{item.title}</AppText>
+              <AppText variant="caption" style={{ color: colors.primary }}>
+                D-Day · {mark.label}
+              </AppText>
+            </View>
+            <Feather name="chevron-right" color={colors.muted} size={18} />
+          </Row>
+        </Pressable>
+      ))}
       {failure || error ? (
         <AppButton
           label="불러오기 실패 · 다시 시도"
@@ -257,7 +291,7 @@ export default function Calendar() {
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <EventLine event={item} />}
         ListEmptyComponent={
-          !loading && !error && !failure ? (
+          !loading && !error && !failure && dd.items && !special[selected] ? (
             <EmptyState icon="calendar" message="등록된 일정이 없어요." />
           ) : undefined
         }
