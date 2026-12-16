@@ -6,7 +6,7 @@
 
 ## 설치와 실행
 
-Node.js 24 LTS와 npm 11을 권장합니다. 실제 인증에는 [Supabase·Google 설정 안내](docs/AUTH_SETUP.md)에 따라 프로필 SQL을 적용하고 .env.local에 EXPO_PUBLIC_SUPABASE_URL과 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY를 지정해야 합니다.
+Node.js 24 LTS와 npm 11을 권장합니다. [Supabase·Google 설정 안내](docs/AUTH_SETUP.md)에 따라 **package.json 옆의 .env.local**에 `EXPO_PUBLIC_SUPABASE_URL`과 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 지정하세요. 인증에는 프로필 SQL이 필요하며 일정 저장에는 그 다음에 캘린더 SQL을 적용합니다. 기존 DB에서는 먼저 적용 여부를 확인하세요.
 
 ```sh
 git clone https://github.com/Woobin96/DAYS.git

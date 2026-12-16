@@ -7,6 +7,8 @@ import {
   message,
   invalidLink,
   network,
+  setup,
+  insecureWeb,
 } from "../src/services/auth/policy.ts";
 import { chunkStore } from "../src/storage/chunks.ts";
 const input = {
@@ -25,6 +27,9 @@ test("인증 입력 검증과 서버 정책", () => {
   assert.deepEqual(validate("forgot", { ...input, password: "" }), {});
 });
 test("원본 오류 숨김 및 네트워크, 취소, 링크 오류 구분", () => {
+  assert.equal(message({ code: "config" }), setup);
+  assert.equal(message({ code: "insecure_web" }), insecureWeb);
+  assert.notEqual(setup, insecureWeb);
   assert.equal(message({ status: 503 }, true), network);
   assert.equal(message({ code: "otp_expired" }), invalidLink);
   assert.equal(message({ code: "cancelled" }), "로그인이 취소되었습니다.");

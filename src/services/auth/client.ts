@@ -6,12 +6,16 @@ import brand from "@/constants/brand.json";
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 const web = Platform.OS === "web";
-export const configured = !!(
+const hasPublicConfig = !!(
   url &&
   /^https:\/\/[\w.-]+(:\d+)?\/?$/.test(url) &&
-  key?.startsWith("sb_publishable_") &&
-  (!web || (typeof window !== "undefined" && window.isSecureContext))
+  key?.startsWith("sb_publishable_")
 );
+export const insecureContext =
+  web && typeof window !== "undefined" && !window.isSecureContext;
+export const configured =
+  hasPublicConfig &&
+  (!web || (typeof window !== "undefined" && !insecureContext));
 export function redirect(recovery = false) {
   const path = recovery ? "auth/recovery" : "auth/callback";
   return web
@@ -34,6 +38,7 @@ async function timedFetch(input: RequestInfo | URL, init?: RequestInit) {
   }
 }
 function client(recovery: boolean) {
+  if (insecureContext) throw { code: "insecure_web" };
   if (!configured || !url || !key) throw { code: "config" };
   return createClient(url, key, {
     global: { fetch: timedFetch },

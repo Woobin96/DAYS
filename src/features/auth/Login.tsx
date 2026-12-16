@@ -4,9 +4,9 @@ import brand from "@/constants/brand.json";
 import { AppScreen, AppText, Row, AppDivider } from "@/components";
 import { useTheme } from "@/theme";
 import { light } from "@/theme/tokens";
-import { configured } from "@/services/auth/client";
+import { configured, insecureContext } from "@/services/auth/client";
 import { google, login } from "@/services/auth/actions";
-import { setup } from "@/services/auth/policy";
+import { insecureWeb, setup } from "@/services/auth/policy";
 import { Form, TextAction, useRequest } from "./Form";
 import { useSession } from "./Session";
 export default function Login() {
@@ -127,7 +127,11 @@ export default function Login() {
             variant="caption"
             style={{ textAlign: "center", color: colors.muted }}
           >
-            {__DEV__ ? setup : "현재 로그인 서비스를 준비하고 있습니다."}
+            {insecureContext
+              ? insecureWeb
+              : __DEV__
+                ? setup
+                : "현재 로그인 서비스를 준비하고 있습니다."}
           </AppText>
         )}
         {__DEV__ && !configured && (

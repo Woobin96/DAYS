@@ -1,5 +1,7 @@
 export const setup =
   "Supabase 설정이 필요합니다. 프로젝트 URL과 공개 키를 확인해 주세요.";
+export const insecureWeb =
+  "로그인하려면 localhost 또는 HTTPS 주소로 접속해 주세요.";
 export const expired = "로그인 세션이 만료되었습니다. 다시 로그인해 주세요.";
 export const invalidLink =
   "인증 링크가 만료되었거나 유효하지 않습니다. 같은 기기와 브라우저에서 새 링크를 열어 주세요.";
@@ -16,6 +18,7 @@ export function message(error: unknown, link = false) {
   if (e?.status === 429) return "요청이 많습니다. 잠시 후 다시 시도해 주세요.";
   if (e?.code === "cancelled") return "로그인이 취소되었습니다.";
   if (e?.code === "config") return setup;
+  if (e?.code === "insecure_web") return insecureWeb;
   if (
     [
       "expired",
