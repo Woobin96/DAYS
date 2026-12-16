@@ -268,4 +268,4 @@ npm ci, Expo 의존성 검사, npm run typecheck, npm test(46건), 세 함수 De
 | GC-051 | 기존 MY Regression | 웹 모의 · MY 설정 및 데이터 흐름 |
 | GC-052 | TypeScript 검사 | 통과 · tsc 및 세 Edge Function의 Deno 검사 |
 | GC-053 | Web 빌드 | 통과 · Expo Web export 및 로컬 Chrome |
-| GC-054 | Android 빌드 및 OAuth 검증 | 미검증 · Android JS 번들 생성만 통과. APK·시스템 브라우저·딥링크는 기기 필요 |
+| GC-054 | Android 빌드 및 OAuth 검증 | APK 빌드 통과 · [0.1.0 ARM64 설치 파일](https://github.com/Woobin96/DAYS/releases/tag/v0.1.0-phase07). 서명 v2, ZIP 정렬, 앱 식별자·번들, 공개 다운로드 SHA-256 일치 확인. 기기 설치·OAuth·딥링크 미검증 |
