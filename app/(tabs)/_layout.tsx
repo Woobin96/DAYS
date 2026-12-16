@@ -1,3 +1,4 @@
+import { TaskProvider } from "@/features/task/Store";
 import { DayProvider } from "@/features/dday/Store";
 import { Tabs } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
@@ -19,45 +20,47 @@ export default function Navigation() {
   return (
     <CalendarProvider>
       <DayProvider>
-        <Tabs
-          screenOptions={{
-            headerShown: false,
-            animation: "none",
-            tabBarLabelPosition: "below-icon",
-            tabBarActiveTintColor: colors.primary,
-            tabBarInactiveTintColor: colors.muted,
-            sceneStyle: { backgroundColor: colors.background },
-            tabBarStyle: {
-              backgroundColor: colors.surface,
-              borderTopColor: colors.border,
-              height: 64 + bottom + Math.max(0, fontScale - 1) * 16,
-              paddingTop: 6,
-              paddingBottom: bottom + 6,
-              paddingHorizontal: Math.max(0, (width - 620) / 2),
-            },
-            tabBarLabelStyle: {
-              fontSize: width < 360 ? 10 : 12,
-              fontFamily: fonts ? "Medium" : undefined,
-            },
-          }}
-        >
-          {tabs.map(([name, title, icon]) => (
-            <Tabs.Screen
-              key={name}
-              name={name}
-              options={{
-                title,
-                tabBarIcon: ({ focused }) => (
-                  <Feather
-                    name={icon}
-                    size={22}
-                    color={focused ? colors.primary : colors.muted}
-                  />
-                ),
-              }}
-            />
-          ))}
-        </Tabs>
+        <TaskProvider>
+          <Tabs
+            screenOptions={{
+              headerShown: false,
+              animation: "none",
+              tabBarLabelPosition: "below-icon",
+              tabBarActiveTintColor: colors.primary,
+              tabBarInactiveTintColor: colors.muted,
+              sceneStyle: { backgroundColor: colors.background },
+              tabBarStyle: {
+                backgroundColor: colors.surface,
+                borderTopColor: colors.border,
+                height: 64 + bottom + Math.max(0, fontScale - 1) * 16,
+                paddingTop: 6,
+                paddingBottom: bottom + 6,
+                paddingHorizontal: Math.max(0, (width - 620) / 2),
+              },
+              tabBarLabelStyle: {
+                fontSize: width < 360 ? 10 : 12,
+                fontFamily: fonts ? "Medium" : undefined,
+              },
+            }}
+          >
+            {tabs.map(([name, title, icon]) => (
+              <Tabs.Screen
+                key={name}
+                name={name}
+                options={{
+                  title,
+                  tabBarIcon: ({ focused }) => (
+                    <Feather
+                      name={icon}
+                      size={22}
+                      color={focused ? colors.primary : colors.muted}
+                    />
+                  ),
+                }}
+              />
+            ))}
+          </Tabs>
+        </TaskProvider>
       </DayProvider>
     </CalendarProvider>
   );

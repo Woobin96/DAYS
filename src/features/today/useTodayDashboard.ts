@@ -1,3 +1,4 @@
+import { useTasks } from "../task/Store";
 import { useDays } from "../dday/Store";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
@@ -7,7 +8,6 @@ import { useCalendar } from "../calendar/Store";
 import { localClock, weekOf } from "@/utils/dates";
 import brand from "@/constants/brand.json";
 import { dashboardReader } from "@/services/dashboard";
-import type { Task } from "@/types/domain";
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -66,6 +66,7 @@ function useSection<T>(
 export function useTodayDashboard() {
   const { preview } = useSession();
   const days = useDays();
+  const taskStore = useTasks();
   const { userId, range, categories, failure, retry, invalidate } =
     useCalendar();
   const now = useClock();
@@ -74,47 +75,24 @@ export function useTodayDashboard() {
   const [picked, pick] = useState<string | null>(null);
   const selected = picked ?? today;
   const week = useMemo(() => weekOf(selected), [selected]);
-  const fixtureDay = __DEV__ && preview ? today : null;
-  const fixtures = useMemo(() => {
-    if (__DEV__ && fixtureDay) {
-      const { previewRecords } =
-        require("./preview") as typeof import("./preview");
-      const { tasks } = previewRecords(fixtureDay, zone);
-      return { tasks, events: [], sources: [] };
-    }
-  }, [fixtureDay, zone]);
   const reader = useMemo(
     () =>
       dashboardReader(
         userId,
         zone,
         {
-          ...(fixtures ?? { tasks: [], events: [], sources: [] }),
+          tasks: [],
+          events: [],
+          sources: [],
           ddays: days.items ?? [],
         },
         range,
         !preview,
       ),
-    [userId, zone, fixtures, range, days.items, preview],
+    [userId, zone, range, days.items, preview],
   );
   const pending = !categories.length && !failure;
   const events = useSection(week[0], reader.week, pending);
-  const tasks = useSection(selected, reader.tasks);
-  const [checked, change] = useState<Record<string, boolean>>({});
-  const previewTasks =
-    fixtureDay && tasks.data
-      ? tasks.data.map((task) => ({
-          ...task,
-          completed: checked[task.id] ?? task.completed,
-        }))
-      : tasks.data;
-  const toggleTask = fixtureDay
-    ? (task: Task) =>
-        change((previous) => ({
-          ...previous,
-          [task.id]: !(previous[task.id] ?? task.completed),
-        }))
-    : undefined;
   const featured = {
     data: days.items ? days.hero : undefined,
     error: days.failed,
@@ -122,7 +100,7 @@ export function useTodayDashboard() {
     retry: days.load,
   };
   const upcoming = useSection(today, reader.upcoming, pending);
-  const sections = [events, tasks, featured, upcoming];
+  const sections = [events, featured, upcoming];
   const refreshing = sections.some((section) => section.loading);
   return {
     now,
@@ -133,8 +111,6 @@ export function useTodayDashboard() {
     week,
     pick,
     events: failure ? { ...events, retry } : events,
-    tasks: { ...tasks, data: previewTasks },
-    toggleTask,
     featured,
     upcoming: failure ? { ...upcoming, retry } : upcoming,
     refreshing,
@@ -143,6 +119,7 @@ export function useTodayDashboard() {
           if (!refreshing) {
             (failure ? retry : invalidate)();
             void days.load();
+            taskStore.refresh();
           }
         }
       : undefined,

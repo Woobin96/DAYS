@@ -2,14 +2,14 @@
 
 나의 모든 순간을 기록하다.
 
-개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마, Phase 01 인증에 Phase 02 Today, Phase 03 일정 저장과 Phase 04 디데이를 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
+개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마, Phase 01 인증에 Phase 02 Today, Phase 03 일정 저장, Phase 04 디데이와 Phase 05 할 일을 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
 
 ## 설치와 실행
 
 Node.js 24 LTS와 npm 11을 권장합니다. [Supabase·Google 설정 안내](docs/AUTH_SETUP.md)에 따라 **package.json 옆의 .env.local**에 `EXPO_PUBLIC_SUPABASE_URL`과 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 지정하세요. 인증에는 프로필 SQL이 필요하며 일정 저장에는 그 다음에 캘린더 SQL을 적용합니다. 기존 DB에서는 먼저 적용 여부를 확인하세요.
 
 ```sh
-git clone https://github.com/Woobin96/DAYS.git
+git clone --branch phase05-task https://github.com/Woobin96/DAYS.git
 cd DAYS
 npm ci
 npm run start
@@ -34,19 +34,25 @@ npm.cmd test
 
 ## Today 둘러보기
 
-로그인 후 Today에서 날짜를 선택하거나 주간 스트립을 좌우로 밀어 이동합니다. 연월을 누르면 선택한 날짜의 Calendar가 열립니다. 오늘 버튼은 현재 날짜로 돌아옵니다. + 메뉴에서 디데이를 바로 추가할 수 있습니다.
+로그인 후 Today에서 날짜를 선택하거나 주간 스트립을 좌우로 밀어 이동합니다. 연월을 누르면 선택한 날짜의 Calendar가 열립니다. 오늘 버튼은 현재 날짜로 돌아옵니다. + 메뉴에서 디데이와 할 일을 바로 추가할 수 있습니다.
 
-개발용 Preview에서는 예시 일정과 디데이, 할 일을 표시합니다. 체크 변경은 메모리에만 남습니다. Phase 03 작업 브랜치에서 Today는 Calendar와 같은 계정별 일정 저장소를 읽습니다. 디데이는 별도 SQL을 적용한 계정에서 사용할 수 있습니다. 할 일 저장은 아직 연결되지 않았습니다. 반복 일정과 주간·일간·목록 보기 연결은 개발 중입니다. [Today 화면과 데이터 규칙](docs/TODAY_SPEC.md)
+개발용 Preview에서는 예시 일정과 디데이, 할 일을 표시합니다. 체크 변경은 메모리에만 남습니다. Today는 Calendar와 같은 계정별 일정 저장소를 읽습니다. 디데이는 별도 SQL을 적용한 계정에서 사용할 수 있습니다. 할 일은 Phase 05 SQL 적용 후 Task·Today·Calendar에서 함께 사용합니다. 반복 일정과 주간·일간·목록 보기 연결은 개발 중입니다. [Today 화면과 데이터 규칙](docs/TODAY_SPEC.md)
 
 ## Phase 04 · D-Day
 
-기존 DAYS DB에서는 [적용 가이드](docs/DDAY_DATA_MODEL.md)를 확인한 뒤 **202612160001_dday.sql만** 한 번 실행하세요. 사진 선택 모듈이 추가되어 기존 네이티브 앱은 다시 빌드해야 합니다. 앱 버전과 인증 설정은 그대로입니다.
+디데이 적용 이력은 [Phase 04 가이드](docs/DDAY_DATA_MODEL.md)에서 확인하세요. 이미 적용된 파일은 실행하지 않습니다. 사진 선택 모듈이 추가되어 기존 네이티브 앱은 다시 빌드해야 합니다. 앱 버전과 인증 설정은 그대로입니다.
 
 [디데이 등록·편집](docs/DDAY_SPEC.md) · [계산 정책](docs/DDAY_CALCULATION_POLICY.md) · [Calendar 연동](docs/CALENDAR_SPEC.md)
 
+## Phase 05 · Task
+
+Phase 04까지 적용한 Supabase 프로젝트에서 [사전 확인 및 검증 SQL](docs/TASK_DATA_MODEL.md)을 먼저 실행하세요. 미적용 상태를 확인한 경우에만 [202612160002_tasks.sql](supabase/migrations/202612160002_tasks.sql) 전체를 한 번 적용합니다. 기존 파일은 재실행하지 않습니다. 추가 키와 SDK는 필요 없습니다.
+
+[할 일과 체크리스트 사용법](docs/TASK_SPEC.md) · [반복과 마감일 규칙](docs/TASK_RECURRENCE_POLICY.md)
+
 ## 검증
 
-`npm run typecheck`는 엄격한 타입 검사, `npm test`는 테마·날짜·인증 입력·콜백·저장소 테스트입니다. `npx expo install --check`와 `npx expo export --platform all`로 의존성과 번들을 확인합니다. [플랫폼별 QA 기록](docs/QA_CHECKLIST.md)
+`npm run typecheck`는 엄격한 타입 검사, `npm test`는 테마·날짜·인증 입력·콜백·저장소·할 일 반복 및 진행률 테스트입니다. `npx expo install --check`와 `npx expo export --platform all`로 의존성과 번들을 확인합니다. [플랫폼별 QA 기록](docs/QA_CHECKLIST.md)
 
 ## 구성
 
@@ -56,4 +62,4 @@ npm.cmd test
 - `src/types`, `src/services`, `src/storage`는 모델, 서비스 계약, 저장 경계입니다. `assets`에 로고와 Pretendard 및 라이선스가 있습니다.
 - `tests`는 단위 테스트, `docs`는 설계와 QA 기록입니다. `app/auth`에 콜백, `src/services/auth`에 SDK 연동, `supabase/migrations`에 프로필과 RLS 정의가 있습니다. [인증 구조](docs/AUTH_ARCHITECTURE.md)
 
-[개발 계획](docs/DEVELOPMENT_PLAN.md)에 따라 할 일은 Phase 05 요청 이후 진행합니다. Google 동기화와 푸시·위젯은 후속 단계에서 별도로 구현합니다.
+[개발 계획](docs/DEVELOPMENT_PLAN.md)에 따라 Google 동기화와 푸시·위젯은 후속 단계에서 별도로 구현합니다.

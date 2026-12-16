@@ -6,7 +6,7 @@
 
 ## Phase 02 Today
 
-features/today의 useTodayDashboard가 사용자별 DashboardReader를 읽는다. services/dashboard.ts가 날짜별 일정·할 일, 대표 디데이와 다음 7일 조회 규칙을 제공한다. 실제 일정과 디데이는 원본 저장소에서 읽으며 Preview 예시는 개발 빌드에서만 제공한다. 로그인 프로필은 기존 사용자 객체를 재사용한다. 각 영역은 독립적으로 로딩과 실패를 처리한다. 날짜 이동 시 같은 주의 일정은 재사용하며 다가오는 일정은 실제 오늘을 기준으로 한다. [상세 규칙](TODAY_SPEC.md)
+features/today의 useTodayDashboard가 사용자별 DashboardReader를 읽는다. services/dashboard.ts가 날짜별 일정, 대표 디데이와 다음 7일 조회 규칙을 제공한다. 실제 일정과 디데이는 원본 저장소에서 읽으며 Preview 예시는 개발 빌드에서만 제공한다. 로그인 프로필은 기존 사용자 객체를 재사용한다. 각 영역은 독립적으로 로딩과 실패를 처리한다. 날짜 이동 시 같은 주의 일정은 재사용하며 다가오는 일정은 실제 오늘을 기준으로 한다. [상세 규칙](TODAY_SPEC.md)
 
 Calendar는 /calendar?date=YYYY-MM-DD를 검증하고 선택된 월과 날짜를 표시한다. 일정과 디데이 등록 및 상세는 보호 탭 내부 모달로 표시한다. 공통 조회 규칙은 알림과 위젯에서도 재사용할 수 있도록 UI 의존성 없이 유지한다.
 
@@ -31,3 +31,9 @@ Calendar는 /calendar?date=YYYY-MM-DD를 검증하고 선택된 월과 날짜를
 ## Phase 03~04 데이터 연결
 
 계정 ID를 key로 가진 CalendarProvider 내부에 DayProvider를 둔다. 로그아웃이나 계정 전환 시 두 저장소가 함께 해제된다. Calendar의 일정 RPC와 dday_items 쿼리는 독립적이다. Week, Today 대표와 날짜별 Calendar 표시는 동일한 디데이 원본과 계산 정책을 읽는다. 업로드 및 정리, CRUD, 사용자 정렬은 services/dday에 모았다. [Calendar](CALENDAR_SPEC.md) · [D-Day](DDAY_SPEC.md)
+
+## Phase 05 · Task
+
+기존 계정별 탭 범위 아래 TaskProvider가 Task·Today·Calendar에 같은 조회 및 변경 통로를 제공한다. services/task/model.ts는 원본과 회차 및 쓰기 계약, logic.ts는 날짜 전개·정렬·검증·진행률, repository.ts는 Supabase 호출과 개발 Preview 분리를 담당한다. features/task의 화면, 행, 상세·편집 및 목록 관리 UI가 이 계약을 사용한다.
+
+페이지 요청은 범위·검색어·커서에 따라 계정 내부에서 재사용한다. 저장 성공 시 변경을 구독한 화면을 갱신하고 다시 조회한다. 로그아웃 시 계정 범위와 초안을 폐기한다. 알림 변경 콜백과 위젯용 변환은 [Task 설계](TASK_SPEC.md)를 따른다. [저장 및 접근 정책](TASK_DATA_MODEL.md)

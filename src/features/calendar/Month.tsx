@@ -41,6 +41,7 @@ export function Swipe({
   );
 }
 export type GridProps = {
+  taskDays?: Set<string>;
   special?: Record<string, unknown[]>;
   days: string[];
   selected: string;
@@ -50,6 +51,7 @@ export type GridProps = {
 };
 export function Month({
   special,
+  taskDays,
   days,
   selected,
   today,
@@ -104,6 +106,7 @@ export function Month({
                     ", 일정 " +
                     events.length +
                     "개" +
+                    (taskDays?.has(date) ? ", 할 일 있음" : "") +
                     (special?.[date]
                       ? ", 디데이 " + special[date].length + "개"
                       : "")
@@ -150,12 +153,21 @@ export function Month({
                     style={{
                       width: "100%",
                       flexDirection: compact ? "row" : "column",
+                      flexWrap: compact ? "wrap" : "nowrap",
                       gap: 2,
                       alignItems: "center",
                       justifyContent: "center",
                       marginTop: 4,
                     }}
                   >
+                    {taskDays?.has(date) && (
+                      <AppText
+                        variant="caption"
+                        style={{ color: colors.success, lineHeight: 14 }}
+                      >
+                        ☑
+                      </AppText>
+                    )}
                     {special?.[date] && (
                       <AppText
                         style={{ color: colors.primary, lineHeight: 14 }}

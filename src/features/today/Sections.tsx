@@ -10,10 +10,9 @@ import {
   EmptyState,
   SectionHeader,
 } from "@/components";
-import { completion, eventDays, type EventRow } from "@/services/dashboard";
+import { eventDays, type EventRow } from "@/services/dashboard";
 import { localClock, weekdayOf, weekdays } from "@/utils/dates";
 import { useTheme } from "@/theme";
-import type { Task } from "@/types/domain";
 
 type Result<T> = {
   data?: T;
@@ -214,97 +213,6 @@ export function Schedule({
           onPress={() => expand(!expanded)}
         />
       )}
-    </AppCard>
-  );
-}
-export function Tasks({
-  tasks: rows,
-  onToggle,
-  zone,
-}: {
-  tasks: Task[];
-  onToggle?: (task: Task) => void;
-  zone: string;
-}) {
-  const { colors } = useTheme();
-  const { count, total, percent } = completion(rows);
-  if (!total)
-    return (
-      <AppCard>
-        <EmptyState
-          icon="check-square"
-          message="오늘의 작은 목표를 만들어 보세요."
-        />
-      </AppCard>
-    );
-  return (
-    <AppCard style={{ gap: 4 }}>
-      <Row>
-        <View
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityValue={{ min: 0, max: 100, now: percent }}
-          style={{
-            flex: 1,
-            height: 6,
-            borderRadius: 4,
-            backgroundColor: colors.border,
-          }}
-        >
-          <View
-            style={{
-              width: `${percent}%`,
-              height: 6,
-              borderRadius: 4,
-              backgroundColor: colors.success,
-            }}
-          />
-        </View>
-        <AppText style={{ color: colors.muted }}>
-          {count} / {total} 완료
-        </AppText>
-      </Row>
-      {rows.map((task) => (
-        <Pressable
-          key={task.id}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: task.completed, disabled: !onToggle }}
-          disabled={!onToggle}
-          onPress={() => onToggle?.(task)}
-          style={{ minHeight: 48, justifyContent: "center" }}
-        >
-          <Row>
-            <Feather
-              name={task.completed ? "check-square" : "square"}
-              size={20}
-              color={task.completed ? colors.success : colors.muted}
-            />
-            <AppText
-              variant="large"
-              style={{
-                flex: 1,
-                textDecorationLine: task.completed ? "line-through" : "none",
-                color: task.completed ? colors.muted : colors.text,
-              }}
-            >
-              {task.title}
-            </AppText>
-            {task.priority === "high" && (
-              <Feather
-                name="flag"
-                accessibilityLabel="중요"
-                color={colors.primary}
-                size={16}
-              />
-            )}
-            {!!task.dueAt && (
-              <AppText variant="caption" style={{ color: colors.muted }}>
-                {localClock(new Date(task.dueAt), zone).time}
-              </AppText>
-            )}
-          </Row>
-        </Pressable>
-      ))}
     </AppCard>
   );
 }

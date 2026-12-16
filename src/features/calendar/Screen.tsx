@@ -1,3 +1,5 @@
+import { useTaskRange } from "../task/Store";
+import { TaskLine, TaskFailure } from "../task/Rows";
 import { useDays } from "../dday/Store";
 import { calendarDays } from "@/services/dday/calculate";
 import { useEffect, useMemo, useState } from "react";
@@ -164,7 +166,12 @@ export default function Calendar() {
     () => calendarDays(dd.items ?? [], from, to),
     [dd.items, from, to],
   );
-  const grid = { selected, days, pick, byDay, today, special };
+  const tasks = useTaskRange(from, to, "calendar");
+  const taskDays = useMemo(
+    () => new Set(tasks.rows?.map((r) => r.due_date!)),
+    [tasks.rows],
+  );
+  const grid = { selected, days, pick, byDay, today, special, taskDays };
   const header = (
     <View style={{ gap: 12 }}>
       <Row>
@@ -267,6 +274,20 @@ export default function Calendar() {
           </Row>
         </Pressable>
       ))}
+      {tasks.failed && <TaskFailure retry={tasks.retry} />}
+      {taskDays.has(selected) && (
+        <>
+          <Row>
+            <Feather name="check-square" color={colors.success} size={17} />
+            <AppText variant="large">할 일</AppText>
+          </Row>
+          {tasks.rows
+            ?.filter((r) => r.due_date === selected)
+            .map((r) => (
+              <TaskLine key={r.key} item={r} compact />
+            ))}
+        </>
+      )}
       {failure || error ? (
         <AppButton
           label="불러오기 실패 · 다시 시도"
@@ -291,7 +312,13 @@ export default function Calendar() {
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <EventLine event={item} />}
         ListEmptyComponent={
-          !loading && !error && !failure && dd.items && !special[selected] ? (
+          !loading &&
+          !error &&
+          !failure &&
+          dd.items &&
+          !special[selected] &&
+          !taskDays.has(selected) &&
+          tasks.rows ? (
             <EmptyState icon="calendar" message="등록된 일정이 없어요." />
           ) : undefined
         }

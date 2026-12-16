@@ -15,3 +15,4 @@
 - Today 예시는 개발 Preview에서만 읽는다. 계정 변경 시 이전 결과를 제거하고 선택일, 자정, 계정 격리, GNB 복귀와 배포본 예시 노출 여부를 회귀 검사한다.
 - Phase 04는 docs/DDAY_SPEC.md, DDAY_DATA_MODEL.md, DDAY_CALCULATION_POLICY.md를 먼저 읽는다. 날짜 계산은 services/dday/calculate.ts로 통일하고 events에 디데이를 복제하지 않는다. 대표·고정·Calendar 표시를 구별한다.
 - 이미 적용된 SQL 파일은 변경하지 않는다. dday-images 비공개, 활성 세션 RLS, 고유 사진 경로, 이미지 정리와 복제 독립성을 보호한다. 서명 URL은 DB·로그·위젯에 넣지 않는다. DDAY-001~045와 기존 인증·일정 회귀 여부를 기록한다.
+- Phase 05는 docs/TASK_SPEC.md, TASK_DATA_MODEL.md, TASK_RECURRENCE_POLICY.md를 따른다. Task·Today·Calendar는 같은 TaskProvider와 services/task를 사용한다. 사용자·원본·최초 발생일 키와 완료 기록, 목록 이동과 revision 검사를 유지한다. events에 복제하지 않는다. TASK-001~051과 인증·일정·디데이 회귀를 확인한다.
