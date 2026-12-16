@@ -38,6 +38,17 @@ export type CalendarEvent = Entity & {
   // Exclusive local occurrence boundary after a series split.
   cutoff?: string;
   reminderMinutes?: number;
+  linked?: boolean;
+  google?: {
+    calendar: string;
+    series?: string;
+    original?: string;
+    color: string;
+    readOnly: boolean;
+    recurrence: string[];
+    custom: boolean;
+    status?: string;
+  };
   externalEventId?: string;
   externalRevision?: string;
   lastSyncedAt?: string;

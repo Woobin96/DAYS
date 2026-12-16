@@ -16,6 +16,9 @@ export type Table = keyof typeof tables;
 export type RecordData = Record<string, unknown>;
 export type Archive = Record<string, RecordData[]>;
 export const labels: Record<string, string> = {
+  googleAccount: "Google Calendar 계정",
+  googleCalendars: "연결된 캘린더",
+  googleEvents: "Google 일정 사본",
   profile: "사용자 프로필",
   calendars: "캘린더",
   event_categories: "일정 분류",

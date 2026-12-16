@@ -177,7 +177,8 @@ export function Month({
                       </AppText>
                     )}
                     {events.slice(0, 2).map((e) => {
-                      const color = colors[e.color ?? "primary"];
+                      const color =
+                        e.google?.color ?? colors[e.color ?? "primary"];
                       const span = eventDays(e, zone)!;
                       if (compact)
                         return (

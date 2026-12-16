@@ -1,3 +1,5 @@
+import { GoogleProvider, useGoogle } from "../google/Store";
+import { merge } from "@/services/google/model";
 import {
   createContext,
   useCallback,
@@ -23,6 +25,10 @@ import { EventDialog } from "./EventDialog";
 export type Selection = { date: string; hour?: number; event?: Occurrence };
 function useStore(userId: string, preview: boolean) {
   const zone = brand.zone;
+  const {
+    range: googleRange,
+    state: { links },
+  } = useGoogle();
   const repository = useMemo(() => {
     if (__DEV__ && preview) {
       const { previewRecords } =
@@ -34,7 +40,17 @@ function useStore(userId: string, preview: boolean) {
     return remoteRepository(userId);
   }, [preview, userId, zone]);
   const [revision, bump] = useState(0);
-  const [dialog, open] = useState<Selection>();
+  const { drafts } = useSession();
+  const [dialog, select] = useState<Selection | undefined>(
+    () => drafts.get("calendarDialog") as Selection | undefined,
+  );
+  function open(value?: Selection) {
+    if (!value) {
+      drafts.delete("calendarDialog");
+      drafts.delete("calendarForm");
+    } else drafts.set("calendarDialog", value);
+    select(value);
+  }
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [failure, fail] = useState(false);
   const [attempt, retry] = useState(0);
@@ -79,15 +95,18 @@ function useStore(userId: string, preview: boolean) {
       const key = from + "/" + to;
       const hit = cache.get(key);
       if (hit) return hit;
-      const job = repository
-        .range(from, to, zone)
-        .then((items) => expand(items, categories, from, to, zone));
+      const job = Promise.all([
+        repository.range(from, to, zone),
+        googleRange(from, to),
+      ]).then(([items, remote]) =>
+        merge(expand(items, categories, from, to, zone), remote, links),
+      );
       cache.set(key, job);
       job.catch(() => cache.delete(key));
       if (cache.size > 16) cache.delete(cache.keys().next().value!);
       return job;
     };
-  }, [repository, revision, categories, zone]);
+  }, [repository, revision, categories, zone, googleRange, links]);
   const write: CalendarRepository["write"] = async (change) => {
     await repository.write(change);
     invalidate();
@@ -131,8 +150,10 @@ export function CalendarProvider({ children }: PropsWithChildren) {
   const { state, preview } = useSession();
   const id = state.account?.id ?? (__DEV__ && preview ? "preview" : null);
   return id ? (
-    <Scope key={id} userId={id} preview={preview}>
-      {children}
-    </Scope>
+    <GoogleProvider key={id} user={id} preview={preview}>
+      <Scope userId={id} preview={preview}>
+        {children}
+      </Scope>
+    </GoogleProvider>
   ) : null;
 }

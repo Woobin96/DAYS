@@ -49,11 +49,3 @@ export const futureNotifications = {
   defaultMinutes: null,
   quietHours: null,
 };
-export type CalendarConnection = {
-  state: "unavailable" | "disconnected" | "connected" | "error";
-  account?: string;
-  syncEnabled?: boolean;
-  lastSync?: string;
-  error?: string;
-};
-export const connection: CalendarConnection = { state: "unavailable" };

@@ -1,3 +1,5 @@
+import { loadState, rows } from "../google/client";
+import type { CacheEvent } from "../google/model";
 import { supabase, redirect } from "../auth/client";
 import type { Account } from "../auth/actions";
 import type { Settings } from "./settings";
@@ -102,6 +104,45 @@ export async function archive(
       result[table] = rows;
     }),
   );
+  const { connection, calendars } = await loadState(id).catch((error) => {
+    if (error instanceof Error && error.message === "setup")
+      return { connection: null, calendars: [] };
+    throw error;
+  });
+  result.googleAccount = connection
+    ? [{ account: connection.account, auto_sync: connection.auto_sync }]
+    : [];
+  result.googleCalendars = calendars.map((c) => ({
+    name: c.name,
+    zone: c.zone,
+    role: c.role,
+    selected: c.selected,
+    last_success: c.last_success,
+    default: connection?.default_calendar === c.calendar_id,
+  }));
+  result.googleEvents = connection
+    ? (
+        await rows<{ calendar_id: string; payload: CacheEvent }>(
+          "google_calendar_events",
+          id,
+          "calendar_id,payload",
+          "event_id",
+          connection.id,
+        )
+      ).map(({ calendar_id, payload: e }) => ({
+        calendar: calendars.find((c) => c.calendar_id === calendar_id)?.name,
+        title: e.summary,
+        description: e.description,
+        location: e.location,
+        start_at: e.start.date ?? e.start.dateTime,
+        end_at: e.end.date ?? e.end.dateTime,
+        all_day: !!e.start.date,
+        timezone: e.start.timeZone,
+        original_date: e.original,
+        status: e.status,
+        updated_at: e.updated,
+      }))
+    : [];
   await checkOwner(id);
   return result;
 }

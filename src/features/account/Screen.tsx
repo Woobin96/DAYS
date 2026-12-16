@@ -1,5 +1,8 @@
+import { useGoogle } from "../google/Store";
+import { GooglePanel } from "../google/Panel";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Modal, View, Pressable, Platform } from "react-native";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Feather from "@expo/vector-icons/Feather";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
@@ -15,11 +18,7 @@ import {
 import { useTheme } from "@/theme";
 import { modes } from "@/storage/preferences";
 import brand from "@/constants/brand.json";
-import {
-  destinations,
-  connection,
-  futureNotifications,
-} from "@/services/account/settings";
+import { destinations, futureNotifications } from "@/services/account/settings";
 import { useSession } from "../auth/Session";
 import { TextAction, useRequest } from "../auth/Form";
 import { useSettings } from "./Settings";
@@ -148,33 +147,7 @@ function Details({
       case "licenses":
         return <Licenses />;
       case "google":
-        return (
-          <>
-            <Hint>
-              Google 로그인과 캘린더 접근은 별개입니다. 연동을 시작할 때 별도로
-              동의를 받을 예정입니다.
-            </Hint>
-            <Group title="연동 준비 중">
-              <Item
-                label="연결 상태"
-                value={
-                  connection.state === "unavailable" ? "미연결" : "확인 필요"
-                }
-              />
-              <Item label="연결 계정" value={connection.account ?? "없음"} />
-              <Item label="연결 및 해제" value="준비 중" muted />
-              <Item label="동기화 설정" value="준비 중" muted />
-              <Item
-                label="마지막 동기화"
-                value={connection.lastSync ?? "기록 없음"}
-              />
-              <Item
-                label="동기화 오류"
-                value={connection.error ?? "기록 없음"}
-              />
-            </Group>
-          </>
-        );
+        return <GooglePanel />;
       case "notifications":
         return (
           <>
@@ -203,6 +176,7 @@ function Details({
       case "changes":
         return (
           <Group title={"DAYS " + version}>
+            <Item label="Google Calendar 연결 및 동기화" value="Phase 07" />
             <Item label="내 정보와 설정, 데이터 내보내기" value="Phase 06" />
             <Item label="할 일과 반복 체크리스트" value="Phase 05" />
             <Item label="디데이와 기념일" value="Phase 04" />
@@ -236,6 +210,9 @@ function Details({
   );
 }
 export default function Account() {
+  const google = useGoogle();
+  const { gc } = useLocalSearchParams<{ gc?: string }>();
+  const router = useRouter();
   const {
     state: { account },
     drafts,
@@ -256,6 +233,18 @@ export default function Account() {
     set(which);
   }
   const close = () => open();
+  useEffect(() => {
+    if (typeof gc !== "string" || preview || google.busy) return;
+    router.setParams({ gc: undefined });
+    open("google");
+    if (
+      drafts.has("gcReturning") ||
+      (drafts.get("lastCalendarReturn") === gc && gc !== "denied")
+    )
+      return;
+    drafts.set("lastCalendarReturn", gc);
+    void google.run({ action: "finish", ticket: gc });
+  }, [gc, google.busy, preview]);
   return (
     <AppScreen>
       <View style={{ gap: 16 }}>
@@ -378,7 +367,19 @@ export default function Account() {
         <Item
           icon="link"
           label="Google Calendar"
-          value="미연결"
+          value={
+            !google.ready
+              ? "확인 중"
+              : google.error === "reauth"
+                ? "재연결 필요"
+                : google.state.connection
+                  ? google.error
+                    ? "동기화 확인"
+                    : "연결됨"
+                  : google.error
+                    ? "연결 확인"
+                    : "미연결"
+          }
           onPress={() => open("google")}
         />
       </Group>

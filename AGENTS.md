@@ -17,3 +17,5 @@
 - 이미 적용된 SQL 파일은 변경하지 않는다. dday-images 비공개, 활성 세션 RLS, 고유 사진 경로, 이미지 정리와 복제 독립성을 보호한다. 서명 URL은 DB·로그·위젯에 넣지 않는다. DDAY-001~045와 기존 인증·일정 회귀 여부를 기록한다.
 - Phase 05는 docs/TASK_SPEC.md, TASK_DATA_MODEL.md, TASK_RECURRENCE_POLICY.md를 따른다. Task·Today·Calendar는 같은 TaskProvider와 services/task를 사용한다. 사용자·원본·최초 발생일 키와 완료 기록, 목록 이동과 revision 검사를 유지한다. events에 복제하지 않는다. TASK-001~051과 인증·일정·디데이 회귀를 확인한다.
 - Phase 06은 docs/MY_SETUP.md와 MY_PRIVACY.md를 따른다. 앱에 관리자 키를 넣지 않는다. 탈퇴 시험은 폐기 가능한 별도 테스트 계정만 사용하고 Storage 실패와 세션 차단을 검증한다. MY-001~040 결과를 구분해 기록한다. 문서 초안 읽음을 동의로 취급하지 않는다. 내보내기 범위는 명시된 필드와 사용자 검사를 유지한다. 직접 런타임 의존성 변경 시 node scripts/licenses.mjs로 고지 목록을 갱신한다.
+
+- Phase 07은 docs/GOOGLE_CALENDAR.md와 GOOGLE_CALENDAR_SETUP.md를 먼저 읽는다. 로그인용 프로젝트와 Calendar 권한을 분리한다. 토큰·커서·교환 증명을 클라이언트 로그와 내보내기에 넣지 않는다. 활성 세션 RLS, 선택 범위, 잠금, ETag, 요청 ID, 끝 페이지 이후 커밋, 해제·탈퇴 시 원본 보존을 유지한다. 쓰기 검증은 별도 시험 캘린더만 사용한다. GC-001~054의 모의·실환경 결과를 구분한다.

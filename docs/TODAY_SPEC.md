@@ -44,3 +44,7 @@
 대표 카드는 DayProvider의 계산 결과를 사용하고 누르면 디데이 상세 모달을 연다. 주간 마름모는 Calendar에 표시하도록 설정한 발생일이다. [계산 정책](DDAY_CALCULATION_POLICY.md)을 따른다.
 
 일정 브리핑, 디데이와 마감 알림, 일정·대표 디데이·할 일 위젯은 화면과 분리된 조회 규칙을 재사용한다. 알림과 위젯 탭은 기존 Destination과 LinkHandler로 인증 후 Today 또는 날짜별 Calendar를 열도록 설계한다. 토큰을 공유하지 않고 기존 SnapshotBuilder에서 공개 범위를 적용한다. 실제 푸시 발송과 위젯 갱신은 후속 범위다.
+
+## Phase 07
+
+[선택한 Google 일정](GOOGLE_CALENDAR.md)은 기존 Calendar 범위 조회와 날짜·시간대 처리를 공유한다. 연결된 일정은 전체 보기와 같은 기준으로 한 번만 노출한다. 동기화 오류를 구분하고 기존 개인 일정·디데이·할 일을 유지한다.

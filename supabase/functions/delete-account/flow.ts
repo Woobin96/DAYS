@@ -4,6 +4,7 @@ type Removal = {
   current: () => Promise<Identity>;
   send: (email: string) => Promise<void>;
   verify: (email: string, code: string) => Promise<string>;
+  unlink: (id: string) => Promise<void>;
   files: (id: string) => Promise<string[]>;
   remove: (paths: string[]) => Promise<void>;
   destroy: (id: string) => Promise<void>;
@@ -32,6 +33,7 @@ export async function removeAccount(body: unknown, api: Removal) {
     if (session.id !== id || session.email !== email) throw Error("session");
   };
   await stillActive();
+  await api.unlink(id);
   // Re-read page one after each batch. Never skip keys after a partial removal.
   for (let i = 0; i <= 50; i++) {
     const paths = await api.files(id);

@@ -60,7 +60,7 @@ test("문서 버전과 고지·약관 구분", () => {
     readFileSync("src/services/account/legal.json", "utf8"),
   );
   const sql = readFileSync(
-    "supabase/migrations/202612160003_my_privacy.sql",
+    "supabase/migrations/202612160004_google_calendar.sql",
     "utf8",
   );
   for (const [kind, doc] of Object.entries(docs))
@@ -92,6 +92,7 @@ function mock() {
     current: async () => identity,
     send: async (email) => log.push(email),
     verify: async () => id,
+    unlink: async () => {},
     files: async () => keys,
     remove: async (paths) => {
       log.push(paths[0]);
@@ -140,4 +141,24 @@ test("사진 정리와 최종 삭제 실패는 완료로 반환하지 않고 재
   assert.deepEqual(log, [path]);
   assert.equal(await removeAccount(request, api), "deleted");
   assert.deepEqual(log, [path, id]);
+});
+test("탈퇴 시 본인 재인증 후 Google 권한 철회에 실패하면 데이터 삭제를 중단한다", async () => {
+  const { api, log } = mock();
+  const unlink = async (owner) => {
+    assert.equal(owner, id);
+    log.push("revoke");
+    throw Error("revoke");
+  };
+  await assert.rejects(
+    removeAccount(request, { ...api, unlink, verify: async () => "other" }),
+    /identity/,
+  );
+  assert.deepEqual(log, []);
+  await assert.rejects(removeAccount(request, { ...api, unlink }), /revoke/);
+  assert.deepEqual(log, ["revoke"]);
+  await removeAccount(request, {
+    ...api,
+    unlink: async () => log.push("unlink"),
+  });
+  assert.deepEqual(log, ["revoke", "unlink", path, id]);
 });

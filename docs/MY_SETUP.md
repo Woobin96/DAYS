@@ -1,5 +1,7 @@
 # MY · 배포 및 확인 순서
 
+> Phase 07 코드에서 delete-account를 배포하기 전 [Google Calendar 추가 SQL과 함수 변경](GOOGLE_CALENDAR_SETUP.md)을 확인한다. 이미 Phase 06이 적용된 DB에 예전 SQL을 다시 실행하지 않는다.
+
 Phase 05까지 적용한 DAYS 프로젝트에서 진행한다. 서버 배포 전에 테스트 프로젝트와 삭제 전용 테스트 계정을 준비한다. 로그인 중인 개인 계정이나 운영 데이터로 탈퇴를 시험하지 않는다.
 
 ## 1. SQL Editor에서 사전 확인

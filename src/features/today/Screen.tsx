@@ -1,3 +1,4 @@
+import { SyncStatus } from "../google/Panel";
 import { TodayTasks } from "../task/Rows";
 import { useTasks } from "../task/Store";
 import { useDays } from "../dday/Store";
@@ -79,6 +80,7 @@ function Dashboard() {
           open={() => calendar(selected)}
           hint="Calendar 열기"
         />
+        <SyncStatus />
         <SectionData result={events}>
           {(value) => (
             <Schedule

@@ -1,3 +1,5 @@
+import { useCalendar } from "../calendar/Store";
+import type { Occurrence } from "@/services/calendar/types";
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
@@ -106,6 +108,7 @@ export function Schedule({
   upcoming?: boolean;
 }) {
   const { colors } = useTheme();
+  const calendar = useCalendar();
   const [expanded, expand] = useState(false);
   if (!events.length)
     return (
@@ -139,13 +142,19 @@ export function Schedule({
           !upcoming &&
           !event.allDay &&
           Date.parse(event.endsAt) <= now.getTime();
-        const color = colors[event.color ?? "blue"];
+        const color = event.google?.color ?? colors[event.color ?? "blue"];
         return (
           <Pressable
             key={event.id}
             accessibilityRole="button"
-            accessibilityHint="Calendar에서 날짜 열기"
-            onPress={() => open(upcoming ? first : date)}
+            accessibilityHint={
+              event.google ? "Google 일정 상세" : "Calendar에서 날짜 열기"
+            }
+            onPress={() =>
+              event.google
+                ? calendar.open({ date: first, event: event as Occurrence })
+                : open(upcoming ? first : date)
+            }
             style={{ paddingVertical: 12 }}
           >
             <Row>
@@ -180,7 +189,7 @@ export function Schedule({
                 >
                   {event.title}
                 </AppText>
-                {!upcoming && (
+                {(!upcoming || !!event.google) && (
                   <AppText variant="caption" style={{ color: colors.muted }}>
                     {[
                       first !== last && first.slice(5) + " ~ " + last.slice(5),

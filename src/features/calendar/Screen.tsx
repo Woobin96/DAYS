@@ -1,3 +1,6 @@
+import { sourceFilter } from "@/services/google/model";
+import { useGoogle } from "../google/Store";
+import { SyncStatus } from "../google/Panel";
 import { useSettings } from "../account/Settings";
 import { formatClock } from "@/services/account/settings";
 import { useTaskRange } from "../task/Store";
@@ -5,7 +8,7 @@ import { TaskLine, TaskFailure } from "../task/Rows";
 import { useDays } from "../dday/Store";
 import { calendarDays } from "@/services/dday/calculate";
 import { useEffect, useMemo, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { FlatList, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams } from "expo-router";
@@ -67,7 +70,8 @@ function EventLine({ event }: { event: Occurrence }) {
       <View
         style={{
           width: 4,
-          backgroundColor: colors[event.color ?? "primary"],
+          backgroundColor:
+            event.google?.color ?? colors[event.color ?? "primary"],
           borderRadius: 4,
         }}
       />
@@ -79,9 +83,10 @@ function EventLine({ event }: { event: Occurrence }) {
         <AppText variant="caption" style={{ color: colors.muted }}>
           {[
             event.location,
-            event.categoryName,
+            !event.google && event.categoryName,
             event.sourceName,
-            event.master.rule && "반복",
+            (event.google?.series || event.master.rule) && "반복",
+            event.google?.readOnly && "읽기 전용",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -98,6 +103,10 @@ function EventLine({ event }: { event: Occurrence }) {
 }
 export default function Calendar() {
   const { value: settings } = useSettings();
+  const google = useGoogle();
+  const [filter, selectSource] = useState("전체");
+  const includeDays = settings.days && ["전체", "D-Day"].includes(filter),
+    includeTasks = settings.tasks && ["전체", "Task"].includes(filter);
   const weekStart = settings.monday ? 1 : 0;
   const { colors } = useTheme();
   const { zone, userId, open, range, categories, failure, retry, invalidate } =
@@ -147,7 +156,7 @@ export default function Calendar() {
     let active = true;
     wait(true);
     fail(false);
-    setItems([]);
+
     range(from, to)
       .then((rows) => {
         if (active) setItems(rows);
@@ -162,26 +171,27 @@ export default function Calendar() {
       active = false;
     };
   }, [range, from, to, categories]);
+  const filtered = useMemo(() => sourceFilter(items, filter), [items, filter]);
   const byDay = useMemo(
     () =>
       Object.fromEntries(
-        days.map((d) => [d, getEventsForDate(items, d, zone)]),
+        days.map((d) => [d, getEventsForDate(filtered, d, zone)]),
       ),
-    [days, items, zone],
+    [days, filtered, zone],
   );
   const move = (step: number) => pick((value) => advance(value, mode, step));
   const dd = useDays();
   const special = useMemo(
-    () => calendarDays(settings.days ? (dd.items ?? []) : [], from, to),
-    [dd.items, from, to, settings.days],
+    () => calendarDays(includeDays ? (dd.items ?? []) : [], from, to),
+    [dd.items, from, to, includeDays],
   );
   const tasks = useTaskRange(from, to, "calendar");
   const visibleTasks = useMemo(
     () =>
-      settings.tasks
+      includeTasks
         ? tasks.rows?.filter((r) => settings.completed || !r.completed_at)
         : [],
-    [tasks.rows, settings.tasks, settings.completed],
+    [tasks.rows, includeTasks, settings.completed],
   );
   const taskDays = useMemo(
     () => new Set(visibleTasks?.map((r) => r.due_date!)),
@@ -259,11 +269,52 @@ export default function Calendar() {
           />
         ))}
       </Row>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 4, flexGrow: 1 }}
+      >
+        {["전체", "DAYS", "Google Calendar", "D-Day", "Task"].map((x) => (
+          <Pressable
+            accessibilityRole="radio"
+            accessibilityState={{ selected: filter === x }}
+            accessibilityLabel={x}
+            key={x}
+            onPress={() => selectSource(x)}
+            style={{
+              minHeight: 48,
+              minWidth: 48,
+              flexGrow: 1,
+              justifyContent: "center",
+            }}
+          >
+            <View
+              style={{
+                borderRadius: 12,
+                backgroundColor: x === filter ? colors.primary : colors.surface,
+                paddingVertical: 8,
+                paddingHorizontal: 6,
+                alignItems: "center",
+              }}
+            >
+              <AppText
+                variant="caption"
+                style={{
+                  color: x === filter ? colors.background : colors.muted,
+                }}
+              >
+                {x}
+              </AppText>
+            </View>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <SyncStatus showDisconnected={filter === "Google Calendar"} />
       <Swipe move={move}>
         <Month {...grid} />
       </Swipe>
       <SectionHeader>{dateLabel(selected)} 일정</SectionHeader>
-      {settings.days && dd.failed && (
+      {includeDays && dd.failed && (
         <AppButton label="디데이 불러오기 실패 · 다시 시도" onPress={dd.load} />
       )}
       {special[selected]?.map(({ item, mark }) => (
@@ -290,7 +341,7 @@ export default function Calendar() {
           </Row>
         </Pressable>
       ))}
-      {settings.tasks && tasks.failed && <TaskFailure retry={tasks.retry} />}
+      {includeTasks && tasks.failed && <TaskFailure retry={tasks.retry} />}
       {taskDays.has(selected) && (
         <>
           <Row>
@@ -331,11 +382,20 @@ export default function Calendar() {
           !loading &&
           !error &&
           !failure &&
-          (!settings.days || dd.items) &&
+          (!includeDays || dd.items) &&
           !special[selected] &&
           !taskDays.has(selected) &&
-          visibleTasks ? (
-            <EmptyState icon="calendar" message="등록된 일정이 없어요." />
+          visibleTasks &&
+          (filter !== "Google Calendar" ||
+            (google.state.connection && !google.error && !google.busy)) ? (
+            <EmptyState
+              icon="calendar"
+              message={
+                filter === "Google Calendar"
+                  ? "선택한 날짜에 Google Calendar 일정이 없습니다."
+                  : "등록된 일정이 없어요."
+              }
+            />
           ) : undefined
         }
       />

@@ -33,7 +33,11 @@ async function timedFetch(input: RequestInfo | URL, init?: RequestInit) {
         : input.url;
   const timeout = setTimeout(
     () => controller.abort(),
-    path.endsWith("/functions/v1/delete-account") ? 60000 : 12000,
+    path.endsWith("/functions/v1/google-calendar")
+      ? 95000
+      : path.endsWith("/functions/v1/delete-account")
+        ? 60000
+        : 12000,
   );
   const abort = () => controller.abort();
   init?.signal?.addEventListener("abort", abort);

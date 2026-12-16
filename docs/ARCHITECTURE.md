@@ -41,3 +41,7 @@ Calendar는 /calendar?date=YYYY-MM-DD를 검증하고 선택된 월과 날짜를
 ## Phase 06 · MY
 
 기존 계정별 CalendarProvider 안에서 SettingsProvider가 기기 설정을 복원하고 탭에 전달한다. features/account는 MY와 상세 화면, services/account는 문서·내보내기·프로필 저장과 탈퇴 요청, storage/account.ts는 기기 저장과 정리를 담당한다. 관리자 작업은 supabase/functions/delete-account에 격리한다. [동의·보안·삭제 경계](MY_PRIVACY.md) · [배포 및 검증](MY_SETUP.md)
+
+## Phase 07
+
+[Google Calendar 설계](GOOGLE_CALENDAR.md)에 따라 로그인과 별도 OAuth를 사용한다. GoogleProvider가 사용자별로 조회를 조정하고 Calendar와 Today는 같은 발생일을 사용한다. Google 요청과 계정 정리는 인증된 서버 함수에서만 수행한다. [배포 안내](GOOGLE_CALENDAR_SETUP.md)에서 DB와 서버 의존성을 확인한다.

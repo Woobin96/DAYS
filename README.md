@@ -2,14 +2,20 @@
 
 나의 모든 순간을 기록하다.
 
-개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마, Phase 01 인증에 Phase 02 Today, Phase 03 일정 저장, Phase 04 디데이, Phase 05 할 일과 Phase 06 MY를 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
+개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마, Phase 01 인증에 Phase 02 Today, Phase 03 일정 저장, Phase 04 디데이, Phase 05 할 일, Phase 06 MY와 Phase 07 Google Calendar를 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
+
+## Phase 07 적용
+
+[Google Calendar 설정과 신규 SQL 확인](docs/GOOGLE_CALENDAR_SETUP.md) → [동기화 설계와 제한](docs/GOOGLE_CALENDAR.md) → [검증 기록](docs/QA_CHECKLIST.md)
+
+기존 로그인과 별도인 Calendar 전용 Google Cloud 프로젝트를 사용합니다. Phase 06까지 적용된 DB는 확인 후 202612160004_google_calendar.sql만 한 번 적용하고 두 신규 함수와 변경된 delete-account를 배포합니다. 서버 비밀 값을 앱에 넣지 마세요. expo-network 추가로 설치 앱을 다시 빌드해야 합니다.
 
 ## 설치와 실행
 
 Node.js 24 LTS와 npm 11을 권장합니다. [Supabase·Google 설정 안내](docs/AUTH_SETUP.md)에 따라 **package.json 옆의 .env.local**에 `EXPO_PUBLIC_SUPABASE_URL`과 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 지정하세요. 인증에는 프로필 SQL이 필요하며 일정 저장에는 그 다음에 캘린더 SQL을 적용합니다. 기존 DB에서는 먼저 적용 여부를 확인하세요.
 
 ```sh
-git clone --branch phase06-my https://github.com/Woobin96/DAYS.git
+git clone --branch phase07-google-calendar https://github.com/Woobin96/DAYS.git
 cd DAYS
 npm ci
 npm run start

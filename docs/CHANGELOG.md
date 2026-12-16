@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 2026-12-16 · Phase 07
+
+Google Calendar 전용 OAuth, 선택 동기화와 캐시, Today·Calendar·MY 통합, 조건부 원본 편집, 개인 일정 내보내기, 연결 해제와 탈퇴 정리를 추가했다. 고지 문서를 draft-2026.12.16-gc로 갱신했다. [새 SQL과 세 함수 배포](GOOGLE_CALENDAR_SETUP.md) 및 expo-network 설치본 재빌드가 필요하다. 실서버·APK 검증은 남아 있다.
+
 ## 2026-12-16 · Phase 06
 
 MY에 프로필·테마·시작 탭·햅틱·Calendar 환경설정, 버전별 문서 초안과 읽음 기록, 개인 데이터 조회 및 JSON·CSV 저장, 재인증 후 계정 삭제를 추가했다. 서버 함수와 [새 SQL 배포 절차](MY_SETUP.md)를 분리했다. expo-application 58.1.2, expo-file-system 58.0.18, expo-haptics 58.0.8, expo-sharing 58.0.24를 직접 의존성으로 지정했다. 설치 앱 재빌드가 필요하다.

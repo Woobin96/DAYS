@@ -86,7 +86,7 @@ export function useTodayDashboard() {
           sources: [],
           ddays: days.items ?? [],
         },
-        range,
+        async (from, to) => (await range(from, to)).filter((e) => !e.linked),
         !preview,
       ),
     [userId, zone, range, days.items, preview],

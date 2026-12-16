@@ -1,3 +1,4 @@
+import { clearProof } from "@/services/google/client";
 import { clearImages, clearViews } from "@/storage/account";
 import { forgetSession } from "@/services/auth/client";
 import {
@@ -72,6 +73,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const clear = useCallback((notice?: string) => {
     generation.current++;
     drafts.current = new Map();
+    if (activeId.current) void clearProof(activeId.current).catch(() => {});
     activeId.current = null;
     void clearImages().catch(() => {});
     setVerifyEmail("");

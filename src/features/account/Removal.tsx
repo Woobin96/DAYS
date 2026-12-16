@@ -35,9 +35,9 @@ export function Removal({
           앱에서 복구할 수 없습니다.
         </Hint>
         <Hint>
-          Google 계정과 내려받은 파일은 남습니다. Google을 이용했다면 Google
-          계정의 연결 관리에서 DAYS 권한도 해제해 주세요. Calendar 동기화는 제공
-          전입니다.
+          Google Calendar 권한을 철회하고 연결 정보와 일정 사본을 지웁니다.
+          Google 계정과 원본 일정, 내려받은 파일은 남습니다. Google 로그인
+          권한은 Google 계정에서 별도로 관리해 주세요.
         </Hint>
         <Hint>
           법적 보존 대상과 기간, 백업 파기 기준은 출시 전 확정 예정입니다. 삭제
