@@ -25,7 +25,16 @@ export function redirect(recovery = false) {
 const temporary = recoveryStorage();
 async function timedFetch(input: RequestInfo | URL, init?: RequestInit) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const path =
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+  const timeout = setTimeout(
+    () => controller.abort(),
+    path.endsWith("/functions/v1/delete-account") ? 60000 : 12000,
+  );
   const abort = () => controller.abort();
   init?.signal?.addEventListener("abort", abort);
   try {
@@ -63,4 +72,20 @@ export function recoveryClient() {
 }
 export function forgetRecovery() {
   temporary.clear();
+}
+export async function forgetSession() {
+  const prefix = "days." + new URL(url!).hostname;
+  try {
+    await supabase().auth.signOut({ scope: "local" });
+  } finally {
+    forgetRecovery();
+    await Promise.all(
+      [
+        ".auth",
+        ".auth-code-verifier",
+        ".auth-user",
+        ".reset-code-verifier",
+      ].map((k) => storage.removeItem(prefix + k)),
+    );
+  }
 }

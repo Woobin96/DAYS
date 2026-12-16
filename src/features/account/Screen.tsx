@@ -1,127 +1,466 @@
-import { View, Modal } from "react-native";
+import { Modal, View, Pressable, Platform } from "react-native";
 import { useState } from "react";
-import { useSession } from "../auth/Session";
-import { TextAction, useRequest } from "../auth/Form";
+import Feather from "@expo/vector-icons/Feather";
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import {
   AppScreen,
   AppHeader,
-  AppCard,
   AppText,
-  AppChip,
   Row,
-  SectionHeader,
-  AppDivider,
   AppButton,
-  ErrorState,
+  AppCard,
+  AppIconButton,
 } from "@/components";
 import { useTheme } from "@/theme";
 import { modes } from "@/storage/preferences";
-import Feather from "@expo/vector-icons/Feather";
+import brand from "@/constants/brand.json";
+import {
+  destinations,
+  connection,
+  futureNotifications,
+} from "@/services/account/settings";
+import { useSession } from "../auth/Session";
+import { TextAction, useRequest } from "../auth/Form";
+import { useSettings } from "./Settings";
+import { Item, Group, Avatar, Hint } from "./Parts";
+import { Document, Licenses } from "./Documents";
+import { Profile } from "./Profile";
+import { PersonalData } from "./Data";
+import { Removal } from "./Removal";
+
 const labels = { system: "시스템", light: "라이트", dark: "다크" };
-export default function Account() {
-  const { colors, mode, setMode } = useTheme();
-  const {
-    state: { account },
-    logout,
-    preview,
-  } = useSession();
-  const [confirm, show] = useState(false);
+const titles = {
+  profile: "프로필 편집",
+  theme: "테마 설정",
+  start: "앱 시작 화면",
+  notifications: "알림 설정",
+  google: "Google Calendar",
+  privacy: "개인정보 처리방침",
+  terms: "서비스 이용약관",
+  data: "내 데이터 관리",
+  licenses: "오픈소스 라이선스",
+  changes: "업데이트 내역",
+  delete: "회원 탈퇴",
+  logout: "로그아웃",
+};
+type Panel = keyof typeof titles;
+const native =
+  Platform.OS !== "web" && Constants.executionEnvironment !== "storeClient";
+const version =
+  (native && Application.nativeApplicationVersion) ||
+  Constants.expoConfig?.version ||
+  "확인 불가";
+const build = native
+  ? (Application.nativeBuildVersion ?? "확인 불가")
+  : Platform.OS === "web"
+    ? "웹 · 해당 없음"
+    : "Expo Go · 해당 없음";
+
+function Logout({ close }: { close: () => void }) {
+  const { logout, preview } = useSession();
   const { busy, error, run } = useRequest();
-  const action = preview ? "미리보기 종료" : "로그아웃";
+  const { colors } = useTheme();
   return (
-    <AppScreen>
-      <AppHeader title="MY" />
-      <Row>
-        <Feather name="user" size={32} color={colors.primary} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <AppText variant="large">
-            {account?.nickname ?? "Preview Mode · 로그인 전"}
-          </AppText>
-          {account && (
-            <AppText style={{ color: colors.muted }}>{account.email}</AppText>
-          )}
-        </View>
-      </Row>
-      <AppCard>
-        <SectionHeader>테마 설정</SectionHeader>
-        <Row
-          accessibilityRole="radiogroup"
-          style={{ flexWrap: "wrap", gap: 8 }}
-        >
-          {modes.map((value) => (
-            <AppChip
-              key={value}
-              label={labels[value]}
-              selected={mode === value}
-              onPress={() => setMode(value)}
-            />
-          ))}
-        </Row>
-      </AppCard>
-      {[
-        ["로그인 방식", "Google Calendar 연결", "알림 설정"],
-        ["앱 버전", "서비스 이용약관", "개인정보 처리방침"],
-      ].map((group) => (
-        <AppCard key={group[0]}>
-          {group.map((item, i) => (
-            <View key={item}>
-              {i > 0 && <AppDivider />}
-              <Row style={{ minHeight: 48 }}>
-                <AppText style={{ flex: 1 }}>{item}</AppText>
-                <AppText style={{ color: colors.muted }}>
-                  {item === "앱 버전"
-                    ? (Constants.expoConfig?.version ?? "확인 불가")
-                    : item === "로그인 방식"
-                      ? (account?.provider ?? "로그인 전")
-                      : item === "Google Calendar 연결"
-                        ? "미연결"
-                        : "준비 중"}
-                </AppText>
-              </Row>
-            </View>
-          ))}
-        </AppCard>
-      ))}
-      <TextAction label={action} onPress={() => show(true)} />
-      <Modal
-        transparent
-        visible={confirm}
-        onRequestClose={() => {
-          if (!busy) show(false);
+    <Modal transparent onRequestClose={busy ? () => {} : close}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+          backgroundColor: colors.background + "CC",
         }}
       >
-        <View
-          style={{
-            flex: 1,
-            justifyContent: "center",
-            alignItems: "center",
-            backgroundColor: colors.background + "CC",
-            padding: 24,
-          }}
+        <AppCard style={{ width: "100%", maxWidth: 380, padding: 24 }}>
+          <AppText variant="h3">
+            {preview ? "미리보기를 종료할까요?" : "이 기기에서 로그아웃할까요?"}
+          </AppText>
+          <Hint>
+            {preview
+              ? "미리보기 기록은 사라집니다."
+              : "이 기기의 로그인 세션을 종료합니다. 서버에 저장된 기록은 유지됩니다."}
+          </Hint>
+          {error && <Hint error>{error}</Hint>}
+          <AppButton
+            label={busy ? "처리 중…" : preview ? "미리보기 종료" : "로그아웃"}
+            onPress={busy ? undefined : () => void run(logout)}
+          />
+          <TextAction label="취소" muted onPress={busy ? undefined : close} />
+        </AppCard>
+      </View>
+    </Modal>
+  );
+}
+function Details({
+  panel,
+  close,
+}: {
+  panel: Exclude<Panel, "logout">;
+  close: () => void;
+}) {
+  const { mode, setMode } = useTheme();
+  const { value, change } = useSettings();
+  const [locked, lock] = useState(false);
+  const { state } = useSession();
+  function content() {
+    switch (panel) {
+      case "theme":
+        return (
+          <Group title="이 기기의 테마">
+            {modes.map((m) => (
+              <Item
+                key={m}
+                icon={
+                  m === "dark" ? "moon" : m === "light" ? "sun" : "smartphone"
+                }
+                label={labels[m]}
+                selected={mode === m}
+                onPress={() => setMode(m)}
+              />
+            ))}
+          </Group>
+        );
+      case "start":
+        return (
+          <Group title="앱을 열 때 표시할 탭">
+            {(
+              Object.keys(destinations) as Array<keyof typeof destinations>
+            ).map((k) => (
+              <Item
+                key={k}
+                label={destinations[k]}
+                selected={value.start === k}
+                onPress={() => change({ start: k })}
+              />
+            ))}
+          </Group>
+        );
+      case "profile":
+        return state.account ? <Profile /> : null;
+      case "delete":
+        return state.account ? <Removal close={close} lock={lock} /> : null;
+      case "data":
+        return state.account ? <PersonalData /> : null;
+      case "privacy":
+      case "terms":
+        return <Document kind={panel} />;
+      case "licenses":
+        return <Licenses />;
+      case "google":
+        return (
+          <>
+            <Hint>
+              Google 로그인과 캘린더 접근은 별개입니다. 연동을 시작할 때 별도로
+              동의를 받을 예정입니다.
+            </Hint>
+            <Group title="연동 준비 중">
+              <Item
+                label="연결 상태"
+                value={
+                  connection.state === "unavailable" ? "미연결" : "확인 필요"
+                }
+              />
+              <Item label="연결 계정" value={connection.account ?? "없음"} />
+              <Item label="연결 및 해제" value="준비 중" muted />
+              <Item label="동기화 설정" value="준비 중" muted />
+              <Item
+                label="마지막 동기화"
+                value={connection.lastSync ?? "기록 없음"}
+              />
+              <Item
+                label="동기화 오류"
+                value={connection.error ?? "기록 없음"}
+              />
+            </Group>
+          </>
+        );
+      case "notifications":
+        return (
+          <>
+            <Hint>아직 알림을 예약하거나 발송하지 않습니다.</Hint>
+            <Group title="알림 준비 중">
+              {Object.values(futureNotifications).map((_, i) => (
+                <Item
+                  key={i}
+                  label={
+                    [
+                      "일정 알림",
+                      "디데이 알림",
+                      "할 일 알림",
+                      "반복 일정 알림",
+                      "기본 알림 시간",
+                      "방해 금지 시간",
+                    ][i]
+                  }
+                  value="준비 중"
+                  muted
+                />
+              ))}
+            </Group>
+          </>
+        );
+      case "changes":
+        return (
+          <Group title={"DAYS " + version}>
+            <Item label="내 정보와 설정, 데이터 내보내기" value="Phase 06" />
+            <Item label="할 일과 반복 체크리스트" value="Phase 05" />
+            <Item label="디데이와 기념일" value="Phase 04" />
+            <Item label="개인 일정과 캘린더" value="Phase 03" />
+            <Item label="Today 대시보드" value="Phase 02" />
+            <Item label="이메일 및 Google 로그인" value="Phase 01" />
+          </Group>
+        );
+    }
+  }
+  return (
+    <Modal
+      visible
+      onRequestClose={locked ? () => {} : close}
+      animationType="slide"
+    >
+      <AppScreen full>
+        <Row>
+          <AppIconButton
+            icon="arrow-left"
+            label="MY로 돌아가기"
+            onPress={locked ? undefined : close}
+          />
+          <AppText variant="h2" accessibilityRole="header" style={{ flex: 1 }}>
+            {titles[panel]}
+          </AppText>
+        </Row>
+        {content()}
+      </AppScreen>
+    </Modal>
+  );
+}
+export default function Account() {
+  const {
+    state: { account },
+    drafts,
+    preview,
+  } = useSession();
+  const { colors, mode } = useTheme();
+  const { value, change, failed } = useSettings();
+  const [panel, set] = useState<Panel | undefined>(
+    () => drafts.get("myPanel") as Panel | undefined,
+  );
+  function open(which?: Panel) {
+    if (which) drafts.set("myPanel", which);
+    else {
+      drafts.delete("myPanel");
+      drafts.delete("myOtp");
+      drafts.delete("myProfile");
+    }
+    set(which);
+  }
+  const close = () => open();
+  return (
+    <AppScreen>
+      <View style={{ gap: 16 }}>
+        <AppHeader title="MY" />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="프로필 편집"
+          disabled={!account}
+          onPress={() => open("profile")}
         >
-          <AppCard
-            accessibilityViewIsModal
-            style={{ width: "100%", maxWidth: 380, padding: 24 }}
+          <Row style={{ gap: 16 }}>
+            <Avatar name={account?.nickname ?? "D"} uri={account?.avatar_url} />
+            <View style={{ flex: 1, gap: 3 }}>
+              <AppText variant="h2">
+                {account?.nickname ?? "Preview Mode"}
+              </AppText>
+              <AppText style={{ color: colors.muted }}>
+                {account?.email ?? "로그인 전"}
+              </AppText>
+              {account && (
+                <AppText variant="caption" style={{ color: colors.primary }}>
+                  {account.provider} 로그인
+                </AppText>
+              )}
+            </View>
+            {account && (
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: colors.surface,
+                }}
+              >
+                <Feather name="edit-2" size={17} color={colors.text} />
+              </View>
+            )}
+          </Row>
+        </Pressable>
+      </View>
+      {failed && (
+        <Hint error>
+          이 기기의 설정을 읽거나 저장하지 못했습니다. 저장 공간을 확인해
+          주세요.
+        </Hint>
+      )}
+      <Group title="APP SETTINGS">
+        <Item
+          icon="moon"
+          label="테마"
+          value={labels[mode]}
+          onPress={() => open("theme")}
+        />
+        <Item
+          icon="home"
+          label="앱 시작 화면"
+          value={destinations[value.start]}
+          onPress={() => open("start")}
+        />
+        <Item icon="globe" label="언어" value="한국어" />
+        {Platform.OS === "web" ? (
+          <Item
+            icon="smartphone"
+            label="햅틱 피드백"
+            value="모바일 전용"
+            muted
+          />
+        ) : (
+          <Item
+            icon="smartphone"
+            label="햅틱 피드백"
+            selected={value.haptic}
+            toggle={(haptic) => change({ haptic })}
+          />
+        )}
+        <Item
+          icon="bell"
+          label="알림 설정"
+          value="준비 중"
+          onPress={() => open("notifications")}
+        />
+      </Group>
+      <Group title="CALENDAR">
+        <Item
+          icon="calendar"
+          label="주 시작 요일"
+          value={value.monday ? "월요일" : "일요일"}
+          onPress={() => change({ monday: !value.monday })}
+        />
+        <Item
+          icon="clock"
+          label="시간 형식"
+          value={value.hour12 ? "12시간" : "24시간"}
+          onPress={() => change({ hour12: !value.hour12 })}
+        />
+        <Item icon="flag" label="공휴일 표시" value="준비 중" muted />
+        <Item
+          icon="heart"
+          label="D-Day 표시"
+          selected={value.days}
+          toggle={(days) => change({ days })}
+        />
+        <Item
+          icon="check-square"
+          label="Task 표시"
+          selected={value.tasks}
+          toggle={(tasks) => change({ tasks })}
+        />
+        <Item
+          icon="check-circle"
+          label="완료된 Task 표시"
+          muted={!value.tasks}
+          selected={value.completed && value.tasks}
+          toggle={(completed) => change({ completed })}
+        />
+      </Group>
+      <Group title="CONNECTION">
+        <Item
+          icon="link"
+          label="Google Calendar"
+          value="미연결"
+          onPress={() => open("google")}
+        />
+      </Group>
+      <Group title="PRIVACY & SECURITY">
+        <Item
+          icon="database"
+          label="내 데이터 관리"
+          value={preview ? "로그인 필요" : "조회 · 내보내기"}
+          onPress={preview ? undefined : () => open("data")}
+        />
+        <Item
+          icon="shield"
+          label="개인정보 처리방침"
+          value="초안"
+          onPress={() => open("privacy")}
+        />
+        <Item
+          icon="file-text"
+          label="서비스 이용약관"
+          value="초안"
+          onPress={() => open("terms")}
+        />
+      </Group>
+      <Group title="SUPPORT">
+        <Item icon="mail" label="개발자 문의" value="연락처 확정 전" muted />
+        <Item
+          icon="alert-circle"
+          label="오류 신고"
+          value="접수처 확정 전"
+          muted
+        />
+      </Group>
+      <Group title="APP INFORMATION">
+        <Item icon="info" label="앱 이름" value={brand.name} />
+        <Item icon="package" label="앱 버전" value={version} />
+        <Item icon="layers" label="빌드 번호" value={build} />
+        <Item
+          icon="book-open"
+          label="오픈소스 라이선스"
+          onPress={() => open("licenses")}
+        />
+        <Item
+          icon="list"
+          label="업데이트 내역"
+          onPress={() => open("changes")}
+        />
+      </Group>
+      <View>
+        <TextAction
+          label={preview ? "미리보기 종료" : "로그아웃"}
+          onPress={() => open("logout")}
+        />
+        {!preview && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => open("delete")}
+            style={{
+              minHeight: 48,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
           >
-            <SectionHeader>
-              {preview
-                ? "미리보기를 종료할까요?"
-                : "이 기기에서 로그아웃할까요?"}
-            </SectionHeader>
-            {!!error && <ErrorState message={error} />}
-            <AppButton
-              label={busy ? "처리 중…" : action}
-              onPress={busy ? undefined : () => void run(logout)}
-            />
-            <TextAction
-              label="취소"
-              muted
-              onPress={busy ? undefined : () => show(false)}
-            />
-          </AppCard>
-        </View>
-      </Modal>
+            <AppText style={{ color: colors.error }}>회원 탈퇴</AppText>
+          </Pressable>
+        )}
+      </View>
+      <View style={{ alignItems: "center", gap: 4 }}>
+        <AppText variant="h3">
+          {brand.name}
+          <AppText variant="h3" style={{ color: colors.primary }}>
+            .
+          </AppText>
+        </AppText>
+        <AppText variant="caption" style={{ color: colors.muted }}>
+          {brand.slogan}
+        </AppText>
+      </View>
+      {panel === "logout" ? (
+        <Logout close={close} />
+      ) : panel ? (
+        <Details panel={panel} close={close} />
+      ) : null}
     </AppScreen>
   );
 }

@@ -1,3 +1,5 @@
+import { useSettings } from "../account/Settings";
+import { formatClock } from "@/services/account/settings";
 import { useTaskRange } from "../task/Store";
 import { TaskLine, TaskFailure } from "../task/Rows";
 import { useDays } from "../dday/Store";
@@ -43,7 +45,12 @@ function EventLine({ event }: { event: Occurrence }) {
   const { colors } = useTheme();
   const { zone, open } = useCalendar();
   const { start, end, from, to } = fields(event, zone);
-  const timing = event.allDay ? "종일" : from + " – " + to;
+  const {
+    value: { hour12 },
+  } = useSettings();
+  const timing = event.allDay
+    ? "종일"
+    : formatClock(from, hour12) + " – " + formatClock(to, hour12);
   return (
     <Pressable
       accessibilityRole="button"
@@ -90,6 +97,8 @@ function EventLine({ event }: { event: Occurrence }) {
   );
 }
 export default function Calendar() {
+  const { value: settings } = useSettings();
+  const weekStart = settings.monday ? 1 : 0;
   const { colors } = useTheme();
   const { zone, userId, open, range, categories, failure, retry, invalidate } =
     useCalendar();
@@ -125,11 +134,11 @@ export default function Calendar() {
   const days = useMemo(
     () =>
       mode === "week"
-        ? weekOf(selected)
+        ? weekOf(selected, weekStart)
         : mode === "day"
           ? [selected]
-          : monthDays(selected),
-    [mode, selected],
+          : monthDays(selected, weekStart),
+    [mode, selected, weekStart],
   );
   const from = days[0],
     to = shiftDay(days[days.length - 1], 1);
@@ -163,13 +172,20 @@ export default function Calendar() {
   const move = (step: number) => pick((value) => advance(value, mode, step));
   const dd = useDays();
   const special = useMemo(
-    () => calendarDays(dd.items ?? [], from, to),
-    [dd.items, from, to],
+    () => calendarDays(settings.days ? (dd.items ?? []) : [], from, to),
+    [dd.items, from, to, settings.days],
   );
   const tasks = useTaskRange(from, to, "calendar");
+  const visibleTasks = useMemo(
+    () =>
+      settings.tasks
+        ? tasks.rows?.filter((r) => settings.completed || !r.completed_at)
+        : [],
+    [tasks.rows, settings.tasks, settings.completed],
+  );
   const taskDays = useMemo(
-    () => new Set(tasks.rows?.map((r) => r.due_date!)),
-    [tasks.rows],
+    () => new Set(visibleTasks?.map((r) => r.due_date!)),
+    [visibleTasks],
   );
   const grid = { selected, days, pick, byDay, today, special, taskDays };
   const header = (
@@ -247,7 +263,7 @@ export default function Calendar() {
         <Month {...grid} />
       </Swipe>
       <SectionHeader>{dateLabel(selected)} 일정</SectionHeader>
-      {dd.failed && (
+      {settings.days && dd.failed && (
         <AppButton label="디데이 불러오기 실패 · 다시 시도" onPress={dd.load} />
       )}
       {special[selected]?.map(({ item, mark }) => (
@@ -274,14 +290,14 @@ export default function Calendar() {
           </Row>
         </Pressable>
       ))}
-      {tasks.failed && <TaskFailure retry={tasks.retry} />}
+      {settings.tasks && tasks.failed && <TaskFailure retry={tasks.retry} />}
       {taskDays.has(selected) && (
         <>
           <Row>
             <Feather name="check-square" color={colors.success} size={17} />
             <AppText variant="large">할 일</AppText>
           </Row>
-          {tasks.rows
+          {visibleTasks
             ?.filter((r) => r.due_date === selected)
             .map((r) => (
               <TaskLine key={r.key} item={r} compact />
@@ -315,10 +331,10 @@ export default function Calendar() {
           !loading &&
           !error &&
           !failure &&
-          dd.items &&
+          (!settings.days || dd.items) &&
           !special[selected] &&
           !taskDays.has(selected) &&
-          tasks.rows ? (
+          visibleTasks ? (
             <EmptyState icon="calendar" message="등록된 일정이 없어요." />
           ) : undefined
         }

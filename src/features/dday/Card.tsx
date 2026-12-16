@@ -33,7 +33,7 @@ function PhotoLayer({ item, local }: { item: DayItem; local?: string }) {
   return source ? (
     <Image
       source={source}
-      cachePolicy="memory"
+      cachePolicy="none"
       contentFit="cover"
       contentPosition={{
         left: (item.x + "%") as `${number}%`,

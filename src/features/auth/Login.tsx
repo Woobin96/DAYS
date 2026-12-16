@@ -1,3 +1,4 @@
+import { PublicDocuments } from "../account/Documents";
 import { View, Image, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import brand from "@/constants/brand.json";
@@ -116,12 +117,7 @@ export default function Login() {
             onPress={busy ? undefined : () => router.push("/signup")}
           />
         </Row>
-        <AppText
-          variant="caption"
-          style={{ color: colors.muted, textAlign: "center" }}
-        >
-          서비스 이용약관 · 개인정보 처리방침 (준비 중)
-        </AppText>
+        <PublicDocuments />
         {!configured && (
           <AppText
             variant="caption"

@@ -1,3 +1,5 @@
+import { useSettings } from "../account/Settings";
+import { formatClock } from "@/services/account/settings";
 import { useState } from "react";
 import { PanResponder, Pressable, View, Platform } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
@@ -75,6 +77,9 @@ export function TaskLine({
   compact?: boolean;
 }) {
   const { colors } = useTheme();
+  const {
+    value: { hour12 },
+  } = useSettings();
   const { check, open, pending, now, lists } = useTasks();
   const [actions, menu] = useState(false);
   const done = !!item.completed_at;
@@ -171,7 +176,7 @@ export function TaskLine({
             >
               {late ? "기한 지남 · " : ""}
               {item.due_date?.replaceAll("-", ".") ?? "날짜 없음"}
-              {item.due_time ? " " + item.due_time : ""}
+              {item.due_time ? " " + formatClock(item.due_time, hour12) : ""}
             </AppText>
             <Row style={{ gap: 3 }}>
               <Feather name={flag} color={tone} size={13} />

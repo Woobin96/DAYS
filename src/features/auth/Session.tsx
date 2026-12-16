@@ -1,3 +1,5 @@
+import { clearImages, clearViews } from "@/storage/account";
+import { forgetSession } from "@/services/auth/client";
 import {
   createContext,
   useCallback,
@@ -27,6 +29,11 @@ type SessionValue = {
   preview: boolean;
   enterPreview: () => void;
   logout: () => Promise<void>;
+  updateProfile: (
+    id: string,
+    profile: Pick<Account, "nickname" | "avatar_url">,
+  ) => void;
+  afterRemoval: (id: string) => Promise<void>;
   verifyEmail: string;
   setVerifyEmail: (email: string) => void;
 };
@@ -66,6 +73,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     generation.current++;
     drafts.current = new Map();
     activeId.current = null;
+    void clearImages().catch(() => {});
     setVerifyEmail("");
     showPreview(false);
     set({ status: "UNAUTHENTICATED", notice });
@@ -90,7 +98,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
         clear(activeId.current ? expired : undefined);
         return;
       }
-      if (activeId.current !== account.id) drafts.current = new Map();
+      if (activeId.current !== account.id) {
+        if (activeId.current) void clearImages().catch(() => {});
+        drafts.current = new Map();
+      }
       activeId.current = account.id;
       setVerifyEmail("");
       showPreview(false);
@@ -230,6 +241,31 @@ export function SessionProvider({ children }: PropsWithChildren) {
           }
         },
         logout,
+        updateProfile: (id, profile) =>
+          set((old) =>
+            old.status === "AUTHENTICATED" && old.account.id === id
+              ? { ...old, account: { ...old.account, ...profile } }
+              : old,
+          ),
+        afterRemoval: async (id) => {
+          if (activeId.current !== id) return;
+          signingOut.current = true;
+          generation.current++;
+          try {
+            const results = await Promise.allSettled([
+              forgetSession(),
+              clearViews(id),
+              clearImages(),
+            ]);
+            clear(
+              results.some((r) => r.status === "rejected")
+                ? "계정 삭제 후 기기 정리를 완료하지 못했습니다. 앱의 저장 데이터를 지워 주세요."
+                : "회원 탈퇴가 완료되었습니다.",
+            );
+          } finally {
+            signingOut.current = false;
+          }
+        },
         verifyEmail,
         setVerifyEmail,
       }}

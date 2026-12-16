@@ -2,7 +2,7 @@
 
 ## 초기화와 접근 제어
 
-ThemeProvider가 저장된 설정과 폰트를 복원하고 SessionProvider가 인증 상태를 결정한다. 첫 로고와 브랜드명, 슬로건, 세션 확인 단계를 지연 없이 표시한다. 테마와 폰트는 8초 후 기본값으로 진행하고, 세션 검사는 25초가 지나면 재시도 화면으로 이동한다. 개별 HTTP 요청은 12초 제한을 적용한다.
+ThemeProvider가 저장된 설정과 폰트를 복원하고 SessionProvider가 인증 상태를 결정한다. 첫 로고와 브랜드명, 슬로건, 세션 확인 단계를 지연 없이 표시한다. 테마와 폰트는 8초 후 기본값으로 진행하고, 세션 검사는 25초가 지나면 재시도 화면으로 이동한다. 일반 HTTP 요청은 12초, 계정 삭제 함수 요청은 60초 제한을 적용한다.
 
 |상태|화면과 조건|
 |---|---|
@@ -30,6 +30,8 @@ Supabase의 persistSession 및 autoRefreshToken을 사용한다. 네이티브는
 
 ## 프로필과 RLS
 
-auth.users 생성 트리거와 기존 계정 보강 SQL로 ID별 한 행을 만들며 충돌 시 기존 값을 유지한다. 닉네임과 Google 이름, 아바타는 초기값이며 이메일은 인증 사용자에서 읽는다. MY는 기본 아바타를 표시한다. 사용자 메타데이터를 권한 판정에 쓰지 않는다.
+auth.users 생성 트리거와 기존 계정 보강 SQL로 ID별 한 행을 만들며 충돌 시 기존 값을 유지한다. 닉네임과 Google 이름, 아바타는 초기값이며 이메일은 인증 사용자에서 읽는다. MY와 Today는 DAYS 프로필 사진 또는 이니셜을 표시한다. 사용자 메타데이터를 권한 판정에 쓰지 않는다.
 
 profiles 정책은 auth.uid()와 JWT의 session_id가 auth.sessions의 유효한 본인 행에 해당할 때만 조회와 수정을 허용한다. authenticated 역할의 수정 범위는 nickname과 avatar_url이다. 익명 접근, 사용자 직접 추가·삭제 및 ID 변경 권한을 부여하지 않는다. JWT 만료 전이라도 제거된 세션은 해당 정책에서 차단된다. 후속 테이블에도 별도 RLS가 필요하다. [Supabase 세션](https://supabase.com/docs/guides/auth/sessions) · [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)
+
+Phase 06에서 이메일 변경은 확인 메일 절차, 회원 탈퇴는 이메일 번호 검증과 서버 전용 관리자 삭제를 사용한다. [상세 정책](MY_PRIVACY.md) · [배포 순서](MY_SETUP.md)

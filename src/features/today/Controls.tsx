@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Image, Modal, Pressable, View } from "react-native";
+import { Image } from "expo-image";
+import { Modal, Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
 import { useRouter } from "expo-router";
@@ -58,9 +59,12 @@ export function Header() {
                   overflow: "hidden",
                 }}
               >
-                {avatar?.startsWith("https://") && failed !== avatar ? (
+                {avatar &&
+                /^(https:\/\/|data:image\/jpeg;base64,)/.test(avatar) &&
+                failed !== avatar ? (
                   <Image
-                    source={{ uri: avatar, cache: "force-cache" }}
+                    source={avatar}
+                    cachePolicy="none"
                     style={{ width: 40, height: 40 }}
                     onError={() => setFailed(avatar)}
                   />

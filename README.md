@@ -2,14 +2,14 @@
 
 나의 모든 순간을 기록하다.
 
-개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마, Phase 01 인증에 Phase 02 Today, Phase 03 일정 저장, Phase 04 디데이와 Phase 05 할 일을 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
+개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마, Phase 01 인증에 Phase 02 Today, Phase 03 일정 저장, Phase 04 디데이, Phase 05 할 일과 Phase 06 MY를 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
 
 ## 설치와 실행
 
 Node.js 24 LTS와 npm 11을 권장합니다. [Supabase·Google 설정 안내](docs/AUTH_SETUP.md)에 따라 **package.json 옆의 .env.local**에 `EXPO_PUBLIC_SUPABASE_URL`과 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 지정하세요. 인증에는 프로필 SQL이 필요하며 일정 저장에는 그 다음에 캘린더 SQL을 적용합니다. 기존 DB에서는 먼저 적용 여부를 확인하세요.
 
 ```sh
-git clone --branch phase05-task https://github.com/Woobin96/DAYS.git
+git clone --branch phase06-my https://github.com/Woobin96/DAYS.git
 cd DAYS
 npm ci
 npm run start
@@ -50,9 +50,15 @@ Phase 04까지 적용한 Supabase 프로젝트에서 [사전 확인 및 검증 S
 
 [할 일과 체크리스트 사용법](docs/TASK_SPEC.md) · [반복과 마감일 규칙](docs/TASK_RECURRENCE_POLICY.md)
 
+## Phase 06 · MY
+
+프로필 편집, 앱 시작 화면, 달력 표시 설정, 내 데이터 확인과 JSON·CSV 저장, 개인정보 처리방침 및 이용약관 초안, 탈퇴 절차를 추가했습니다.
+
+Phase 05까지 반영한 프로젝트에서 [사전 확인과 배포 순서](docs/MY_SETUP.md)에 따라 신규 SQL **202612160003_my_privacy.sql**만 적용하세요. 탈퇴는 별도 서버 함수 배포와 인증 메일 설정까지 필요합니다. 기기용 앱은 다시 빌드하세요. [설계와 미확정 운영 정책](docs/MY_PRIVACY.md)
+
 ## 검증
 
-`npm run typecheck`는 엄격한 타입 검사, `npm test`는 테마·날짜·인증 입력·콜백·저장소·할 일 반복 및 진행률 테스트입니다. `npx expo install --check`와 `npx expo export --platform all`로 의존성과 번들을 확인합니다. [플랫폼별 QA 기록](docs/QA_CHECKLIST.md)
+`npm run typecheck`는 엄격한 타입 검사, `npm test`는 테마·날짜·인증 입력·콜백·저장소·할 일 반복·진행률·설정·데이터 내보내기·계정 삭제 제어 테스트입니다. `npx expo install --check`와 `npx expo export --platform all`로 의존성과 번들을 확인합니다. [플랫폼별 QA 기록](docs/QA_CHECKLIST.md)
 
 ## 구성
 

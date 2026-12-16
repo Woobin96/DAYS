@@ -8,14 +8,15 @@ export const modes = {
   agenda: "목록",
 };
 export type Mode = keyof typeof modes;
-export function monthDays(date: string) {
+export function monthDays(date: string, weekStart: 0 | 1 = 1) {
   const first = date.slice(0, 8) + "01";
-  const start = weekOf(first)[0];
+  const start = weekOf(first, weekStart)[0];
   const last = Temporal.PlainDate.from(first)
     .add({ months: 1 })
     .subtract({ days: 1 })
     .toString();
-  const length = Temporal.PlainDate.from(start).until(weekOf(last)[6]).days + 1;
+  const length =
+    Temporal.PlainDate.from(start).until(weekOf(last, weekStart)[6]).days + 1;
   return Array.from({ length }, (_, i) => shiftDay(start, i));
 }
 export function advance(date: string, mode: Mode, step: number) {

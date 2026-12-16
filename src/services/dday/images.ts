@@ -3,7 +3,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Platform } from "react-native";
 
 export type Photo = { uri: string; bytes: ArrayBuffer };
-export async function pickPhoto(): Promise<Photo | undefined> {
+export async function pickPhoto(maxSize = 1600): Promise<Photo | undefined> {
   if (
     Platform.OS !== "web" &&
     !(await Picker.requestMediaLibraryPermissionsAsync()).granted
@@ -28,9 +28,9 @@ export async function pickPhoto(): Promise<Photo | undefined> {
   )
     throw Error("20MB 이하의 작은 사진을 선택해 주세요.");
   const ctx = ImageManipulator.manipulate(asset.uri);
-  if (Math.max(asset.width, asset.height) > 1600)
+  if (Math.max(asset.width, asset.height) > maxSize)
     ctx.resize(
-      asset.width >= asset.height ? { width: 1600 } : { height: 1600 },
+      asset.width >= asset.height ? { width: maxSize } : { height: maxSize },
     );
   const image = await ctx.renderAsync();
   const resized = await image.saveAsync({

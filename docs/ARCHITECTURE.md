@@ -37,3 +37,7 @@ Calendar는 /calendar?date=YYYY-MM-DD를 검증하고 선택된 월과 날짜를
 기존 계정별 탭 범위 아래 TaskProvider가 Task·Today·Calendar에 같은 조회 및 변경 통로를 제공한다. services/task/model.ts는 원본과 회차 및 쓰기 계약, logic.ts는 날짜 전개·정렬·검증·진행률, repository.ts는 Supabase 호출과 개발 Preview 분리를 담당한다. features/task의 화면, 행, 상세·편집 및 목록 관리 UI가 이 계약을 사용한다.
 
 페이지 요청은 범위·검색어·커서에 따라 계정 내부에서 재사용한다. 저장 성공 시 변경을 구독한 화면을 갱신하고 다시 조회한다. 로그아웃 시 계정 범위와 초안을 폐기한다. 알림 변경 콜백과 위젯용 변환은 [Task 설계](TASK_SPEC.md)를 따른다. [저장 및 접근 정책](TASK_DATA_MODEL.md)
+
+## Phase 06 · MY
+
+기존 계정별 CalendarProvider 안에서 SettingsProvider가 기기 설정을 복원하고 탭에 전달한다. features/account는 MY와 상세 화면, services/account는 문서·내보내기·프로필 저장과 탈퇴 요청, storage/account.ts는 기기 저장과 정리를 담당한다. 관리자 작업은 supabase/functions/delete-account에 격리한다. [동의·보안·삭제 경계](MY_PRIVACY.md) · [배포 및 검증](MY_SETUP.md)
