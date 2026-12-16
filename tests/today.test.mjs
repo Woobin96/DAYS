@@ -19,6 +19,28 @@ import {
 
 const zone = "Asia/Seoul";
 const today = "2026-12-31";
+test("Calendar 저장소와 Today가 변경 및 삭제를 공유하고 다른 사용자를 제외한다", async () => {
+  const row = {
+    ...event("saved", today, "2027-01-02", true),
+    sourceName: "DAYS",
+  };
+  let persisted = [row, { ...row, userId: "B" }];
+  const calls = [];
+  const reader = dashboardReader("A", zone, undefined, async (from, to) => {
+    calls.push([from, to]);
+    return persisted;
+  });
+  assert.equal(reader.connected, true);
+  assert.deepEqual((await reader.week(today)).byDate[today], [row]);
+  persisted = [{ ...row, title: "수정" }];
+  assert.equal((await reader.upcoming("2026-12-30"))[0].title, "수정");
+  assert.deepEqual(calls, [
+    [today, "2027-01-07"],
+    [today, "2027-01-07"],
+  ]);
+  persisted = [];
+  assert.deepEqual((await reader.week(today)).byDate[today], []);
+});
 const event = (id, startsAt, endsAt, allDay = false) => ({
   id,
   userId: "A",

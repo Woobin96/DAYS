@@ -1,9 +1,11 @@
-import type { CalendarEvent, Task } from "@/types/domain";
+import type { CalendarEvent, Task, AccountData } from "@/types/domain";
 import { shiftDay } from "@/utils/dates";
-import { dashboardReader } from "@/services/dashboard";
 
 // Seoul-only examples are constructed in memory for the explicit developer preview.
-export function previewReader(today: string, zone: string) {
+export function previewRecords(
+  today: string,
+  zone: string,
+): Pick<AccountData, "events" | "sources" | "tasks" | "ddays"> {
   const entity = { revision: 1, userId: "preview" };
   const day = (offset: number) => shiftDay(today, offset);
   const time = (offset: number, hour: string) =>
@@ -94,7 +96,7 @@ export function previewReader(today: string, zone: string) {
       completed: false,
     },
   ];
-  return dashboardReader(entity.userId, zone, {
+  return {
     events,
     tasks,
     sources: [{ ...entity, id: "local", kind: "personal", zone }],
@@ -111,5 +113,5 @@ export function previewReader(today: string, zone: string) {
         color: "primary",
       },
     ],
-  });
+  };
 }
