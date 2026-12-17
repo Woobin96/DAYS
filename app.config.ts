@@ -10,6 +10,7 @@ const config: ExpoConfig = {
   ios: { bundleIdentifier: brand.identifier },
   android: {
     package: brand.identifier,
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
     versionCode: 2,
     adaptiveIcon: {
       foregroundImage: "./assets/mark.png",
@@ -17,7 +18,9 @@ const config: ExpoConfig = {
     },
   },
   web: { favicon: "./assets/icon.png" },
+  extra: { eas: { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID } },
   plugins: [
+    ["expo-notifications", { icon: "./assets/mark.png", color: "#FF9355" }],
     "expo-router",
     "expo-font",
     [

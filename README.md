@@ -2,6 +2,12 @@
 
 나의 모든 순간을 기록하다.
 
+## Phase 08 · 알림 및 리마인더
+
+[설치·배포·실기기 검증](docs/NOTIFICATION_SETUP.md) · [예약과 중복 방지](docs/NOTIFICATION_ARCHITECTURE.md)
+
+Today의 종 아이콘에서 알림을 확인하고 MY → 알림 설정에서 사용을 시작합니다. 웹은 앱 내 알림만 지원합니다. 아래 배포 APK는 Phase 07이며, Phase 08은 새 SQL과 서버 함수, 네이티브 재빌드가 필요합니다. 실서비스 발송은 미검증입니다.
+
 ## Android 설치
 
 **[DAYS 0.1.1 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.1-phase07/DAYS-0.1.1-phase07-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.1-phase07)
@@ -23,7 +29,7 @@ Android 7.0 이상, ARM64 휴대폰용 Phase 07 테스트 버전입니다. 하�
 Node.js 24 LTS와 npm 11을 권장합니다. [Supabase·Google 설정 안내](docs/AUTH_SETUP.md)에 따라 **package.json 옆의 .env.local**에 `EXPO_PUBLIC_SUPABASE_URL`과 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 지정하세요. 인증에는 프로필 SQL이 필요하며 일정 저장에는 그 다음에 캘린더 SQL을 적용합니다. 기존 DB에서는 먼저 적용 여부를 확인하세요.
 
 ```sh
-git clone --branch phase07-google-calendar https://github.com/Woobin96/DAYS.git
+git clone --branch phase08-notifications https://github.com/Woobin96/DAYS.git
 cd DAYS
 npm ci
 npm run start

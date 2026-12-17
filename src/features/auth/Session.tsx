@@ -1,3 +1,4 @@
+import { clearDevice, routeDevice } from "@/services/notifications/device";
 import { clearProof } from "@/services/google/client";
 import { clearImages, clearViews } from "@/storage/account";
 import { forgetSession } from "@/services/auth/client";
@@ -73,6 +74,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const clear = useCallback((notice?: string) => {
     generation.current++;
     drafts.current = new Map();
+    void clearDevice().catch(() => {});
     if (activeId.current) void clearProof(activeId.current).catch(() => {});
     activeId.current = null;
     void clearImages().catch(() => {});
@@ -101,6 +103,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         return;
       }
       if (activeId.current !== account.id) {
+        if (activeId.current) void clearDevice().catch(() => {});
         if (activeId.current) void clearImages().catch(() => {});
         drafts.current = new Map();
       }
@@ -127,6 +130,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     signingOut.current = true;
     try {
       if (!preview && configured) {
+        await routeDevice(false).catch(() => {});
         const { error } = await supabase().auth.signOut({ scope: "local" });
         if (error) {
           const { data } = await supabase().auth.getSession();

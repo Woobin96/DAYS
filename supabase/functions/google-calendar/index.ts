@@ -286,6 +286,7 @@ Deno.serve(async (req) => {
         expect(writable(selected.role), "permission");
         const options = { fields: eventFields, sendUpdates: "none" };
         let changed = false;
+        let createdId: string | undefined;
         try {
           if (action === "insert" || action === "export") {
             const exporting = action === "export";
@@ -331,6 +332,7 @@ Deno.serve(async (req) => {
               action,
               b.requestId,
             ]);
+            createdId = id;
             const body = { ...eventBody(value), id };
             try {
               const result = await api(eventPath(cal), options, {
@@ -384,7 +386,7 @@ Deno.serve(async (req) => {
             changed = true;
           }
           await sync(true);
-          return answer({ ok: true });
+          return answer({ ok: true, id: createdId });
         } catch (e) {
           if (changed) throw new GoogleError("reconcile");
           throw e;

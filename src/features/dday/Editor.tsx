@@ -310,9 +310,6 @@ export function Editor({
               update={numbers}
               placeholder="예) 14, 77, 365"
             />
-            <AppText style={{ color: colors.muted }}>
-              기념일 알림 · 준비 중
-            </AppText>
           </AppCard>
           <AppCard>
             <SectionHeader>카드 꾸미기</SectionHeader>

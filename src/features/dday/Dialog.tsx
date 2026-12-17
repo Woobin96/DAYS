@@ -1,3 +1,4 @@
+import { useRule } from "../notifications/RuleEditor";
 import { useDayDraft } from "./draft";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Modal, Platform, View } from "react-native";
@@ -85,6 +86,7 @@ export function DayDialog({ original }: { original: DayItem }) {
   const { current, drafts } = useDayDraft();
   const prior = current?.original === original ? current : undefined;
   const [draft, set] = useState(prior?.draft ?? original);
+  const reminder = useRule("dday", draft.id);
   const [more, expand] = useState(prior?.more ?? false);
   const [pending, picking] = useState(prior?.pending);
   const [edit, editing] = useState(prior?.edit ?? !original.revision);
@@ -171,6 +173,10 @@ export function DayDialog({ original }: { original: DayItem }) {
     if (lock.current || busy) return;
     const d = { ...value, ...action };
     const problem = validate(d);
+    if (!deleting && reminder.error) {
+      fail(reminder.error);
+      return;
+    }
     if (!deleting && problem) {
       fail(problem);
       return;
@@ -186,6 +192,7 @@ export function DayDialog({ original }: { original: DayItem }) {
           photo,
           copy && d.background_image_path ? d.background_image_path : undefined,
         );
+      if (!deleting) await reminder.save(d.id);
     } catch (e) {
       const reason = (e as Error).message;
       fail(
@@ -290,6 +297,7 @@ export function DayDialog({ original }: { original: DayItem }) {
                   more={more}
                   expand={expand}
                 />
+                {reminder.ui}
                 {status}
                 <AppButton
                   label={busy ? "처리 중…" : "저장"}

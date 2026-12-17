@@ -1,3 +1,4 @@
+import { useRule } from "../notifications/RuleEditor";
 import { useLayoutEffect, useState, useRef } from "react";
 import { Modal, View } from "react-native";
 import {
@@ -57,6 +58,12 @@ export function TaskDialog({
         ? { ...blank(zone, panel.date), list_id: panel.list ?? "personal" }
         : fields(panel.row)),
   );
+  const reminder = useRule(
+    "task",
+    panel.kind === "new" ? panel.id : panel.row.master.id,
+    "",
+    data.reminder_minutes,
+  );
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const lock = useRef(false);
@@ -98,7 +105,7 @@ export function TaskDialog({
       title: data.title.trim(),
       subitems: data.subitems.map((s) => ({ ...s, title: s.title.trim() })),
     };
-    const issue = validateTask(value);
+    const issue = reminder.error || validateTask(value);
     if (issue) {
       fail(issue);
       return;
@@ -112,6 +119,7 @@ export function TaskDialog({
       : change(row!, value, series || !row?.day ? "save" : "override");
     void run(async () => {
       await write(request);
+      await reminder.save(request.id);
       if (again) create(value.due_date, value.list_id);
       else open();
     });
@@ -182,6 +190,7 @@ export function TaskDialog({
                 quick={fresh}
                 one={!!row?.day && !series}
               />
+              {reminder.ui}
               {!!error && <ErrorState message={error} />}
               <AppButton
                 label={busy ? "저장 중…" : "저장"}
@@ -277,11 +286,6 @@ export function TaskDialog({
                       </AppText>
                       {!!row.description && (
                         <AppText>{row.description}</AppText>
-                      )}
-                      {row.reminder_minutes !== null && (
-                        <AppText>
-                          마감 {row.reminder_minutes}분 전 · 발송 준비 중
-                        </AppText>
                       )}
                     </AppCard>
                     {!!row.subitems.length && (

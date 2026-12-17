@@ -1,3 +1,4 @@
+import { NoticeSettings } from "../notifications/Host";
 import { useGoogle } from "../google/Store";
 import { GooglePanel } from "../google/Panel";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -18,7 +19,7 @@ import {
 import { useTheme } from "@/theme";
 import { modes } from "@/storage/preferences";
 import brand from "@/constants/brand.json";
-import { destinations, futureNotifications } from "@/services/account/settings";
+import { destinations } from "@/services/account/settings";
 import { useSession } from "../auth/Session";
 import { TextAction, useRequest } from "../auth/Form";
 import { useSettings } from "./Settings";
@@ -149,30 +150,7 @@ function Details({
       case "google":
         return <GooglePanel />;
       case "notifications":
-        return (
-          <>
-            <Hint>아직 알림을 예약하거나 발송하지 않습니다.</Hint>
-            <Group title="알림 준비 중">
-              {Object.values(futureNotifications).map((_, i) => (
-                <Item
-                  key={i}
-                  label={
-                    [
-                      "일정 알림",
-                      "디데이 알림",
-                      "할 일 알림",
-                      "반복 일정 알림",
-                      "기본 알림 시간",
-                      "방해 금지 시간",
-                    ][i]
-                  }
-                  value="준비 중"
-                  muted
-                />
-              ))}
-            </Group>
-          </>
-        );
+        return <NoticeSettings />;
       case "changes":
         return (
           <Group title={"DAYS " + version}>
@@ -325,7 +303,6 @@ export default function Account() {
         <Item
           icon="bell"
           label="알림 설정"
-          value="준비 중"
           onPress={() => open("notifications")}
         />
       </Group>

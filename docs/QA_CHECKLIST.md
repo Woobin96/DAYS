@@ -1,5 +1,12 @@
 # Phase 00 QA · 2026-12-15
 
+## Phase 08 · 2026-12-17
+
+- 통과 — npm ci, Expo 의존성 검사, TypeScript, npm test 53개, notifications·google-calendar Deno 타입 검사, Android·iOS·Web export.
+- 통과 — 임시 PGlite에서 선행 SQL과 신규 마이그레이션, 타 계정 접근 및 원본 위조 차단, 토큰 직접 조회 차단, 세션 삭제 후 대상 제외와 일정 삭제 후 규칙 정리.
+- 통과 — Chrome에서 외부 통신을 차단하고 인증·API 응답을 대체해 알림 빈 화면, 필터 전환, 개별·전체 읽음, Calendar 상세 이동, MY 웹 안내를 확인했다. 기존 로그인 흐름, 일정 CRUD·Today·재시작·로그아웃, Google 동기화·해제 회귀도 같은 환경에서 확인했다.
+- 미검증 — [실기기 절차](NOTIFICATION_SETUP.md)의 권한, 재예약·취소, 종료·재부팅, 배지, 토큰 순환, 복수 기기, 로컬·원격 실제 수신과 중복 여부, 로그인 후 콜드 스타트 링크, 실제 Supabase·Cron 및 Google OAuth. 번들은 설치 빌드와 구분한다.
+
 ## 0.1.1 · FAB와 스크롤 영역 · 2026-12-17
 
 Today, Calendar, D-Day, Task에서 추가 버튼은 목록 높이에 영향을 주지 않는다. 마지막 항목 아래에만 버튼 높이 56dp, 최대 하단 간격 12dp, 콘텐츠 간격 16dp를 합한 84dp를 확보한다. 탭 바가 시스템 하단 여백을 담당한다.

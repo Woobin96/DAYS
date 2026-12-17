@@ -1,3 +1,4 @@
+import { NoticeHost } from "@/features/notifications/Host";
 import { SettingsProvider, useSettings } from "@/features/account/Settings";
 import { TaskProvider } from "@/features/task/Store";
 import { DayProvider } from "@/features/dday/Store";
@@ -31,46 +32,48 @@ function TabBar() {
   return (
     <DayProvider>
       <TaskProvider>
-        <Tabs
-          screenListeners={{ tabPress: () => pulse() }}
-          screenOptions={{
-            headerShown: false,
-            animation: "none",
-            tabBarLabelPosition: "below-icon",
-            tabBarActiveTintColor: colors.primary,
-            tabBarInactiveTintColor: colors.muted,
-            sceneStyle: { backgroundColor: colors.background },
-            tabBarStyle: {
-              backgroundColor: colors.surface,
-              borderTopColor: colors.border,
-              height: 64 + bottom + Math.max(0, fontScale - 1) * 16,
-              paddingTop: 6,
-              paddingBottom: bottom + 6,
-              paddingHorizontal: Math.max(0, (width - 620) / 2),
-            },
-            tabBarLabelStyle: {
-              fontSize: width < 360 ? 10 : 12,
-              fontFamily: fonts ? "Medium" : undefined,
-            },
-          }}
-        >
-          {tabs.map(([name, title, icon]) => (
-            <Tabs.Screen
-              key={name}
-              name={name}
-              options={{
-                title,
-                tabBarIcon: ({ focused }) => (
-                  <Feather
-                    name={icon}
-                    size={22}
-                    color={focused ? colors.primary : colors.muted}
-                  />
-                ),
-              }}
-            />
-          ))}
-        </Tabs>
+        <NoticeHost>
+          <Tabs
+            screenListeners={{ tabPress: () => pulse() }}
+            screenOptions={{
+              headerShown: false,
+              animation: "none",
+              tabBarLabelPosition: "below-icon",
+              tabBarActiveTintColor: colors.primary,
+              tabBarInactiveTintColor: colors.muted,
+              sceneStyle: { backgroundColor: colors.background },
+              tabBarStyle: {
+                backgroundColor: colors.surface,
+                borderTopColor: colors.border,
+                height: 64 + bottom + Math.max(0, fontScale - 1) * 16,
+                paddingTop: 6,
+                paddingBottom: bottom + 6,
+                paddingHorizontal: Math.max(0, (width - 620) / 2),
+              },
+              tabBarLabelStyle: {
+                fontSize: width < 360 ? 10 : 12,
+                fontFamily: fonts ? "Medium" : undefined,
+              },
+            }}
+          >
+            {tabs.map(([name, title, icon]) => (
+              <Tabs.Screen
+                key={name}
+                name={name}
+                options={{
+                  title,
+                  tabBarIcon: ({ focused }) => (
+                    <Feather
+                      name={icon}
+                      size={22}
+                      color={focused ? colors.primary : colors.muted}
+                    />
+                  ),
+                }}
+              />
+            ))}
+          </Tabs>
+        </NoticeHost>
       </TaskProvider>
     </DayProvider>
   );

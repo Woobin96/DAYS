@@ -41,11 +41,3 @@ export function formatClock(value: string, hour12: boolean) {
   const h = Number(value.slice(0, 2));
   return (h < 12 ? "오전 " : "오후 ") + (h % 12 || 12) + value.slice(2);
 }
-export const futureNotifications = {
-  event: null,
-  dday: null,
-  task: null,
-  repeat: null,
-  defaultMinutes: null,
-  quietHours: null,
-};

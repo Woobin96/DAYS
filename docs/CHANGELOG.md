@@ -1,5 +1,11 @@
 # 변경 이력
 
+## 2026-12-17 · Phase 08
+
+- Today 알림 센터, MY 설정과 Calendar·Google·D-Day·Task 알림 규칙을 추가했다. 기존 다섯 탭을 유지한다.
+- Expo Notifications, 기기별 예약·푸시 전환, 알림 링크, Supabase RLS 마이그레이션과 서버 발송 함수를 추가했다.
+- [배포 가이드](NOTIFICATION_SETUP.md)를 따른다. 기존 Phase 07 APK에는 포함되지 않으며 새 APK와 서버는 아직 배포하지 않았다.
+
 ## 2026-12-16 · Phase 07
 
 Google Calendar 전용 OAuth, 선택 동기화와 캐시, Today·Calendar·MY 통합, 조건부 원본 편집, 개인 일정 내보내기, 연결 해제와 탈퇴 정리를 추가했다. 고지 문서를 draft-2026.12.16-gc로 갱신했다. [새 SQL과 세 함수 배포](GOOGLE_CALENDAR_SETUP.md) 및 expo-network 설치본 재빌드가 필요하다. 실서버·APK 검증은 남아 있다.

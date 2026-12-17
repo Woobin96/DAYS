@@ -1,3 +1,4 @@
+import { NoticeBell } from "../notifications/Host";
 import { AppFab } from "@/components/AppFab";
 import { useState } from "react";
 import { Image } from "expo-image";
@@ -23,7 +24,7 @@ export function Header() {
     state: { account },
   } = useSession();
   const router = useRouter();
-  const [notice, toggle] = useState(false);
+
   const [failed, setFailed] = useState("");
   const avatar = account?.avatar_url;
   const initial = Array.from(account?.nickname.trim() ?? "")[0];
@@ -33,11 +34,7 @@ export function Header() {
         title={brand.name}
         right={
           <Row style={{ gap: 4 }}>
-            <AppIconButton
-              icon="bell"
-              label="알림"
-              onPress={() => toggle((v) => !v)}
-            />
+            <NoticeBell />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="내 프로필, MY 열기"
@@ -85,14 +82,6 @@ export function Header() {
           </Row>
         }
       />
-      {notice && (
-        <AppText
-          accessibilityRole="alert"
-          style={{ textAlign: "right", color: colors.muted }}
-        >
-          알림 기능을 준비하고 있어요.
-        </AppText>
-      )}
     </View>
   );
 }

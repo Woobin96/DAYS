@@ -1,0 +1,621 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type PropsWithChildren,
+} from "react";
+import {
+  AppState,
+  FlatList,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import Feather from "@expo/vector-icons/Feather";
+import { useRouter } from "expo-router";
+import { resolveOccurrence } from "@/services/notifications/occurrence";
+import { onHistory } from "@/services/notifications/link";
+import { useNetworkState } from "expo-network";
+import {
+  AppButton,
+  AppCard,
+  AppChip,
+  AppHeader,
+  AppIconButton,
+  AppText,
+  EmptyState,
+  LoadingIndicator,
+  Row,
+} from "@/components";
+import { useTheme } from "@/theme";
+import { localClock, shiftDay } from "@/utils/dates";
+import { supabase } from "@/services/auth/client";
+import { expandTasks } from "@/services/task/logic";
+import { pageSize } from "@/services/task/repository";
+import { useTasks } from "../task/Store";
+import { useDays } from "../dday/Store";
+import { useCalendar } from "../calendar/Store";
+import { Item, Hint } from "../account/Parts";
+import { Field } from "../calendar/Inputs";
+import { changed, clockOK } from "./RuleEditor";
+import {
+  defaults,
+  plan,
+  type Preferences,
+  type Notice,
+} from "../../../supabase/functions/_shared/plan";
+import {
+  activate,
+  listen,
+  permission,
+  reconcile,
+  routeDevice,
+  serialize,
+} from "@/services/notifications/device";
+type Entry = Notice & { id: string; read_at: string | null };
+const filters = ["전체", "Calendar", "D-Day", "Task"];
+function useNotices() {
+  const cal = useCalendar(),
+    tasks = useTasks(),
+    dd = useDays(),
+    router = useRouter();
+  const { userId: uid, preview } = cal;
+  const [prefs, set] = useState(defaults),
+    [status, show] = useState(""),
+    [remote, mode] = useState(false),
+    [busy, wait] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [loading, loadingState] = useState(false);
+  const [rows, list] = useState<Entry[]>([]),
+    [more, next] = useState(false),
+    [count, badge] = useState(0);
+  const [filter, select] = useState(0),
+    [limit, size] = useState(30),
+    [epoch, bump] = useState(0),
+    [visible, display] = useState(false);
+  const [error, fail] = useState(""),
+    [pending, jump] = useState<Record<string, unknown>>();
+  const { isConnected } = useNetworkState();
+  const refresh = () => bump((x) => x + 1);
+  useEffect(() => {
+    if (preview) return;
+    activate(uid);
+    const stop = listen(jump, refresh);
+    const unlink = onHistory(jump);
+    const foreground = AppState.addEventListener("change", (x) => {
+      if (x === "active") refresh();
+    });
+    const tick = setInterval(refresh, 60000);
+    changed.add(refresh);
+    return () => {
+      clearInterval(tick);
+      unlink();
+      foreground.remove();
+      changed.delete(refresh);
+      stop?.();
+    };
+  }, [uid, preview]);
+  useEffect(() => {
+    if (preview) return;
+    let live = true;
+    loadingState(true);
+    const db = supabase();
+    const run = async () => {
+      const pref = await db
+        .from("notification_preferences")
+        .select()
+        .eq("user_id", uid)
+        .maybeSingle();
+      if (pref.error) throw pref.error;
+      const p: Preferences = pref.data || defaults;
+      const os = await permission(p);
+      const push = Platform.OS !== "web" && (await routeDevice(true));
+      if (!live) return;
+      set(p);
+      show(os);
+      mode(push);
+      let query = db
+        .from("notification_history")
+        .select()
+        .eq("user_id", uid)
+        .order("scheduled_at", { ascending: false })
+        .order("id");
+      if (filter)
+        query = query.in(
+          "kind",
+          filter === 1
+            ? ["calendar", "google"]
+            : [filter === 2 ? "dday" : "task"],
+        );
+      const [history, unread] = await Promise.all([
+        query.limit(limit + 1),
+        db
+          .from("notification_history")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", uid)
+          .is("read_at", null),
+      ]);
+      if (history.error || unread.error) throw Error();
+      if (!live) return;
+      badge(unread.count || 0);
+      list(history.data.slice(0, limit));
+      next(history.data.length > limit);
+      if (Platform.OS !== "web") {
+        const local = p.enabled && os === "granted" && !push;
+        const snapshot = local
+          ? await db.rpc("days_notice_sources", { owner_id: uid })
+          : { data: [], error: null };
+        if (snapshot.error) throw snapshot.error;
+        const now = Date.now();
+        const upcoming: Notice[] = [];
+        for (
+          let day = 0;
+          snapshot.data.length && day < 366 && upcoming.length < 60;
+          day += 32
+        ) {
+          upcoming.push(
+            ...plan(
+              snapshot.data,
+              p,
+              now + day * 86400000,
+              now + Math.min(day + 32, 366) * 86400000,
+            ),
+          );
+        }
+        if (live && !busy)
+          await serialize(() =>
+            live
+              ? reconcile(uid, p, upcoming, unread.count || 0)
+              : Promise.resolve(),
+          );
+      }
+      if (live && !busy) fail("");
+    };
+    void run()
+      .finally(() => {
+        if (live) loadingState(false);
+      })
+      .catch(() => {
+        if (live)
+          fail("알림을 갱신하지 못했습니다. 연결과 서버 설정을 확인해 주세요.");
+      });
+    return () => {
+      live = false;
+    };
+  }, [
+    uid,
+    preview,
+    epoch,
+    cal.range,
+    tasks.page,
+    dd.items,
+    isConnected,
+    busy,
+    limit,
+    filter,
+  ]);
+  async function save(v: Partial<Preferences>, push = remote) {
+    if (busy || preview) return;
+    wait(true);
+    setSaveError("");
+    try {
+      const p = { ...prefs, ...v };
+      if (p.enabled && Platform.OS !== "web") {
+        const os = await permission(p, true);
+        show(os);
+        if (push && os !== "granted") throw Error("permission");
+      }
+      if (Object.keys(v).length) {
+        const { error } = await supabase()
+          .from("notification_preferences")
+          .upsert({ ...p, user_id: uid });
+        if (error) throw error;
+      }
+      if (Platform.OS !== "web" && (push !== remote || !p.enabled))
+        await routeDevice(false, p.enabled && push);
+      set(p);
+      refresh();
+    } catch (e) {
+      setSaveError(
+        e instanceof Error && e.message === "project"
+          ? "서버 푸시에 EAS 프로젝트 설정이 필요합니다."
+          : "알림 설정을 적용하지 못했습니다. 권한과 서버 설정을 확인해 주세요.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  async function read(id?: string) {
+    if (preview) return;
+    let q = supabase()
+      .from("notification_history")
+      .update({ read_at: new Date().toISOString() })
+      .eq("user_id", uid)
+      .is("read_at", null);
+    if (id) q = q.eq("id", id);
+    if ((await q).error) fail("읽음 상태를 저장하지 못했어요.");
+    else refresh();
+  }
+  useEffect(() => {
+    if (
+      !pending ||
+      preview ||
+      (!cal.categories.length && !cal.failure) ||
+      (!dd.items && !dd.failed)
+    )
+      return;
+    let live = true;
+    async function move(data: Record<string, unknown>) {
+      const id = String(data.history || "");
+      const n: Notice = id
+        ? (
+            await supabase()
+              .from("notification_history")
+              .select()
+              .eq("user_id", uid)
+              .eq("id", id)
+              .single()
+          ).data
+        : data;
+      if (!n || !live) throw Error();
+      if (id) void read(id);
+      const day = n.day;
+      if (n.kind === "dday") {
+        const item = dd.items?.find((x) => x.id === n.source);
+        if (!item) throw Error();
+        router.navigate("/dday");
+        dd.open(item);
+      } else if (n.kind === "task") {
+        const q = { scope: "all" as const, from: day, to: shiftDay(day, 1) };
+        let after: string | null = null;
+        for (;;) {
+          const items = await tasks.page(q, after);
+          if (!live) return;
+          const master = items.find((x) => x.id === n.source);
+          if (master) {
+            const row = expandTasks(master, q).find(
+              (x) => !x.day || x.due_date === day,
+            );
+            if (!row) throw Error();
+            router.navigate("/task");
+            tasks.open({ kind: "detail", row });
+            break;
+          }
+          if (items.length < pageSize) throw Error();
+          after = items[items.length - 1].id;
+        }
+      } else {
+        const rows = await cal.range(day, shiftDay(day, 1));
+        if (!live) return;
+        let event = rows.find((x) =>
+          n.kind === "google"
+            ? x.externalEventId === n.source && x.sourceId === n.calendar_id
+            : x.master.id === n.source,
+        );
+        if (!event && n.kind === "calendar") {
+          event = await resolveOccurrence(
+            uid,
+            n.source,
+            day,
+            cal.categories,
+            cal.zone,
+          );
+          if (!live) return;
+        }
+        router.navigate({ pathname: "/calendar", params: { date: day } });
+        if (!event) throw Error();
+        cal.open({ event, date: day });
+      }
+      display(false);
+    }
+    void move(pending)
+      .catch(() => {
+        if (live) {
+          fail("항목이 삭제되었거나 지금 열 수 없습니다.");
+          display(true);
+        }
+      })
+      .finally(() => {
+        if (live) jump(undefined);
+      });
+    return () => {
+      live = false;
+    };
+  }, [pending, dd.items, dd.failed, cal.range, cal.categories, tasks.page]);
+  return {
+    prefs,
+    saveError,
+    status,
+    remote,
+    busy,
+    save,
+    count,
+    loading,
+    rows,
+    more,
+    filter,
+    visible,
+    display,
+    read,
+    refresh,
+    error,
+    preview,
+    open: (n: Entry) => jump({ history: n.id }),
+    filterBy: (i: number) => {
+      list([]);
+      next(false);
+      select(i);
+      size(30);
+    },
+    load: () => size((x) => x + 30),
+  };
+}
+const Context = createContext<ReturnType<typeof useNotices> | null>(null);
+export function NoticeHost({ children }: PropsWithChildren) {
+  const value = useNotices();
+  return (
+    <Context.Provider value={value}>
+      {children}
+      {value.visible && <Center />}
+    </Context.Provider>
+  );
+}
+export function NoticeBell() {
+  const n = useContext(Context)!,
+    { colors } = useTheme();
+  return (
+    <View>
+      <AppIconButton
+        label={n.count ? "알림, 읽지 않음 " + n.count + "개" : "알림"}
+        icon="bell"
+        onPress={() => {
+          n.display(true);
+          n.refresh();
+        }}
+      />
+      {n.count > 0 && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 8,
+            right: 9,
+            width: 9,
+            height: 9,
+            borderRadius: 5,
+            backgroundColor: colors.primary,
+          }}
+        />
+      )}
+    </View>
+  );
+}
+function Center() {
+  const n = useContext(Context)!,
+    { colors } = useTheme();
+  const today = localClock(new Date(), n.prefs.zone).date;
+  const group = (r: Entry) => {
+    const day = localClock(new Date(r.scheduled_at), n.prefs.zone).date;
+    return day === today
+      ? "오늘"
+      : day === shiftDay(today, -1)
+        ? "어제"
+        : "이전";
+  };
+  const close = () => n.display(false);
+  return (
+    <Modal visible onRequestClose={close}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <FlatList
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            maxWidth: 620,
+            width: "100%",
+            alignSelf: "center",
+            padding: 20,
+            gap: 12,
+          }}
+          data={n.rows}
+          keyExtractor={(x) => x.id}
+          ListHeaderComponent={
+            <View style={{ gap: 12 }}>
+              <AppHeader
+                title="Notification"
+                right={<AppIconButton icon="x" label="닫기" onPress={close} />}
+              />
+              <AppButton
+                label="전체 읽음 처리"
+                onPress={n.count ? () => void n.read() : undefined}
+              />
+              <Row style={{ flexWrap: "wrap" }}>
+                {filters.map((s, i) => (
+                  <AppChip
+                    key={s}
+                    label={s}
+                    selected={i === n.filter}
+                    onPress={() => n.filterBy(i)}
+                  />
+                ))}
+              </Row>
+              {!!n.error && (
+                <>
+                  <Hint error>{n.error}</Hint>
+                  <AppButton label="다시 시도" onPress={n.refresh} />
+                </>
+              )}
+            </View>
+          }
+          renderItem={({ item, index }) => (
+            <View style={{ gap: 10 }}>
+              {(!index || group(n.rows[index - 1]) !== group(item)) && (
+                <AppText variant="h3">{group(item)}</AppText>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => n.open(item)}
+              >
+                <AppCard>
+                  <Row>
+                    <Feather
+                      size={20}
+                      name={
+                        item.kind === "task"
+                          ? "check-square"
+                          : item.kind === "dday"
+                            ? "heart"
+                            : "calendar"
+                      }
+                      color={item.read_at ? colors.muted : colors.primary}
+                    />
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <AppText variant="large">{item.title}</AppText>
+                      <AppText>{item.detail}</AppText>
+                      <Hint>
+                        {item.read_at ? "읽음" : "읽지 않음"} ·{" "}
+                        {new Date(item.scheduled_at).toLocaleString("ko-KR")}
+                      </Hint>
+                    </View>
+                  </Row>
+                </AppCard>
+              </Pressable>
+            </View>
+          )}
+          ListEmptyComponent={
+            n.error ? undefined : n.loading ? (
+              <LoadingIndicator />
+            ) : (
+              <EmptyState icon="bell" message="새로운 알림이 없어요." />
+            )
+          }
+          ListFooterComponent={
+            n.more && n.loading ? (
+              <LoadingIndicator />
+            ) : n.more ? (
+              <AppButton label="더 보기" onPress={n.load} />
+            ) : undefined
+          }
+        />
+      </SafeAreaView>
+    </Modal>
+  );
+}
+export function NoticeSettings() {
+  const n = useContext(Context)!,
+    p = n.prefs;
+  const [start, a] = useState(""),
+    [end, b] = useState("");
+  if (n.preview) return <Hint>로그인 후 이용할 수 있습니다.</Hint>;
+  return (
+    <>
+      {Platform.OS === "web" ? (
+        <Hint>
+          웹은 앱 내 알림 센터만 지원합니다. 브라우저 푸시는 지원하지 않습니다.
+        </Hint>
+      ) : (
+        <>
+          <Hint>
+            알림 권한 ·{" "}
+            {n.status === "granted"
+              ? "허용"
+              : n.status === "denied"
+                ? "거부"
+                : "미결정"}
+          </Hint>
+          <AppButton
+            label="기기 설정 열기"
+            onPress={() => void Linking.openSettings()}
+          />
+          <Item
+            label="이 기기에서 서버 푸시 사용"
+            selected={n.remote}
+            muted={n.busy || !p.enabled}
+            toggle={(v) => void n.save({}, v)}
+          />
+          <Hint>
+            서버 푸시를 끄면 기기에서 직접 예약합니다. 소리와 진동은 기기 설정이
+            우선합니다.
+          </Hint>
+        </>
+      )}
+      {(
+        [
+          "enabled",
+          "calendar",
+          "dday",
+          "task",
+          "sound",
+          "vibration",
+          "badge",
+          "quiet",
+        ] as const
+      ).map((key, i) => (
+        <Item
+          key={key}
+          label={
+            [
+              "전체 알림",
+              "Calendar 알림",
+              "D-Day 알림",
+              "Task 알림",
+              "알림 소리",
+              "진동",
+              "앱 아이콘 배지",
+              "방해 금지 시간",
+            ][i]
+          }
+          selected={p[key]}
+          muted={n.busy}
+          toggle={(v) => void n.save({ [key]: v })}
+        />
+      ))}
+      <Hint>시간대 · {p.zone} · 방해 금지 시간에는 알림을 건너뜁니다.</Hint>
+      <AppButton
+        label="현재 기기 시간대 사용"
+        onPress={() =>
+          void n.save({
+            zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          })
+        }
+      />
+      {p.quiet && (
+        <>
+          <Field
+            label="시작 시간"
+            value={start || p.starts.slice(0, 5)}
+            update={a}
+          />
+          <Field
+            label="종료 시간"
+            value={end || p.ends.slice(0, 5)}
+            update={b}
+          />
+          <AppButton
+            label="시간 저장"
+            onPress={
+              clockOK(start || p.starts.slice(0, 5)) &&
+              clockOK(end || p.ends.slice(0, 5))
+                ? () =>
+                    void n.save({
+                      starts: start || p.starts,
+                      ends: end || p.ends,
+                    })
+                : undefined
+            }
+          />
+        </>
+      )}
+      {!!n.saveError && <Hint error>{n.saveError}</Hint>}
+      {!!n.error && (
+        <>
+          <Hint error>{n.error}</Hint>
+          <AppButton label="다시 시도" onPress={n.refresh} />
+        </>
+      )}
+    </>
+  );
+}

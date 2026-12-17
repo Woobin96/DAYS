@@ -60,7 +60,7 @@ test("문서 버전과 고지·약관 구분", () => {
     readFileSync("src/services/account/legal.json", "utf8"),
   );
   const sql = readFileSync(
-    "supabase/migrations/202612160004_google_calendar.sql",
+    "supabase/migrations/202612170001_notifications.sql",
     "utf8",
   );
   for (const [kind, doc] of Object.entries(docs))

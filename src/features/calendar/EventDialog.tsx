@@ -1,3 +1,4 @@
+import { useRule } from "../notifications/RuleEditor";
 import { useGoogle } from "../google/Store";
 import { useSession } from "../auth/Session";
 import {
@@ -181,6 +182,12 @@ export function EventDialog({ selection }: { selection: Selection }) {
 
   const single = step !== "duplicate" && repeat && scope === "one";
   const duplicate = step === "duplicate";
+  const reminder = useRule(
+    googleWrite ? "google" : "calendar",
+    duplicate ? "" : event?.externalEventId || event?.master.id || "",
+    googleWrite ? dest : "",
+    event?.reminderMinutes,
+  );
   function edit(option: Scope, copy = false) {
     if (!event) return;
     if (remote && !copy) {
@@ -209,6 +216,10 @@ export function EventDialog({ selection }: { selection: Selection }) {
   async function submit(remove = false) {
     if (lock.current) return;
     fail("");
+    if (!remove && reminder.error) {
+      fail(reminder.error);
+      return;
+    }
     let value: CalendarEvent | null = null;
     if (!remove) {
       try {
@@ -270,7 +281,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
             else if (target.rule && !value.rule) value.rule = "";
           }
         }
-        await google.event({
+        const sent = await google.event({
           action: remove ? "delete" : editing ? "patch" : "insert",
           requestId: id,
           calendar: dest,
@@ -278,6 +289,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
           etag: target?.externalRevision,
           value,
         });
+        if (!remove) await reminder.save(sent.id || event?.externalEventId);
         open(undefined);
         return;
       }
@@ -288,6 +300,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
         day: event?.originalDay ?? date,
         value,
       });
+      if (!remove) await reminder.save(original?.id ?? id);
     } catch (e) {
       if (googleWrite) {
         await handle(e);
@@ -325,6 +338,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
         {step === "detail" && event ? (
           <>
             <Details event={event} />
+            {remote && reminder.ui}
             {remote && (
               <AppText>
                 {frozen
@@ -636,26 +650,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
                   )}
                 </>
               )}
-              {!googleWrite && (
-                <>
-                  <SectionHeader>알림</SectionHeader>
-                  <Choices
-                    items={{
-                      "": "없음",
-                      "0": "시작 시",
-                      "10": "10분 전",
-                      "60": "1시간 전",
-                      "1440": "하루 전",
-                    }}
-                    value={form.reminder}
-                    select={(reminder) => patch({ reminder })}
-                  />
-                  <AppText style={{ color: colors.muted }}>
-                    알림 설정만 저장됩니다. 발송 기능은 준비 중입니다.
-                  </AppText>
-                  <AppText>저장 대상 · DAYS 개인 캘린더</AppText>
-                </>
-              )}
+              {reminder.ui}
             </View>
 
             <AppButton

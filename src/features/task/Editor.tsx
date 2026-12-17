@@ -374,20 +374,6 @@ export function Editor({
               if (/^\d{0,6}$/.test(s)) patch({ sort_order: Number(s) });
             }}
           />
-          <Field
-            label="마감 전 알림 (분)"
-            value={
-              d.reminder_minutes === null ? "" : String(d.reminder_minutes)
-            }
-            update={(s) => {
-              if (/^\d{0,6}$/.test(s))
-                patch({ reminder_minutes: s ? Number(s) : null });
-            }}
-            placeholder="예) 30"
-          />
-          <AppText variant="caption" style={{ color: colors.muted }}>
-            알림 설정만 저장합니다. 발송은 준비 중이에요.
-          </AppText>
         </>
       )}
     </>
