@@ -3,6 +3,7 @@ const brand = require("./src/constants/brand.json");
 const config: ExpoConfig = {
   name: brand.name,
   slug: "days",
+  owner: "qwesadasd",
   scheme: brand.scheme,
   version: require("./package.json").version,
   icon: "./assets/icon.png",
@@ -18,7 +19,7 @@ const config: ExpoConfig = {
     },
   },
   web: { favicon: "./assets/icon.png" },
-  extra: { eas: { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID } },
+  extra: { eas: { projectId: "f4527688-a1c8-4332-a06c-94213f265b3a" } },
   plugins: [
     ["expo-notifications", { icon: "./assets/mark.png", color: "#FF9355" }],
     "expo-router",

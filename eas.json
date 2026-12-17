@@ -2,7 +2,10 @@
   "build": {
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }
