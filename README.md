@@ -4,11 +4,11 @@
 
 ## Android 설치
 
-**[DAYS 0.1.0 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.0-phase07/DAYS-0.1.0-phase07-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.0-phase07)
+**[DAYS 0.1.1 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.1-phase07/DAYS-0.1.1-phase07-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.1-phase07)
 
-Android 7.0 이상, ARM64 휴대폰용 Phase 07 테스트 버전입니다. 휴대폰에서 위 링크를 눌러 다운로드한 뒤 파일을 열어 설치하세요. Expo Go나 PC 연결 없이 실행할 수 있습니다.
+Android 7.0 이상, ARM64 휴대폰용 Phase 07 테스트 버전입니다. 하단 추가 버튼이 목록을 가리던 문제를 수정했습니다. 휴대폰에서 위 파일을 다운로드해 열면 기존 0.1.0 앱에 업데이트로 설치할 수 있습니다. Expo Go나 PC 연결 없이 실행할 수 있습니다.
 
-[Phase 07 소스](https://github.com/Woobin96/DAYS/tree/487333c4f0c8a59a26a027e53c3c85414ee65fc5) · Google Calendar 연동에는 [서버 설정](https://github.com/Woobin96/DAYS/blob/phase07-google-calendar/docs/GOOGLE_CALENDAR_SETUP.md)이 필요합니다.
+[Phase 07 소스](https://github.com/Woobin96/DAYS/tree/7599e548322424bd156fb8239a9df852244e687d) · Google Calendar 연동에는 [서버 설정](https://github.com/Woobin96/DAYS/blob/phase07-google-calendar/docs/GOOGLE_CALENDAR_SETUP.md)이 필요합니다.
 
 개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마, Phase 01 인증에 Phase 02 Today 대시보드를 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
 
