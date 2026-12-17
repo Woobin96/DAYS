@@ -1,3 +1,4 @@
+import { AppFab, fabClearance } from "@/components/AppFab";
 import { sourceFilter } from "@/services/google/model";
 import { useGoogle } from "../google/Store";
 import { SyncStatus } from "../google/Panel";
@@ -370,60 +371,43 @@ export default function Calendar() {
       edges={["top", "left", "right"]}
       style={{ flex: 1, backgroundColor: colors.background }}
     >
-      <FlatList
-        style={{ width: "100%", alignSelf: "center", maxWidth: 900 }}
-        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-        keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={header}
-        data={byDay[selected]}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <EventLine event={item} />}
-        ListEmptyComponent={
-          !loading &&
-          !error &&
-          !failure &&
-          (!includeDays || dd.items) &&
-          !special[selected] &&
-          !taskDays.has(selected) &&
-          visibleTasks &&
-          (filter !== "Google Calendar" ||
-            (google.state.connection && !google.error && !google.busy)) ? (
-            <EmptyState
-              icon="calendar"
-              message={
-                filter === "Google Calendar"
-                  ? "선택한 날짜에 Google Calendar 일정이 없습니다."
-                  : "등록된 일정이 없어요."
-              }
-            />
-          ) : undefined
-        }
-      />
       <View
-        style={{
-          alignSelf: "center",
-          width: "100%",
-          maxWidth: 900,
-          alignItems: "flex-end",
-          paddingHorizontal: 20,
-          paddingVertical: 8,
-        }}
+        style={{ flex: 1, width: "100%", alignSelf: "center", maxWidth: 900 }}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="일정 추가"
+        <FlatList
+          style={{ flex: 1 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: fabClearance }}
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={header}
+          data={byDay[selected]}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => <EventLine event={item} />}
+          ListEmptyComponent={
+            !loading &&
+            !error &&
+            !failure &&
+            (!includeDays || dd.items) &&
+            !special[selected] &&
+            !taskDays.has(selected) &&
+            visibleTasks &&
+            (filter !== "Google Calendar" ||
+              (google.state.connection && !google.error && !google.busy)) ? (
+              <EmptyState
+                icon="calendar"
+                message={
+                  filter === "Google Calendar"
+                    ? "선택한 날짜에 Google Calendar 일정이 없습니다."
+                    : "등록된 일정이 없어요."
+                }
+              />
+            ) : undefined
+          }
+        />
+        <AppFab
+          label="일정 추가"
+          right={20}
           onPress={() => open({ date: selected })}
-          style={{
-            width: 56,
-            height: 56,
-            borderRadius: 28,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.primary,
-          }}
-        >
-          <Feather name="plus" size={28} color={colors.onPrimary} />
-        </Pressable>
+        />
       </View>
     </SafeAreaView>
   );

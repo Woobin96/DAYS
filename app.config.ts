@@ -10,6 +10,7 @@ const config: ExpoConfig = {
   ios: { bundleIdentifier: brand.identifier },
   android: {
     package: brand.identifier,
+    versionCode: 2,
     adaptiveIcon: {
       foregroundImage: "./assets/mark.png",
       backgroundColor: brand.midnight,

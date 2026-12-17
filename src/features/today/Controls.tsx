@@ -1,3 +1,4 @@
+import { AppFab } from "@/components/AppFab";
 import { useState } from "react";
 import { Image } from "expo-image";
 import { Modal, Pressable, View } from "react-native";
@@ -111,35 +112,13 @@ export function QuickAdd({
   const close = () => set(false);
   return (
     <>
-      <View
-        style={{
-          paddingTop: 8,
-          paddingBottom: 12,
-          alignSelf: "center",
-          maxWidth: 620,
-          width: "100%",
-          alignItems: "flex-end",
-          paddingHorizontal: 24,
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="빠른 추가"
-          accessibilityState={{ expanded: open }}
-          onPress={() => set(true)}
-          style={({ pressed }) => ({
-            height: 56,
-            width: 56,
-            borderRadius: 28,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.primary,
-            opacity: pressed ? 0.85 : 1,
-          })}
-        >
-          <Feather name="plus" size={28} color={colors.onPrimary} />
-        </Pressable>
-      </View>
+      <AppFab
+        label="빠른 추가"
+        onPress={() => set(true)}
+        expanded={open}
+        right={24}
+        bottom={12}
+      />
       <Modal
         visible={open}
         transparent

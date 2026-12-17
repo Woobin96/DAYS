@@ -1,3 +1,4 @@
+import { AppFab, fabClearance } from "@/components/AppFab";
 import { useMemo, useRef, useState, useEffect } from "react";
 import {
   FlatList,
@@ -342,6 +343,7 @@ export default function Dday() {
       )}
     </View>
   );
+  const showFab = !!items?.length && !editing;
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
@@ -351,6 +353,7 @@ export default function Dday() {
         style={{ flex: 1, width: "100%", maxWidth: 620, alignSelf: "center" }}
       >
         <FlatList
+          style={{ flex: 1 }}
           key={cols}
           numColumns={cols}
           data={data}
@@ -360,7 +363,7 @@ export default function Dday() {
           contentContainerStyle={{
             padding: 16,
             paddingTop: 12,
-            paddingBottom: 16,
+            paddingBottom: showFab ? fabClearance : 16,
           }}
           keyExtractor={(c) => c.item.id}
           renderItem={({ item, index }) =>
@@ -387,28 +390,7 @@ export default function Dday() {
             )
           }
         />
-        {!!items?.length && !editing && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="새 디데이"
-            onPress={create}
-            style={{
-              alignSelf: "flex-end",
-              marginRight: 18,
-              marginVertical: 8,
-              width: 56,
-              height: 56,
-              borderRadius: 28,
-              backgroundColor: colors.primary,
-              alignItems: "center",
-              justifyContent: "center",
-              borderWidth: 2,
-              borderColor: colors.background,
-            }}
-          >
-            <Feather name="plus" size={28} color={colors.onPrimary} />
-          </Pressable>
-        )}
+        {showFab && <AppFab label="새 디데이" outlined onPress={create} />}
       </View>
     </SafeAreaView>
   );

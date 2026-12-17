@@ -1,3 +1,4 @@
+import { AppFab, fabClearance } from "@/components/AppFab";
 import { useState, useEffect, useMemo } from "react";
 import { Pressable, ScrollView, SectionList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -298,6 +299,7 @@ export default function Task() {
         style={{ flex: 1, width: "100%", maxWidth: 680, alignSelf: "center" }}
       >
         <SectionList
+          style={{ flex: 1 }}
           sections={sections}
           keyExtractor={(row) => row.key}
           ListHeaderComponent={header}
@@ -306,7 +308,7 @@ export default function Task() {
           contentContainerStyle={{
             padding: 18,
             paddingTop: 12,
-            paddingBottom: 32,
+            paddingBottom: empty ? 32 : fabClearance,
           }}
           renderSectionHeader={({ section }) => (
             <Pressable
@@ -390,26 +392,7 @@ export default function Task() {
             </View>
           }
         />
-        {!empty && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="빠른 할 일 추가"
-            onPress={add}
-            style={{
-              alignSelf: "flex-end",
-              marginRight: 18,
-              marginVertical: 8,
-              width: 56,
-              height: 56,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: colors.primary,
-              borderRadius: 28,
-            }}
-          >
-            <Feather name="plus" size={28} color={colors.onPrimary} />
-          </Pressable>
-        )}
+        {!empty && <AppFab label="빠른 할 일 추가" onPress={add} />}
       </View>
     </SafeAreaView>
   );
