@@ -100,3 +100,17 @@ Android는 `com.woobin96.days`, scheme `days`를 Expo 설정에서 확인한 뒤
 - 시험 캘린더 하나만 켜고 첫 동기화 시각을 확인한다. DAYS와 Google 양쪽에서 시험 일정만 추가·변경·삭제하고 지금 동기화, Today, 필터, 새로고침, 반복 예외, 시간대와 읽기 전용 권한을 확인한다.
 - 두 기기 동시 수정, 네트워크 중단·복귀, Google 계정에서 권한 철회 후 재연결, 다른 DAYS 사용자 데이터 차단을 확인한다. 연결 해제 뒤 Google 원본과 DAYS 자체 일정이 각각 남는지 확인한다. 탈퇴 시험은 폐기할 전용 계정에서만 한다.
 - redirect_uri_mismatch는 HTTPS 주소, 401은 로그인 세션·함수 인증, 설정 오류는 SQL 적용 여부·배포 ref·Secrets·웹 포트부터 점검한다. 철회 실패 시 키와 네트워크를 복구한 뒤 다시 시도한다. [설계와 제한](GOOGLE_CALENDAR.md) 및 [QA 기록](QA_CHECKLIST.md)을 함께 참고한다.
+
+<a id="dday-sync"></a>
+## 2026-12-18 · D-Day 추가 적용
+
+1. 기존 Phase 04와 07 적용 여부를 확인한다. SQL Editor에서 [202612180001_dday_google.sql](../supabase/migrations/202612180001_dday_google.sql)만 한 번 실행한다. 기존 일정이나 디데이를 삭제하지 않는다.
+2. 저장소 루트에서 아래 명령으로 기존 함수를 갱신한다. PROJECT_REF에 실제 프로젝트 식별자를 넣는다. 기존 JWT 검사를 유지한다. 추가 함수, OAuth 범위, 비밀값 또는 Cron은 없다.
+
+```powershell
+npx.cmd supabase functions deploy google-calendar --project-ref PROJECT_REF
+```
+
+3. 갱신한 앱을 실행한다. 설치본은 다시 빌드한다. MY → Google Calendar에서 전용 테스트 캘린더 동기화를 켜고 **기본 저장 캘린더**로 선택한다. 기존 권한 calendar.calendarlist.readonly, calendar.events와 Google의 writer 또는 owner 역할이 필요하다. 권한이 만료되면 같은 계정으로 재연결한다.
+4. 새 디데이의 저장 화면에 표시된 대상 이름을 확인한다. 기존 디데이는 자동 일괄 전송하지 않는다. 원하는 항목을 열어 수정 → 저장한다. 제목과 기준일, 반복 설정만 전송하며 공유 캘린더에서는 다른 참여자에게 보일 수 있다. 기본 저장 대상이 DAYS라면 동기화를 켠 쓰기 가능한 Google 기본 캘린더를 사용한다. 대상이 없으면 대기하며 설정 후 재시도한다.
+5. 별도 테스트 캘린더에서 과거·미래 날짜, 연례 반복, 날짜 이동과 반복 해제, 삭제를 확인한다. 네트워크를 차단하고 복구한 뒤 D-Day 탭의 **Google 동기화 다시 시도**로 중복 없이 반영되는지 확인한다. 연결 해제 시 Google 원본을 보존하므로 대기 중인 삭제는 해제 전에 처리한다. [동작과 제한](GOOGLE_CALENDAR.md#dday-sync)

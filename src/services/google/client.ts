@@ -11,6 +11,7 @@ import {
   type CacheEvent,
   type Connection,
   type EventLink,
+  type DayLink,
 } from "./model";
 
 export async function googleRequest(body: Record<string, unknown>) {
@@ -68,7 +69,14 @@ export async function loadState(user: string): Promise<State> {
     "id",
   );
   if (!connection) return empty;
-  const [calendars, links] = await Promise.all([
+  const [dayLinks, calendars, links] = await Promise.all([
+    rows<DayLink>(
+      "google_dday_links",
+      user,
+      "dday_id,calendar_id,event_id,generation,pending,removing",
+      "dday_id",
+      connection.id,
+    ).catch(() => undefined),
     rows<RemoteCalendar>(
       "google_calendars",
       user,
@@ -84,7 +92,7 @@ export async function loadState(user: string): Promise<State> {
       connection.id,
     ),
   ]);
-  return { connection, calendars, links };
+  return { connection, calendars, links, dayLinks, daySetupError: !dayLinks };
 }
 export async function cached(
   user: string,

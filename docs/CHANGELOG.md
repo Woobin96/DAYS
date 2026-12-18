@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 2026-12-18 · D-Day Google Calendar 동기화
+
+- 디데이 종일 일정과 연간 반복 생성·변경·삭제, 매핑 및 실패 재시도, Google 사본 중복 표시 방지를 추가했다. [적용 순서](GOOGLE_CALENDAR_SETUP.md#dday-sync)를 따른다.
+
 ## 2026-12-17 · Phase 08
 
 - Today 알림 센터, MY 설정과 Calendar·Google·D-Day·Task 알림 규칙을 추가했다. 기존 다섯 탭을 유지한다.

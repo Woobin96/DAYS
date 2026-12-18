@@ -1,5 +1,12 @@
 # Phase 00 QA · 2026-12-15
 
+## 2026-12-18 · D-Day → Google Calendar
+
+- 통과 — TypeScript, Deno google-calendar 검사, npm test 59개(신규 6개 포함), Android·iOS·Web export. 날짜 경계와 윤일 정책, 대상 고정, 응답 유실·409, 소유 표시 및 ETag, 반복 해제, 권한·네트워크 오류 전파를 검사했다.
+- 임시 PGlite + Google HTTP 모의 — 신규 SQL, 미연결 저장, 타 사용자 읽기와 앱 직접 매핑 변경 차단, 이전 세대 요청 거절, 생성 응답 유실 복구, 연례 변경, 토큰 만료 후 삭제 재시도 및 무관한 일정 보존을 확인했다.
+- 외부 통신 차단 Chrome — 실제 앱 번들에서 모의 계정 연결, 연례 D-Day 생성, 새로고침, 수정 및 삭제, 일반 일정 작성·수정·충돌·삭제·내보내기·연결 해제를 확인했다. 미연결 경로에서 Today, 복제, 검색, 정렬·고정, 사진 변경과 로그아웃도 통과했다.
+- DDAY-001~045, GC-001~054는 위 경로만 재검사했다. 전체 실환경 시나리오와 실제 Supabase 적용, 실제 Google 권한·API, Google의 윤일 RRULE 처리, 모바일 설치·재시작은 미검증이다. [실환경 절차](GOOGLE_CALENDAR_SETUP.md#dday-sync)
+
 ## Phase 08 · 2026-12-17
 
 - 통과 — npm ci, Expo 의존성 검사, TypeScript, npm test 53개, notifications·google-calendar Deno 타입 검사, Android·iOS·Web export.

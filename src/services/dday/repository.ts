@@ -91,7 +91,12 @@ export function dayRepository(
       if (data.length < 100) return rows;
     }
   }
-  async function save(item: DayItem, photo?: Photo, copy?: string) {
+  async function save(
+    item: DayItem,
+    photo?: Photo,
+    copy?: string,
+    flagsOnly = false,
+  ) {
     const problem = validate(item);
     if (problem || user !== item.user_id) throw Error(problem ?? "access");
     const { id, user_id, created_at, updated_at, revision, ...payload } = item;
@@ -123,7 +128,15 @@ export function dayRepository(
         revision === 0
           ? table.insert({ ...payload, id, user_id })
           : table
-              .update(payload)
+              .update(
+                flagsOnly
+                  ? {
+                      is_featured: item.is_featured,
+                      is_pinned: item.is_pinned,
+                      show_in_calendar: item.show_in_calendar,
+                    }
+                  : payload,
+              )
               .eq("user_id", user)
               .eq("id", id)
               .eq("revision", revision);

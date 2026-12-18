@@ -2,6 +2,10 @@
 
 나의 모든 순간을 기록하다.
 
+## D-Day → Google Calendar
+
+[추가 SQL과 배포 방법](docs/GOOGLE_CALENDAR_SETUP.md#dday-sync)을 적용한 뒤 MY에서 쓰기 가능한 Google 캘린더를 선택합니다. 이전 디데이는 수정 화면에서 저장하면 연결됩니다. 아래 Phase 07 APK에는 이 수정이 없습니다.
+
 ## Phase 08 · 알림 및 리마인더
 
 [설치·배포·실기기 검증](docs/NOTIFICATION_SETUP.md) · [예약과 중복 방지](docs/NOTIFICATION_ARCHITECTURE.md)

@@ -21,6 +21,8 @@ import { validDay } from "@/utils/dates";
 import type { DayItem } from "@/services/dday/model";
 import type { Photo } from "@/services/dday/images";
 import { DayCard } from "./Card";
+import { useGoogle } from "../google/Store";
+import { dayTarget } from "@/services/google/model";
 import { useDays } from "./Store";
 import { Editor } from "./Editor";
 
@@ -87,6 +89,9 @@ export function DayDialog({ original }: { original: DayItem }) {
   const prior = current?.original === original ? current : undefined;
   const [draft, set] = useState(prior?.draft ?? original);
   const reminder = useRule("dday", draft.id);
+  const { state: google } = useGoogle();
+  const link = google.dayLinks?.find((l) => l.dday_id === draft.id);
+  const destination = dayTarget(google, link);
   const [more, expand] = useState(prior?.more ?? false);
   const [pending, picking] = useState(prior?.pending);
   const [edit, editing] = useState(prior?.edit ?? !original.revision);
@@ -191,6 +196,7 @@ export function DayDialog({ original }: { original: DayItem }) {
           d,
           photo,
           copy && d.background_image_path ? d.background_image_path : undefined,
+          !edit,
         );
       if (!deleting) await reminder.save(d.id);
     } catch (e) {
@@ -259,7 +265,9 @@ export function DayDialog({ original }: { original: DayItem }) {
             </SectionHeader>
             <AppText>
               {confirm === "delete"
-                ? "Today와 Calendar에서도 사라집니다."
+                ? link
+                  ? "연결한 Google Calendar 일정과 모든 반복 회차도 삭제됩니다."
+                  : "Today와 Calendar에서도 사라집니다."
                 : "저장하지 않은 변경 내용이 사라집니다."}
             </AppText>
             {status}
@@ -282,6 +290,27 @@ export function DayDialog({ original }: { original: DayItem }) {
         ) : (
           <>
             <DayCard card={card} preview hero local={photo?.uri} />
+            {google.connection && (
+              <AppCard>
+                <SectionHeader>Google Calendar</SectionHeader>
+                <AppText>
+                  {google.daySetupError
+                    ? "서버 설정을 확인해 주세요."
+                    : !destination
+                      ? "MY에서 쓰기 가능한 기본 캘린더 또는 기존 대상을 선택해 주세요."
+                      : edit
+                        ? destination.name +
+                          "에 제목과 기준일, 매년 반복 설정을 종일 일정으로 저장합니다."
+                        : link?.pending
+                          ? destination.name + " · 동기화 대기 중"
+                          : link?.event_id
+                            ? destination.name + " · 마지막 저장 반영됨"
+                            : "수정 화면에서 저장하면 " +
+                              destination.name +
+                              "에 추가됩니다."}
+                </AppText>
+              </AppCard>
+            )}
             {edit ? (
               <View style={{ gap: 16 }} pointerEvents={busy ? "none" : "auto"}>
                 <Editor

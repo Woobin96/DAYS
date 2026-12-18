@@ -13,6 +13,7 @@ import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { randomUUID } from "expo-crypto";
 import { Image } from "expo-image";
+import { useGoogle } from "../google/Store";
 import { useCalendar } from "../calendar/Store";
 import { localClock } from "@/utils/dates";
 import { dayRepository } from "@/services/dday/repository";
@@ -28,6 +29,7 @@ import { swatches } from "@/theme/tokens";
 import { DayDialog } from "./Dialog";
 
 function useDayStore(user: string, preview: boolean, zone: string) {
+  const { flushDays } = useGoogle();
   const repo = useMemo(() => dayRepository(user, preview), [user, preview]);
   const [items, set] = useState<DayItem[]>();
   const [failed, fail] = useState(false);
@@ -118,6 +120,7 @@ function useDayStore(user: string, preview: boolean, zone: string) {
   }
   async function save(...args: Parameters<typeof repo.save>) {
     const result = await repo.save(...args);
+    void flushDays();
     generation.current++;
     const old = items?.find((i) => i.id === result.id)?.background_image_path;
     set((list) => [
@@ -136,6 +139,7 @@ function useDayStore(user: string, preview: boolean, zone: string) {
   }
   async function remove(d: DayItem) {
     await repo.remove(d);
+    void flushDays();
     generation.current++;
     set((rows) => rows?.filter((i) => i.id !== d.id));
     open(undefined);

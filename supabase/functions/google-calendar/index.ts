@@ -1,3 +1,4 @@
+import { syncDay } from "../_shared/dday-google.ts";
 import {
   adminClient,
   checked,
@@ -268,7 +269,9 @@ Deno.serve(async (req) => {
         };
         if (action === "detail")
           return answer({ event: project(await fetchEvent(b.id)) });
-        expect(["insert", "patch", "delete", "export"].includes(action));
+        expect(
+          ["insert", "patch", "delete", "export", "dday"].includes(action),
+        );
         const live = await api(
           "/users/me/calendarList/" + encodeURIComponent(cal),
           { fields: "accessRole" },
@@ -284,6 +287,78 @@ Deno.serve(async (req) => {
           throw new GoogleError("permission");
         }
         expect(writable(selected.role), "permission");
+        if (action === "dday") {
+          expect(
+            typeof b.requestId === "string" &&
+              /^[a-f0-9-]{36}$/.test(b.requestId),
+          );
+          const key = {
+            user_id: uid,
+            connection_id: connection,
+            dday_id: b.requestId,
+          };
+          const table = () => db.from("google_dday_links");
+          const job = checked(
+            await table().select("*").match(key).maybeSingle(),
+          );
+          expect(job?.pending && job.generation === b.generation, "conflict");
+          expect(
+            job.calendar_id
+              ? job.calendar_id === cal
+              : conn.default_calendar
+                ? conn.default_calendar === cal
+                : selected.is_primary,
+            "permission",
+          );
+          const id = await eventId([
+            uid,
+            conn.account,
+            cal,
+            "dday",
+            job.dday_id,
+          ]);
+          expect(!job.event_id || job.event_id === id, "conflict");
+          const match = { ...key, generation: job.generation };
+          const day = checked(
+            await db
+              .from("dday_items")
+              .select("title,target_date,annual,leap_day_policy")
+              .eq("user_id", uid)
+              .eq("id", job.dday_id)
+              .maybeSingle(),
+          );
+          expect(
+            job.removing ? !day && job.event_id === id : !!day,
+            "conflict",
+          );
+          // Persist the key before POST, even when the HTTP response is lost.
+          const claimed = checked(
+            await table()
+              .update({ calendar_id: cal, event_id: id })
+              .match(match)
+              .select("generation")
+              .maybeSingle(),
+          );
+          expect(claimed, "conflict");
+          await syncDay(api, cal, id, day);
+          try {
+            await sync(true);
+            const ack = checked(
+              await (
+                job.removing
+                  ? table().delete()
+                  : table().update({ pending: false })
+              )
+                .match(match)
+                .select("generation")
+                .maybeSingle(),
+            );
+            expect(ack, "conflict");
+          } catch {
+            throw new GoogleError("reconcile");
+          }
+          return answer({ ok: true, id });
+        }
         const options = { fields: eventFields, sendUpdates: "none" };
         let changed = false;
         let createdId: string | undefined;

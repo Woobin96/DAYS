@@ -27,7 +27,17 @@ export type EventLink = {
   calendar_id: string;
   event_id: string;
 };
+export type DayLink = {
+  dday_id: string;
+  calendar_id: string | null;
+  event_id: string | null;
+  generation: string;
+  pending: boolean;
+  removing: boolean;
+};
 export type State = {
+  dayLinks?: DayLink[];
+  daySetupError?: boolean;
   connection: Connection | null;
   calendars: RemoteCalendar[];
   links: EventLink[];
@@ -35,6 +45,12 @@ export type State = {
 export const empty: State = { connection: null, calendars: [], links: [] };
 export const writable = (c: RemoteCalendar) =>
   c.selected && ["writer", "owner"].includes(c.role);
+export function dayTarget(state: State, link?: DayLink) {
+  const target = link?.calendar_id ?? state.connection?.default_calendar;
+  return state.calendars.find(
+    (c) => writable(c) && (target ? c.calendar_id === target : c.is_primary),
+  );
+}
 export const editableRule = (rule: string) =>
   /^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;INTERVAL=[1-9]\d{0,2})?(;BYDAY=MO,TU,WE,TH,FR)?(;COUNT=[1-9]\d{0,3}|;UNTIL=\d{8}(T\d{6}Z)?)?$/.test(
     rule,
@@ -123,6 +139,8 @@ export function reason(e: unknown) {
     : "network";
 }
 export const messages: Record<string, string> = {
+  target:
+    "MY → Google Calendar에서 쓰기 가능한 기본 저장 캘린더를 선택하거나 기존 대상의 동기화를 켜 주세요.",
   setup: "Google Calendar 서버 설정을 확인해 주세요.",
   database: "연결 정보를 불러오지 못했습니다. 서버 설정을 확인해 주세요.",
   denied: "캘린더 권한 요청을 취소했거나 거부했습니다.",

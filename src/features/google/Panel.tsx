@@ -243,6 +243,11 @@ export function GooglePanel() {
           </Group>
           <View style={{ gap: 10 }} pointerEvents={busy ? "none" : "auto"}>
             <AppText variant="large">기본 저장 캘린더</AppText>
+            <Hint>
+              새 디데이는 선택한 Google 저장 대상에 종일 일정으로 추가합니다.
+              DAYS를 선택하면 동기화를 켠 Google 기본 캘린더에 추가합니다. 기존
+              디데이는 처음 연결한 대상을 유지합니다.
+            </Hint>
             <Choices
               items={{
                 local: "DAYS",

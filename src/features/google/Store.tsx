@@ -19,6 +19,7 @@ import {
 } from "@/services/google/client";
 import {
   empty,
+  dayTarget,
   occurrence,
   reason,
   type CacheEvent,
@@ -63,6 +64,55 @@ function useStore(uid: string, preview: boolean) {
     }
     return result;
   }, [uid]);
+  const [dayError, dayFail] = useState("");
+  const [sendingDays, sendDays] = useState(false);
+  // Use the same serialized channel as Calendar and OAuth. Re-read generations
+  // inside the queue, since the local item can change during another request.
+  const flushDays = useCallback(async () => {
+    if (preview || !live.current || !current.current.connection) return;
+    try {
+      await serial(async () => {
+        sendDays(true);
+        dayFail("");
+        const latest = await reload();
+        if (!latest.connection) return;
+        if (latest.daySetupError) throw Error("setup");
+        let problem = "";
+        for (const link of latest.dayLinks ?? []) {
+          if (!live.current || !link.pending) continue;
+          const target = dayTarget(latest, link);
+          if (!target) {
+            problem = "target";
+            continue;
+          }
+          try {
+            const data = await googleRequest({
+              action: "dday",
+              connection: latest.connection.id,
+              calendar: target.calendar_id,
+              requestId: link.dday_id,
+              generation: link.generation,
+            });
+            if (data.ok !== true || !data.id) throw Error("incomplete");
+          } catch (e) {
+            problem = reason(e);
+            if (
+              ["reauth", "network", "limit", "busy", "session"].includes(
+                problem,
+              )
+            )
+              break;
+          }
+        }
+        await reload();
+        dayFail(problem);
+      });
+    } catch (e) {
+      dayFail(reason(e));
+    } finally {
+      sendDays(false);
+    }
+  }, [preview, serial, reload]);
   const run = useCallback(
     async (body: Command = { action: "sync" }) => {
       if (preview || !live.current || pending.current) return false;
@@ -133,6 +183,13 @@ function useStore(uid: string, preview: boolean) {
           await reload();
           fail("");
         });
+        if (
+          ["sync", "settings", "finish", "connect"].includes(
+            String(body.action),
+          ) &&
+          current.current.dayLinks?.some((link) => link.pending)
+        )
+          void flushDays();
         return true;
       } catch (e) {
         fail(reason(e));
@@ -143,7 +200,7 @@ function useStore(uid: string, preview: boolean) {
         mark(false);
       }
     },
-    [uid, preview, serial, reload, drafts],
+    [uid, preview, serial, reload, drafts, flushDays],
   );
   const auto = useCallback(() => {
     if (
@@ -240,7 +297,21 @@ function useStore(uid: string, preview: boolean) {
           fail(reason(e));
           queue.delete(key);
         }
-        return result;
+        // Render the existing D-Day card instead of a second editable mirror.
+        const mirrors = new Set(
+          state.dayLinks
+            ?.filter((l) => l.event_id)
+            .map((l) => JSON.stringify([l.calendar_id, l.event_id])),
+        );
+        return result.filter(
+          (row) =>
+            !mirrors.has(
+              JSON.stringify([
+                row.sourceId,
+                row.google?.series ?? row.externalEventId,
+              ]),
+            ),
+        );
       })();
       queue.set(key, task);
       if (queue.size > 16) queue.delete(queue.keys().next().value!);
@@ -271,6 +342,9 @@ function useStore(uid: string, preview: boolean) {
   }
   return {
     state,
+    flushDays,
+    sendingDays,
+    dayError,
     ready,
     busy,
     error:

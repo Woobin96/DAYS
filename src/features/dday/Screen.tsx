@@ -32,6 +32,8 @@ import {
 import { selectCards } from "@/services/dday/calculate";
 import { DayCard } from "./Card";
 import { FirstDay } from "./Featured";
+import { useGoogle } from "../google/Store";
+import { messages } from "@/services/google/model";
 import { useDays } from "./Store";
 
 function SortRow({
@@ -142,6 +144,9 @@ export default function Dday() {
     today,
     reorder,
   } = useDays();
+  const google = useGoogle();
+  const waiting = google.state.dayLinks?.filter((l) => l.pending).length || 0;
+  const issue = google.state.daySetupError ? "setup" : google.dayError;
   const { width, fontScale } = useWindowDimensions();
   const [search, show] = useState(false),
     [query, input] = useState(""),
@@ -264,6 +269,28 @@ export default function Dday() {
           ))}
         </Row>
       )}
+      {!!google.state.connection &&
+        (waiting > 0 || !!issue || google.sendingDays) && (
+          <AppCard>
+            <AppText variant="large">
+              Google Calendar ·{" "}
+              {google.sendingDays
+                ? "디데이 동기화 중…"
+                : waiting
+                  ? "디데이 " + waiting + "건 대기 중"
+                  : "디데이 연결 확인 필요"}
+            </AppText>
+            {!!issue && !google.sendingDays && (
+              <ErrorState message={messages[issue]} />
+            )}
+            {!google.sendingDays && (
+              <AppButton
+                label="Google 동기화 다시 시도"
+                onPress={() => void google.flushDays()}
+              />
+            )}
+          </AppCard>
+        )}
       {failed && (
         <AppCard>
           <ErrorState message="디데이를 불러오지 못했어요." />
