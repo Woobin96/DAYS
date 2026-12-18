@@ -4,11 +4,13 @@
 
 ## Android 설치
 
-**[DAYS 0.1.1 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.1-phase07/DAYS-0.1.1-phase07-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.1-phase07)
+**[DAYS 0.1.2 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.2-phase08/DAYS-0.1.2-phase08-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.2-phase08)
 
-Android 7.0 이상, ARM64 휴대폰용 Phase 07 테스트 버전입니다. 하단 추가 버튼이 목록을 가리던 문제를 수정했습니다. 휴대폰에서 위 파일을 다운로드해 열면 기존 0.1.0 앱에 업데이트로 설치할 수 있습니다. Expo Go나 PC 연결 없이 실행할 수 있습니다.
+Android 7.0 이상 ARM64용입니다. 이 저장소의 0.1.1 APK 위에 업데이트할 수 있습니다. 별도 EAS 빌드는 서명 키가 달라 덮어쓸 수 없습니다. EAS로 설치했다면 같은 EAS 프로젝트에서 빌드한 업데이트를 사용하세요.
 
-[Phase 07 소스](https://github.com/Woobin96/DAYS/tree/7599e548322424bd156fb8239a9df852244e687d) · Google Calendar 연동에는 [서버 설정](https://github.com/Woobin96/DAYS/blob/phase07-google-calendar/docs/GOOGLE_CALENDAR_SETUP.md)이 필요합니다.
+MY → 앱 버전에서 0.1.2를 확인한 뒤 알림 설정 → 전체 알림을 켜고 기기 권한을 허용하세요. **기기 테스트 알림**으로 알림창을 확인합니다. **이 기기에서 서버 푸시 사용**을 켜면 서버 푸시 테스트도 가능합니다. 접수와 실제 수신은 구분됩니다.
+
+[Phase 08 소스](https://github.com/Woobin96/DAYS/tree/phase08-notifications) · [알림 설정과 검증 방법](https://github.com/Woobin96/DAYS/blob/phase08-notifications/docs/NOTIFICATION_SETUP.md)
 
 개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마, Phase 01 인증에 Phase 02 Today 대시보드를 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
 
