@@ -8,6 +8,8 @@ export const defaults = {
   sound: true,
   vibration: true,
   badge: true,
+  repeating: true,
+  default_clock: "09:00",
   quiet: false,
   starts: "22:00",
   ends: "07:00",
@@ -53,6 +55,10 @@ export function plan(rows: Source[], p: Preferences, from: number, to: number) {
     if (
       !m ||
       !p[kind === "google" ? "calendar" : kind] ||
+      (p.repeating === false &&
+        (m.recurrence_rule ||
+          m.recurringEventId ||
+          (kind === "dday" && (m.annual || r.annual)))) ||
       m.cancelled ||
       m.status === "cancelled" ||
       m.completed_at

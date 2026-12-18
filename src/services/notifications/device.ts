@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { supabase } from "../auth/client";
@@ -57,7 +58,53 @@ export async function routeDevice(
     p_check: check,
   });
   if (error) throw error;
+  if (!check && remote && !data) throw Error("registration");
   return Boolean(data);
+}
+// Persist only the per-account opt-in, never a push token or session.
+const optKey = (uid: string) => "days.remote." + uid;
+export async function selectDelivery(uid: string, remote: boolean) {
+  if (uid !== active) throw Error("session");
+  await routeDevice(false, remote);
+  await AsyncStorage.setItem(optKey(uid), remote ? "remote" : "local");
+}
+export async function restoreDelivery(uid: string) {
+  if (
+    !os ||
+    uid !== active ||
+    (await AsyncStorage.getItem(optKey(uid))) !== "remote"
+  )
+    return false;
+  if (uid !== active) return false;
+  return routeDevice(false, true);
+}
+export async function sendTest(uid: string, p: Preferences, remote: boolean) {
+  if (
+    !os ||
+    active !== uid ||
+    !p.enabled ||
+    (await permission(p)) !== "granted"
+  )
+    throw Error("permission");
+  if (uid !== active) throw Error("session");
+  if (remote) {
+    const { data, error } = await supabase().functions.invoke(
+      "notifications/test",
+      { body: {} },
+    );
+    if (error?.context?.status === 429) throw Error("limit");
+    if (error || data?.queued !== true) throw Error("server");
+  } else {
+    await os.scheduleNotificationAsync({
+      content: {
+        title: "DAYS",
+        body: "기기 테스트 알림입니다.",
+        sound: p.sound ? "default" : false,
+        data: { user_id: uid, test: "local" },
+      },
+      trigger: Platform.OS === "android" ? { channelId: channel(p) } : null,
+    });
+  }
 }
 export async function permission(p: Preferences, ask = false) {
   if (!os) return "web";
@@ -83,16 +130,22 @@ export async function permission(p: Preferences, ask = false) {
 export function listen(
   open: (data: Record<string, unknown>) => void,
   refresh: () => void,
+  received: (remote: boolean) => void,
 ) {
   if (!os) return;
   const respond = (r: NotificationResponse) => {
     const data = r.notification.request.content.data;
     if (!active || !data || data.user_id !== active) return;
     os.clearLastNotificationResponse();
-    open(data);
+    if (data.test) received(data.test === "remote");
+    else open(data);
   };
   const sub = os.addNotificationResponseReceivedListener(respond);
-  const incoming = os.addNotificationReceivedListener(refresh);
+  const incoming = os.addNotificationReceivedListener((n) => {
+    const data = n.request.content.data;
+    if (data?.user_id === active && data.test) received(data.test === "remote");
+    refresh();
+  });
   const rotation = os.addPushTokenListener((token) => {
     const uid = active;
     void routeDevice(true)

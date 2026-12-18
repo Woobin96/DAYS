@@ -115,3 +115,48 @@ test("moved task opens the new date and suppresses completed exceptions", () => 
     ["2026-12-20"],
   );
 });
+test("반복 알림을 꺼도 단일 일정은 유지하고 모든 반복 유형을 제외", () => {
+  const settings = { ...p, repeating: false };
+  assert.equal(at(row, settings).length, 2);
+  for (const r of [
+    { ...row, item: { ...event, recurrence_rule: "FREQ=DAILY" } },
+    {
+      ...row,
+      kind: "task",
+      item: {
+        due_date: "2026-12-17",
+        timezone: p.zone,
+        recurrence_rule: { kind: "daily", interval: 1 },
+      },
+    },
+    {
+      ...row,
+      kind: "google",
+      item: { start: { date: "2026-12-17" }, recurringEventId: "master" },
+    },
+    {
+      ...row,
+      kind: "dday",
+      annual: true,
+      item: { target_date: "2026-12-17" },
+      offsets: [0],
+    },
+  ]) {
+    assert(at(r).length > 0);
+    assert.equal(at(r, settings).length, 0);
+  }
+});
+test("기본 시각으로 만든 종일 규칙과 별도 시간, 야간 방해 금지 경계", () => {
+  const settings = { ...p, default_clock: "06:30", quiet: true };
+  const allDay = {
+    ...row,
+    offsets: [0],
+    clock: settings.default_clock,
+    item: { timezone: p.zone, all_day: true, start_date: "2026-12-17" },
+  };
+  assert.equal(at(allDay, settings).length, 0);
+  assert.equal(
+    at({ ...allDay, clock: "07:00" }, settings)[0].scheduled_at,
+    "2026-12-16T22:00:00.000Z",
+  );
+});

@@ -1,5 +1,15 @@
 # Phase 00 QA · 2026-12-15
 
+## 2026-12-19 · 0.1.2 알림
+
+- Android ARM64 release 빌드 및 APK 서명 검증 통과. GitHub 0.1.1과 동일 서명, versionCode 3, 알림 권한, FCM 서비스, 등록 RPC와 테스트 버튼을 확인했다. 준비 문구가 없다. Windows Ninja 경로 제한을 피하기 위해 별도 빌드 폴더에서 gesture-handler의 동일한 C++ 소스를 짧은 파일명으로 컴파일했다. SHA-256 `bf294e7e496bab00d9d522f8acd32af9ee8b470b2601f4c17da74f29129638b1`.
+
+- APK 대조 — 같은 0.1.1에서 GitHub Phase 07 APK는 준비 문구가 있고 days_notice_device가 없다. 이전 EAS APK에는 등록 RPC와 서버 토글이 있으나 두 테스트 버튼은 없다. 서명이 달라 상호 업데이트할 수 없다. ADB 연결 기기가 없어 제보 기기 설치본의 출처는 미확정이다.
+- 통과 — npm test 61개, TypeScript, notifications Deno 검사, Web export. 외부 요청을 차단한 Chrome과 임시 DB에서 전체·반복·방해 금지 설정, 기본 시간 조정, 새로고침 복원, 웹의 모바일 기능 숨김과 센터 필터·전체 읽음을 확인했다.
+- 모의 통과 — Android API 대체 환경에서 권한 요청과 거부 후 재요청 방지, 동일 예약 유지, 변경·삭제, 클릭 분기, 기기 테스트, 토큰 등록·로그아웃·다른 계정 격리·재로그인 복원을 확인했다. 임시 DB와 모의 Expo 응답으로 본인 세션 제한, 수신자 고정, 접수, 재시도 제한, 만료 토큰 비활성화를 확인했다.
+- 운영 확인 — 기존 5개 알림 테이블에 RLS가 적용되어 있었다. 기존 테이블에 열 3개만 추가하고 notifications v4를 배포했다. 인증 없는 테스트 401, Cron 403을 확인했다. 배포 후 3분 동안 HTTP 200 및 errors=0 응답을 3회 관찰했다. 활성 기기가 0대였으므로 실제 전송 증거는 없다.
+- 미검증 — 실제 FCM/APNs 수신, 알림 탭 후 기기 상세 이동, 절전·재부팅, 실기기별 설정과 iOS 설치. [기기 점검 절차](NOTIFICATION_SETUP.md)를 따른다.
+
 ## 2026-12-18 · D-Day → Google Calendar
 
 - 통과 — TypeScript, Deno google-calendar 검사, npm test 59개(신규 6개 포함), Android·iOS·Web export. 날짜 경계와 윤일 정책, 대상 고정, 응답 유실·409, 소유 표시 및 ETag, 반복 해제, 권한·네트워크 오류 전파를 검사했다.

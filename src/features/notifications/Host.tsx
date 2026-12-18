@@ -55,6 +55,9 @@ import {
   permission,
   reconcile,
   routeDevice,
+  selectDelivery,
+  restoreDelivery,
+  sendTest,
   serialize,
 } from "@/services/notifications/device";
 type Entry = Notice & { id: string; read_at: string | null };
@@ -69,6 +72,9 @@ function useNotices() {
     [status, show] = useState(""),
     [remote, mode] = useState(false),
     [busy, wait] = useState(false);
+  const restored = useRef(false);
+  const [testInfo, report] = useState("");
+  const [testing, checking] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [loading, loadingState] = useState(false);
   const [rows, list] = useState<Entry[]>([]),
@@ -85,7 +91,13 @@ function useNotices() {
   useEffect(() => {
     if (preview) return;
     activate(uid);
-    const stop = listen(jump, refresh);
+    const stop = listen(jump, refresh, (remote) =>
+      report(
+        remote
+          ? "서버 테스트 알림을 앱에서 수신했습니다."
+          : "기기 테스트 알림을 앱에서 수신했습니다.",
+      ),
+    );
     const unlink = onHistory(jump);
     const foreground = AppState.addEventListener("change", (x) => {
       if (x === "active") refresh();
@@ -112,9 +124,21 @@ function useNotices() {
         .eq("user_id", uid)
         .maybeSingle();
       if (pref.error) throw pref.error;
-      const p: Preferences = pref.data || defaults;
+      const p: Preferences = { ...defaults, ...pref.data };
       const os = await permission(p);
-      const push = Platform.OS !== "web" && (await routeDevice(true));
+      let push = Platform.OS !== "web" && (await routeDevice(true));
+      if (live && !busy && !restored.current && p.enabled && os === "granted") {
+        restored.current = true;
+        if (!push)
+          try {
+            push = await restoreDelivery(uid);
+          } catch {
+            if (live)
+              setSaveError(
+                "서버 푸시를 복원하지 못해 기기 예약을 사용합니다. 서버 푸시를 다시 켜 주세요.",
+              );
+          }
+      }
       if (!live) return;
       set(p);
       show(os);
@@ -200,12 +224,16 @@ function useNotices() {
     filter,
   ]);
   async function save(v: Partial<Preferences>, push = remote) {
-    if (busy || preview) return;
+    if (busy || testing || preview) return;
     wait(true);
     setSaveError("");
     try {
       const p = { ...prefs, ...v };
-      if (p.enabled && Platform.OS !== "web") {
+      if (
+        p.enabled &&
+        Platform.OS !== "web" &&
+        (v.enabled || (push && !remote))
+      ) {
         const os = await permission(p, true);
         show(os);
         if (push && os !== "granted") throw Error("permission");
@@ -213,11 +241,11 @@ function useNotices() {
       if (Object.keys(v).length) {
         const { error } = await supabase()
           .from("notification_preferences")
-          .upsert({ ...p, user_id: uid });
+          .upsert({ ...v, user_id: uid });
         if (error) throw error;
       }
       if (Platform.OS !== "web" && (push !== remote || !p.enabled))
-        await routeDevice(false, p.enabled && push);
+        await selectDelivery(uid, p.enabled && push);
       set(p);
       refresh();
     } catch (e) {
@@ -228,6 +256,36 @@ function useNotices() {
       );
     } finally {
       wait(false);
+    }
+  }
+  async function test(useServer: boolean) {
+    if (testing || busy || preview) return;
+    checking(true);
+    report("");
+    setSaveError("");
+    try {
+      await sendTest(uid, prefs, useServer);
+      report(
+        (old) =>
+          old ||
+          (useServer
+            ? "Expo가 전송 요청을 접수했습니다. 기기 수신을 확인해 주세요."
+            : "기기에 표시를 요청했습니다. 알림창을 확인해 주세요."),
+      );
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      setSaveError(
+        code === "limit"
+          ? "서버 테스트는 1분 후 다시 시도해 주세요."
+          : code === "permission"
+            ? "기기 알림 권한을 허용해 주세요."
+            : useServer
+              ? "서버 테스트 접수를 확인하지 못했습니다. 기기 등록과 서버 배포 상태를 확인해 주세요."
+              : "기기 알림 요청에 실패했습니다. 권한과 채널 설정을 확인해 주세요.",
+      );
+      refresh();
+    } finally {
+      checking(false);
     }
   }
   async function read(id?: string) {
@@ -329,6 +387,9 @@ function useNotices() {
   }, [pending, dd.items, dd.failed, cal.range, cal.categories, tasks.page]);
   return {
     prefs,
+    test,
+    testInfo,
+    testing,
     saveError,
     status,
     remote,
@@ -504,11 +565,72 @@ function Center() {
     </Modal>
   );
 }
+function TimeField({
+  label,
+  value,
+  update,
+}: {
+  label: string;
+  value: string;
+  update: (t: string) => void;
+}) {
+  const [hour, minute] = value.split(":").map(Number);
+  function adjust(minutes: number) {
+    const total = (hour * 60 + minute + minutes + 1440) % 1440;
+    update(
+      [Math.floor(total / 60), total % 60]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":"),
+    );
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Field
+        label={label}
+        value={value}
+        update={update}
+        maxLength={5}
+        placeholder="HH:MM"
+      />
+      {clockOK(value) ? (
+        <Row style={{ flexWrap: "wrap" }}>
+          {[-60, -5, 5, 60].map((step) => (
+            <AppButton
+              key={step}
+              label={
+                (step > 0 ? "+" : "−") +
+                (Math.abs(step) === 60 ? "1시간" : "5분")
+              }
+              onPress={() => adjust(step)}
+            />
+          ))}
+        </Row>
+      ) : (
+        <Hint error>24시간 형식으로 입력해 주세요. 예시 09:00</Hint>
+      )}
+    </View>
+  );
+}
 export function NoticeSettings() {
   const n = useContext(Context)!,
     p = n.prefs;
-  const [start, a] = useState(""),
-    [end, b] = useState("");
+  const [start, a] = useState<string>(),
+    [end, b] = useState<string>(),
+    [clock, c] = useState<string>();
+  const from = start ?? p.starts.slice(0, 5),
+    to = end ?? p.ends.slice(0, 5),
+    defaultTime = clock ?? p.default_clock.slice(0, 5);
+  const blocked = n.busy || n.testing || n.loading;
+  const canTest = !blocked && p.enabled && n.status === "granted";
+  if (!n.preview && !n.status)
+    return n.error ? (
+      <>
+        <Hint error>{n.error}</Hint>
+        <AppButton label="다시 시도" onPress={n.refresh} />
+      </>
+    ) : (
+      <LoadingIndicator />
+    );
   if (n.preview) return <Hint>로그인 후 이용할 수 있습니다.</Hint>;
   return (
     <>
@@ -526,6 +648,19 @@ export function NoticeSettings() {
                 ? "거부"
                 : "미결정"}
           </Hint>
+          {n.status === "denied" && (
+            <Hint error>
+              기기에서 알림을 차단했습니다. 설정에서 DAYS 알림을 허용해 주세요.
+            </Hint>
+          )}
+          {n.status === "undetermined" && p.enabled && (
+            <AppButton
+              label="알림 권한 요청"
+              onPress={
+                blocked ? undefined : () => void n.save({ enabled: true })
+              }
+            />
+          )}
           <AppButton
             label="기기 설정 열기"
             onPress={() => void Linking.openSettings()}
@@ -533,7 +668,9 @@ export function NoticeSettings() {
           <Item
             label="이 기기에서 서버 푸시 사용"
             selected={n.remote}
-            muted={n.busy || !p.enabled}
+            muted={
+              blocked || !p.enabled || (!n.remote && n.status !== "granted")
+            }
             toggle={(v) => void n.save({}, v)}
           />
           <Hint>
@@ -548,6 +685,7 @@ export function NoticeSettings() {
           "calendar",
           "dday",
           "task",
+          "repeating",
           "sound",
           "vibration",
           "badge",
@@ -562,6 +700,7 @@ export function NoticeSettings() {
               "Calendar 알림",
               "D-Day 알림",
               "Task 알림",
+              "반복 일정 알림",
               "알림 소리",
               "진동",
               "앱 아이콘 배지",
@@ -569,10 +708,37 @@ export function NoticeSettings() {
             ][i]
           }
           selected={p[key]}
-          muted={n.busy}
+          muted={blocked}
           toggle={(v) => void n.save({ [key]: v })}
         />
       ))}
+      {Platform.OS !== "web" && (
+        <>
+          <Hint>
+            {!p.enabled
+              ? "전체 알림을 켜면 테스트할 수 있습니다."
+              : "테스트 요청은 방해 금지 시간과 관계없이 지금 전송합니다."}
+          </Hint>
+          <AppButton
+            label="기기 테스트 알림"
+            onPress={canTest ? () => void n.test(false) : undefined}
+          />
+          {n.remote && (
+            <AppButton
+              label="서버 푸시 테스트"
+              onPress={canTest ? () => void n.test(true) : undefined}
+            />
+          )}
+          {n.testing && <LoadingIndicator />}
+          {!!n.testInfo && <Hint>{n.testInfo}</Hint>}
+        </>
+      )}
+      {(n.busy || n.loading) && <LoadingIndicator />}
+      <TimeField label="기본 알림 시간" value={defaultTime} update={c} />
+      <Hint>
+        새 디데이, 종일 일정, 마감 시각이 없는 할 일에서 알림을 선택할 때
+        사용합니다. 이미 저장한 시간은 유지됩니다.
+      </Hint>
       <Hint>시간대 · {p.zone} · 방해 금지 시간에는 알림을 건너뜁니다.</Hint>
       <AppButton
         label="현재 기기 시간대 사용"
@@ -584,31 +750,27 @@ export function NoticeSettings() {
       />
       {p.quiet && (
         <>
-          <Field
-            label="시작 시간"
-            value={start || p.starts.slice(0, 5)}
-            update={a}
-          />
-          <Field
-            label="종료 시간"
-            value={end || p.ends.slice(0, 5)}
-            update={b}
-          />
-          <AppButton
-            label="시간 저장"
-            onPress={
-              clockOK(start || p.starts.slice(0, 5)) &&
-              clockOK(end || p.ends.slice(0, 5))
-                ? () =>
-                    void n.save({
-                      starts: start || p.starts,
-                      ends: end || p.ends,
-                    })
-                : undefined
-            }
-          />
+          <TimeField label="시작 시간" value={from} update={a} />
+          <TimeField label="종료 시간" value={to} update={b} />
+          {from === to && (
+            <Hint error>시작과 종료 시간을 다르게 선택해 주세요.</Hint>
+          )}
         </>
       )}
+      <AppButton
+        label="시간 저장"
+        onPress={
+          !blocked &&
+          clockOK(defaultTime) &&
+          (!p.quiet || (clockOK(from) && clockOK(to) && from !== to))
+            ? () =>
+                void n.save({
+                  default_clock: defaultTime,
+                  ...(p.quiet ? { starts: from, ends: to } : {}),
+                })
+            : undefined
+        }
+      />
       {!!n.saveError && <Hint error>{n.saveError}</Hint>}
       {!!n.error && (
         <>

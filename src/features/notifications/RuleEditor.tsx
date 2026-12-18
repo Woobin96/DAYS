@@ -35,16 +35,32 @@ export function useRule(
     touched.current = false;
     set(init);
     mark(false);
-    if (source && account)
-      void supabase()
-        .from("notification_rules")
-        .select("*")
-        .match({ kind, source, calendar_id, user_id: account.id })
-        .maybeSingle()
-        .then(({ data }) => {
-          if (live && !touched.current && data)
-            set({ ...data, clock: data.clock.slice(0, 5) });
-        });
+    if (account)
+      void (async () => {
+        const [{ data: rule }, { data: prefs }] = await Promise.all([
+          source
+            ? supabase()
+                .from("notification_rules")
+                .select("*")
+                .match({ kind, source, calendar_id, user_id: account.id })
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+          supabase()
+            .from("notification_preferences")
+            .select("default_clock")
+            .eq("user_id", account.id)
+            .maybeSingle(),
+        ]);
+        if (live && !touched.current)
+          set({
+            ...init,
+            ...rule,
+            clock: (rule?.clock ?? prefs?.default_clock ?? init.clock).slice(
+              0,
+              5,
+            ),
+          });
+      })().catch(() => {});
     return () => {
       live = false;
     };
@@ -101,7 +117,7 @@ export function useRule(
           {kind === "google"
             ? "이 발생일에만 적용합니다. Google 알림이 별도로 울릴 수 있어요."
             : day
-              ? "기본 오전 9시 · 여러 날짜 선택 가능"
+              ? "여러 날짜 선택 가능"
               : kind === "task"
                 ? "중요도와 마감 시간을 기준으로 알립니다. 반복 시 전체에 적용됩니다."
                 : "여러 시점 선택 가능 · 반복 일정 전체에 적용됩니다."}{" "}

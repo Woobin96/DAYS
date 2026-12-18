@@ -1,3 +1,4 @@
+import { identity } from "../_shared/gc-security.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import {
   channel,
@@ -112,7 +113,74 @@ async function dispatch(
     await result(job, null);
   }
 }
+// A test can only address the active device of the verified caller.
+// Neither the payload nor the destination is supplied by the app.
+async function testPush(req: Request) {
+  let owner;
+  try {
+    owner = await identity(req);
+  } catch {
+    return Response.json({ error: "session" }, { status: 401 });
+  }
+  const { uid, sid } = owner;
+  const { data: p, error } = await db
+    .from("notification_preferences")
+    .select("*")
+    .eq("user_id", uid)
+    .maybeSingle();
+  if (error || !p?.enabled)
+    return Response.json({ error: "disabled" }, { status: 403 });
+  const { data: device } = await db
+    .from("notification_devices")
+    .select("id")
+    .match({ user_id: uid, session_id: sid, active: true })
+    .maybeSingle();
+  if (!device) return Response.json({ error: "device" }, { status: 403 });
+  const { data: target } = await db
+    .rpc("days_notice_targets")
+    .eq("user_id", uid)
+    .eq("id", device.id)
+    .maybeSingle<{ id: string; token: string }>();
+  if (!target) return Response.json({ error: "device" }, { status: 403 });
+  const cutoff = new Date(Date.now() - 60000).toISOString();
+  const claim = await db
+    .from("notification_devices")
+    .update({ last_test_at: new Date().toISOString() })
+    .match({ id: device.id, active: true, user_id: uid, session_id: sid })
+    .or("last_test_at.is.null,last_test_at.lt." + cutoff)
+    .select("id")
+    .maybeSingle();
+  if (claim.error) return Response.json({ error: "setup" }, { status: 503 });
+  if (!claim.data) return Response.json({ error: "limit" }, { status: 429 });
+  try {
+    const data = await expo("send", {
+      to: target.token,
+      title: "DAYS",
+      body: "서버 푸시 테스트 알림입니다.",
+      data: { user_id: uid, test: "remote" },
+      channelId: channel(p),
+      sound: p.sound ? "default" : null,
+      ttl: 60,
+    });
+    const ticket = Array.isArray(data) ? data[0] : data;
+    if (ticket?.status === "ok" && ticket.id)
+      return Response.json({ queued: true });
+    if (ticket?.details?.error === "DeviceNotRegistered")
+      await db
+        .from("notification_devices")
+        .update({ active: false })
+        .eq("id", target.id);
+  } catch {
+    /* Unknown outcome. Never submit the same test twice. */
+  }
+  return Response.json({ error: "delivery" }, { status: 502 });
+}
 Deno.serve(async (req) => {
+  if (
+    req.method === "POST" &&
+    new URL(req.url).pathname.endsWith("/notifications/test")
+  )
+    return testPush(req);
   const key = Deno.env.get("NOTIFICATION_CRON_SECRET");
   if (
     req.method !== "POST" ||
