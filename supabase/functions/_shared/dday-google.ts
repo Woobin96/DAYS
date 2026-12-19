@@ -78,12 +78,21 @@ export async function syncDay(
   }
   let base = await read();
   if (!desired) {
-    if (base)
-      await api(
-        path,
-        { sendUpdates: "none" },
-        { method: "DELETE", headers: { "If-Match": base.etag } },
-      );
+    if (base) {
+      try {
+        await api(
+          path,
+          { sendUpdates: "none" },
+          { method: "DELETE", headers: { "If-Match": base.etag } },
+        );
+      } catch (e) {
+        // A concurrent deletion is safe only if this exact event is gone.
+        if (!(e instanceof GoogleError && [404, 410].includes(e.status)))
+          throw e;
+      }
+    }
+    // Also check dates outside the bounded calendar snapshot.
+    if (await read()) throw new GoogleError("incomplete");
     return;
   }
   if (!base) {
@@ -114,4 +123,12 @@ export async function syncDay(
   });
   verify(result);
   if (!matches(result)) throw new GoogleError("incomplete");
+}
+
+export function assertDayRemoved(
+  rows: readonly { id: string; recurringEventId?: string }[] | undefined,
+  id: string,
+) {
+  if (!rows || rows.some((row) => row.id === id || row.recurringEventId === id))
+    throw new GoogleError("incomplete");
 }

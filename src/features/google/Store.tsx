@@ -68,51 +68,57 @@ function useStore(uid: string, preview: boolean) {
   const [sendingDays, sendDays] = useState(false);
   // Use the same serialized channel as Calendar and OAuth. Re-read generations
   // inside the queue, since the local item can change during another request.
-  const flushDays = useCallback(async () => {
-    if (preview || !live.current || !current.current.connection) return;
-    try {
-      await serial(async () => {
-        sendDays(true);
-        dayFail("");
-        const latest = await reload();
-        if (!latest.connection) return;
-        if (latest.daySetupError) throw Error("setup");
-        let problem = "";
-        for (const link of latest.dayLinks ?? []) {
-          if (!live.current || !link.pending) continue;
-          const target = dayTarget(latest, link);
-          if (!target) {
-            problem = "target";
-            continue;
-          }
-          try {
-            const data = await googleRequest({
-              action: "dday",
-              connection: latest.connection.id,
-              calendar: target.calendar_id,
-              requestId: link.dday_id,
-              generation: link.generation,
-            });
-            if (data.ok !== true || !data.id) throw Error("incomplete");
-          } catch (e) {
-            problem = reason(e);
-            if (
-              ["reauth", "network", "limit", "busy", "session"].includes(
-                problem,
+  const flushDays = useCallback(
+    async (deletedId?: string) => {
+      if (preview || !live.current) return;
+      try {
+        await serial(async () => {
+          sendDays(true);
+          dayFail("");
+          const latest = await reload();
+          if (!latest.connection) return;
+          if (latest.daySetupError) throw Error("setup");
+          let problem = "";
+          for (const link of latest.dayLinks ?? []) {
+            if (!live.current || !link.pending) continue;
+            // A delete must use the tombstone's generation, even if the list is empty.
+            if (deletedId && (link.dday_id !== deletedId || !link.removing))
+              continue;
+            const target = dayTarget(latest, link);
+            if (!target) {
+              problem = "target";
+              continue;
+            }
+            try {
+              const data = await googleRequest({
+                action: "dday",
+                connection: latest.connection.id,
+                calendar: target.calendar_id,
+                requestId: link.dday_id,
+                generation: link.generation,
+              });
+              if (data.ok !== true || !data.id) throw Error("incomplete");
+            } catch (e) {
+              problem = reason(e);
+              if (
+                ["reauth", "network", "limit", "busy", "session"].includes(
+                  problem,
+                )
               )
-            )
-              break;
+                break;
+            }
           }
-        }
-        await reload();
-        dayFail(problem);
-      });
-    } catch (e) {
-      dayFail(reason(e));
-    } finally {
-      sendDays(false);
-    }
-  }, [preview, serial, reload]);
+          await reload();
+          dayFail(problem);
+        });
+      } catch (e) {
+        dayFail(reason(e));
+      } finally {
+        sendDays(false);
+      }
+    },
+    [preview, serial, reload],
+  );
   const run = useCallback(
     async (body: Command = { action: "sync" }) => {
       if (preview || !live.current || pending.current) return false;

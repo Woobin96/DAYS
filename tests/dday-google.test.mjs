@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dayBody, syncDay } from "../supabase/functions/_shared/dday-google.ts";
+import {
+  assertDayRemoved,
+  dayBody,
+  syncDay,
+} from "../supabase/functions/_shared/dday-google.ts";
 import { GoogleError } from "../supabase/functions/_shared/google.ts";
 import { dayTarget } from "../src/services/google/model.ts";
 
@@ -110,4 +114,73 @@ test("권한 만료와 네트워크 오류는 성공으로 처리하지 않음",
     await assert.rejects(syncDay(api, "c", id, day), new RegExp(error));
     await assert.rejects(syncDay(api, "c", id, null), new RegExp(error));
   }
+});
+test("삭제 응답 이후에도 같은 ID가 활성 상태면 완료 처리하지 않는다", async () => {
+  const calls = [];
+  await assert.rejects(
+    syncDay(
+      async (_path, _params, options) => {
+        calls.push(options?.method ?? "GET");
+        return options ? {} : managed;
+      },
+      "c",
+      id,
+      null,
+    ),
+    /incomplete/,
+  );
+  assert.deepEqual(calls, ["GET", "DELETE", "GET"]);
+});
+test("조회 뒤 다른 기기가 먼저 삭제하면 404·410도 재확인 후 완료", async () => {
+  for (const code of [404, 410]) {
+    let exists = true;
+    const api = async (_path, _params, opt) => {
+      if (opt) {
+        assert.equal(opt.method, "DELETE");
+        assert.equal(opt.headers["If-Match"], managed.etag);
+        exists = false;
+      }
+      if (!exists)
+        throw new GoogleError(code === 404 ? "missing" : "gone", code);
+      return managed;
+    };
+    await syncDay(api, "c", id, null);
+    assert.equal(exists, false);
+    await syncDay(api, "c", id, null);
+  }
+});
+test("삭제 시 권한·ETag·통신 오류를 성공으로 삼지 않는다", async () => {
+  for (const code of [403, 412, 503]) {
+    const api = async (_p, _q, opt) => {
+      if (opt) throw new GoogleError("failed", code);
+      return managed;
+    };
+    await assert.rejects(syncDay(api, "c", id, null), /failed/);
+  }
+});
+test("첫 조회가 일시적으로 404여도 다시 나타난 일정을 지우거나 성공으로 표시하지 않는다", async () => {
+  let calls = 0;
+  await assert.rejects(
+    syncDay(
+      async (_p, _q, opt) => {
+        assert(!opt);
+        if (!calls++) throw new GoogleError("missing", 404);
+        return managed;
+      },
+      "c",
+      id,
+      null,
+    ),
+    /incomplete/,
+  );
+});
+test("새 캘린더 조회에 원본 또는 연간 반복 회차가 남으면 매핑을 보존한다", () => {
+  for (const rows of [
+    undefined,
+    [{ id }],
+    [{ id: "instance", recurringEventId: id }],
+  ])
+    assert.throws(() => assertDayRemoved(rows, id), /incomplete/);
+  assertDayRemoved([], id);
+  assertDayRemoved([{ id: id + "other", recurringEventId: "other" }], id);
 });

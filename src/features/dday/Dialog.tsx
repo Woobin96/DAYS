@@ -272,7 +272,15 @@ export function DayDialog({ original }: { original: DayItem }) {
             </AppText>
             {status}
             <AppButton
-              label={confirm === "delete" ? "삭제 확인" : "작성 취소"}
+              label={
+                confirm === "delete"
+                  ? busy
+                    ? link?.event_id
+                      ? "Google 삭제 확인 중…"
+                      : "삭제 중…"
+                    : "삭제 확인"
+                  : "작성 취소"
+              }
               onPress={
                 busy
                   ? undefined

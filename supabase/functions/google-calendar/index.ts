@@ -1,4 +1,4 @@
-import { syncDay } from "../_shared/dday-google.ts";
+import { assertDayRemoved, syncDay } from "../_shared/dday-google.ts";
 import {
   adminClient,
   checked,
@@ -217,7 +217,7 @@ Deno.serve(async (req) => {
         );
         expect(selected?.selected, "permission");
         const cursorContext = JSON.stringify([uid, connection, cal]);
-        async function sync(force = false) {
+        async function sync(force = false, removedDayId?: string) {
           const state = checked(
             await own("google_calendar_sync_state")
               .eq("calendar_id", cal)
@@ -238,6 +238,7 @@ Deno.serve(async (req) => {
             previous,
             force,
           );
+          if (removedDayId) assertDayRemoved(snapshot.rows, removedDayId);
           await commit("snapshot", {
             connection,
             calendar: cal,
@@ -342,7 +343,7 @@ Deno.serve(async (req) => {
           expect(claimed, "conflict");
           await syncDay(api, cal, id, day);
           try {
-            await sync(true);
+            await sync(true, job.removing ? id : undefined);
             const ack = checked(
               await (
                 job.removing
@@ -354,7 +355,13 @@ Deno.serve(async (req) => {
                 .maybeSingle(),
             );
             expect(ack, "conflict");
-          } catch {
+          } catch (e) {
+            if (
+              job.removing &&
+              e instanceof GoogleError &&
+              e.kind === "incomplete"
+            )
+              throw e;
             throw new GoogleError("reconcile");
           }
           return answer({ ok: true, id });

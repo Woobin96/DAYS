@@ -12,7 +12,7 @@ const config: ExpoConfig = {
   android: {
     package: brand.identifier,
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
-    versionCode: 3,
+    versionCode: 4,
     adaptiveIcon: {
       foregroundImage: "./assets/mark.png",
       backgroundColor: brand.midnight,

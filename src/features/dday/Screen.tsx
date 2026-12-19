@@ -146,6 +146,8 @@ export default function Dday() {
   } = useDays();
   const google = useGoogle();
   const waiting = google.state.dayLinks?.filter((l) => l.pending).length || 0;
+  const removing =
+    google.state.dayLinks?.filter((l) => l.pending && l.removing).length ?? 0;
   const issue = google.state.daySetupError ? "setup" : google.dayError;
   const { width, fontScale } = useWindowDimensions();
   const [search, show] = useState(false),
@@ -269,28 +271,34 @@ export default function Dday() {
           ))}
         </Row>
       )}
-      {!!google.state.connection &&
-        (waiting > 0 || !!issue || google.sendingDays) && (
-          <AppCard>
-            <AppText variant="large">
-              Google Calendar ·{" "}
-              {google.sendingDays
-                ? "디데이 동기화 중…"
-                : waiting
-                  ? "디데이 " + waiting + "건 대기 중"
-                  : "디데이 연결 확인 필요"}
+      {(!!issue ||
+        (!!google.state.connection && (waiting > 0 || google.sendingDays))) && (
+        <AppCard>
+          <AppText variant="large">
+            Google Calendar ·{" "}
+            {google.sendingDays
+              ? "디데이 동기화 중…"
+              : waiting
+                ? "디데이 " + waiting + "건 대기 중"
+                : "디데이 연결 확인 필요"}
+          </AppText>
+          {removing > 0 && !google.sendingDays && (
+            <AppText>
+              DAYS에서 삭제한 디데이 {removing}건의 Google Calendar 삭제가 아직
+              확인되지 않았어요. 다시 시도해 주세요.
             </AppText>
-            {!!issue && !google.sendingDays && (
-              <ErrorState message={messages[issue]} />
-            )}
-            {!google.sendingDays && (
-              <AppButton
-                label="Google 동기화 다시 시도"
-                onPress={() => void google.flushDays()}
-              />
-            )}
-          </AppCard>
-        )}
+          )}
+          {!!issue && !google.sendingDays && (
+            <ErrorState message={messages[issue]} />
+          )}
+          {!google.sendingDays && (
+            <AppButton
+              label="Google 동기화 다시 시도"
+              onPress={() => void google.flushDays()}
+            />
+          )}
+        </AppCard>
+      )}
       {failed && (
         <AppCard>
           <ErrorState message="디데이를 불러오지 못했어요." />

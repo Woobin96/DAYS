@@ -4,11 +4,13 @@
 
 ## Android 설치
 
-**[DAYS 0.1.2 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.2-phase08/DAYS-0.1.2-phase08-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.2-phase08)
+**[DAYS 0.1.3 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.3-phase08/DAYS-0.1.3-phase08-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.3-phase08)
 
-Android 7.0 이상 ARM64용입니다. 이 저장소의 0.1.1 APK 위에 업데이트할 수 있습니다. 별도 EAS 빌드는 서명 키가 달라 덮어쓸 수 없습니다. EAS로 설치했다면 같은 EAS 프로젝트에서 빌드한 업데이트를 사용하세요.
+Android 7.0 이상 ARM64용입니다. 이 저장소의 0.1.1 및 0.1.2 APK 위에 업데이트할 수 있습니다. 별도 EAS 빌드는 서명 키가 달라 덮어쓸 수 없습니다. EAS로 설치했다면 같은 EAS 프로젝트에서 빌드한 업데이트를 사용하세요.
 
-MY → 앱 버전에서 0.1.2를 확인한 뒤 알림 설정 → 전체 알림을 켜고 기기 권한을 허용하세요. **기기 테스트 알림**으로 알림창을 확인합니다. **이 기기에서 서버 푸시 사용**을 켜면 서버 푸시 테스트도 가능합니다. 접수와 실제 수신은 구분됩니다.
+MY → 앱 버전에서 0.1.3을 확인하세요. 디데이를 삭제하면 연결된 Google 일정도 삭제됐는지 확인합니다. 대기 안내가 남으면 D-Day 탭에서 **Google 동기화 다시 시도**를 누르세요.
+
+MY → 알림 설정 → 전체 알림을 켜고 기기 권한을 허용하세요. **기기 테스트 알림**으로 알림창을 확인합니다. **이 기기에서 서버 푸시 사용**을 켜면 서버 푸시 테스트도 가능합니다. 접수와 실제 수신은 구분됩니다.
 
 [Phase 08 소스](https://github.com/Woobin96/DAYS/tree/phase08-notifications) · [알림 설정과 검증 방법](https://github.com/Woobin96/DAYS/blob/phase08-notifications/docs/NOTIFICATION_SETUP.md)
 

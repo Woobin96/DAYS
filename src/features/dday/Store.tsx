@@ -139,9 +139,9 @@ function useDayStore(user: string, preview: boolean, zone: string) {
   }
   async function remove(d: DayItem) {
     await repo.remove(d);
-    void flushDays();
     generation.current++;
     set((rows) => rows?.filter((i) => i.id !== d.id));
+    await flushDays(d.id);
     open(undefined);
   }
   async function reorder(ids: string[]) {
