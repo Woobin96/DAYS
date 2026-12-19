@@ -1,0 +1,6 @@
+<resources>
+    <color name="days_widget_surface">#FFFFFF</color>
+    <color name="days_widget_primary">#C45520</color>
+    <color name="days_widget_text">#121418</color>
+    <color name="days_widget_muted">#646872</color>
+</resources>

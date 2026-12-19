@@ -45,3 +45,7 @@ Calendar는 /calendar?date=YYYY-MM-DD를 검증하고 선택된 월과 날짜를
 ## Phase 07
 
 [Google Calendar 설계](GOOGLE_CALENDAR.md)에 따라 로그인과 별도 OAuth를 사용한다. GoogleProvider가 사용자별로 조회를 조정하고 Calendar와 Today는 같은 발생일을 사용한다. Google 요청과 계정 정리는 인증된 서버 함수에서만 수행한다. [배포 안내](GOOGLE_CALENDAR_SETUP.md)에서 DB와 서버 의존성을 확인한다.
+
+## Phase 09-01 · 홈 화면 위젯
+
+[Android 위젯 구조](WIDGET_ARCHITECTURE.md)와 [재생성 및 빌드](NATIVE_BUILD_GUIDE.md)를 따른다. Expo Config Plugin이 Kotlin AppWidgetProvider와 RemoteViews 리소스를 Android에 생성한다. 이번에는 런처에서 날짜를 표시하고 인증이 보호하는 앱 루트만 연다. 향후 계정별 스냅샷 브리지는 기존 데이터와 표시 규칙을 재사용한다.

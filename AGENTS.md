@@ -20,3 +20,4 @@
 
 - Phase 07은 docs/GOOGLE_CALENDAR.md와 GOOGLE_CALENDAR_SETUP.md를 먼저 읽는다. 로그인용 프로젝트와 Calendar 권한을 분리한다. 토큰·커서·교환 증명을 클라이언트 로그와 내보내기에 넣지 않는다. 활성 세션 RLS, 선택 범위, 잠금, ETag, 요청 ID, 끝 페이지 이후 커밋, 해제·탈퇴 시 원본 보존을 유지한다. 쓰기 검증은 별도 시험 캘린더만 사용한다. GC-001~054의 모의·실환경 결과를 구분한다.
 - Phase 08은 docs/NOTIFICATION_SETUP.md를 따른다. 공통 plan.ts와 occurs.ts를 기기와 서버가 함께 사용한다. 기기별 로컬 예약과 서버 발송을 동시에 켜지 않는다. 서비스 키, 기기 토큰, 알림 본문을 로그에 남기지 않는다. Google 원본 리마인더를 수정하지 않는다. 위젯은 범위 밖이다.
+- Phase 09는 docs/WIDGET_ARCHITECTURE.md와 docs/NATIVE_BUILD_GUIDE.md를 따른다. 위젯 원본은 plugins/days-widget에 둔다. 생성된 android를 직접 커밋하지 않는다. Expo Go 미리보기와 실제 런처 검증을 구분한다. 09-01은 날짜 표시와 앱 열기만 포함하며 계정 캐시, 공유 스냅샷과 데이터 위젯은 후속 단계다.

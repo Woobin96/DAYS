@@ -2,7 +2,17 @@
 
 나의 모든 순간을 기록하다.
 
-## Android 설치
+## Phase 09-01 · Android 홈 화면 위젯
+
+**[0.1.4 ARM64 위젯 테스트 APK](https://github.com/Woobin96/DAYS/releases/download/v0.1.4-phase09-01/DAYS-0.1.4-phase09-01-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.4-phase09-01)
+
+GitHub 0.1.3 설치본에서 업데이트한 뒤 DAYS를 한 번 실행하세요. 홈 화면을 길게 눌러 위젯 목록에서 **DAYS · 오늘 날짜**를 추가하면 서울 기준 날짜와 요일을 확인할 수 있습니다. 탭하면 앱을 엽니다. 이 버전은 Android 런처에서 직접 확인하기 위한 사전 배포본입니다.
+
+현재 범위는 Kotlin 위젯 기반과 Expo 연동입니다. 개인 데이터 연결과 디데이·일정·할 일·월간 달력·Overview 위젯은 후속 단계입니다. Expo Go에서는 추가할 수 없습니다.
+
+[위젯 설계](docs/WIDGET_ARCHITECTURE.md) · [빌드와 실기기 확인](docs/NATIVE_BUILD_GUIDE.md) · [검증 기록](docs/QA_CHECKLIST.md)
+
+## 기존 Android 설치본 · Phase 08
 
 **[DAYS 0.1.3 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.3-phase08/DAYS-0.1.3-phase08-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.3-phase08)
 
@@ -96,4 +106,4 @@ Phase 05까지 반영한 프로젝트에서 [사전 확인과 배포 순서](doc
 - `src/types`, `src/services`, `src/storage`는 모델, 서비스 계약, 저장 경계입니다. `assets`에 로고와 Pretendard 및 라이선스가 있습니다.
 - `tests`는 단위 테스트, `docs`는 설계와 QA 기록입니다. `app/auth`에 콜백, `src/services/auth`에 SDK 연동, `supabase/migrations`에 프로필과 RLS 정의가 있습니다. [인증 구조](docs/AUTH_ARCHITECTURE.md)
 
-[개발 계획](docs/DEVELOPMENT_PLAN.md)에 따라 Google 동기화와 푸시·위젯은 후속 단계에서 별도로 구현합니다.
+[개발 계획](docs/DEVELOPMENT_PLAN.md)에서 단계별 범위를 확인할 수 있습니다.

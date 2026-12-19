@@ -1,0 +1,6 @@
+<resources>
+    <string name="days_widget_label">DAYS · 오늘 날짜</string>
+    <string name="days_widget_description">서울 기준 오늘 날짜와 요일을 표시합니다. 탭하면 DAYS가 열립니다.</string>
+    <string name="days_widget_date" translatable="false">M월 d일</string>
+    <string name="days_widget_weekday" translatable="false">EEEE</string>
+</resources>

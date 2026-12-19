@@ -1,5 +1,10 @@
 # 변경 이력
 
+## 0.1.4 · Phase 09-01 Android 위젯 기반
+
+- 기존 Expo 프로젝트에 Android 위젯 등록과 리소스 생성을 담당하는 Config Plugin을 추가했다. Kotlin 날짜 위젯은 서울 기준 오늘과 요일을 표시하고 앱 루트를 연다.
+- 기존 앱과 구분하기 위해 versionCode를 5로 변경했다. SQL, Edge Function, 인증, 알림, Google Calendar 및 EAS 설정 변경은 없다. [다음 단계](DEVELOPMENT_PLAN.md)에서 개인 데이터 연결을 다룬다.
+
 ## 2026-12-19 · 0.1.3 · 디데이 삭제 확인
 
 - Google에 연결한 디데이를 삭제하면 대상 ID의 최신 삭제 요청을 기다린다. 삭제 확인이 남으면 디데이 목록이 비어도 재시도할 수 있다.
