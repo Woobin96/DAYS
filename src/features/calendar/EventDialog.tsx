@@ -1,0 +1,736 @@
+import { useRule } from "../notifications/RuleEditor";
+import { useGoogle } from "../google/Store";
+import { useSession } from "../auth/Session";
+import {
+  writable,
+  occurrence,
+  messages,
+  reason,
+} from "@/services/google/model";
+import type { Occurrence } from "@/services/calendar/types";
+import { weekdayOf } from "@/utils/dates";
+import { useRef, useState, useEffect } from "react";
+import { Modal, View } from "react-native";
+import { randomUUID } from "expo-crypto";
+import {
+  AppChip,
+  AppScreen,
+  AppHeader,
+  AppText,
+  AppButton,
+  AppSwitch,
+  AppIconButton,
+  Row,
+  SectionHeader,
+  ErrorState,
+  AppCard,
+} from "@/components";
+import { useTheme } from "@/theme";
+import { useCalendar, type Selection } from "./Store";
+import { Field, Colors, Choices, accents } from "./Inputs";
+import {
+  draft,
+  makeEvent,
+  readRule,
+  frequencies,
+  type Draft,
+} from "@/services/calendar/form";
+import { fields } from "@/services/calendar/dates";
+import type { Scope } from "@/services/calendar/types";
+import type { CalendarEvent } from "@/types/domain";
+type Step = "detail" | "edit" | "duplicate" | "scope" | "delete" | "export";
+const labels: Record<Step, string> = {
+  export: "Google로 내보내기",
+  detail: "일정 상세",
+  edit: "일정 수정",
+  duplicate: "일정 복제",
+  scope: "수정 범위",
+  delete: "일정 삭제",
+};
+const scopes: Record<Scope, string> = {
+  one: "이번 일정만",
+  future: "이번 및 이후 일정",
+  all: "전체 반복 일정",
+};
+export function EventDialog({ selection }: { selection: Selection }) {
+  const { event, date, hour } = selection;
+  const { categories, zone, userId, open, write, preview } = useCalendar();
+  const { colors } = useTheme();
+  const google = useGoogle(),
+    { drafts } = useSession();
+  const saved = drafts.get("calendarForm") as
+    | {
+        step: Step;
+        scope: Scope;
+        form: Draft;
+        id: string;
+        dest: string;
+        target?: Occurrence;
+        days: string[];
+      }
+    | undefined;
+  const writers = google.state.calendars.filter(writable);
+  const destinations = Object.fromEntries(
+    writers.map((c) => [c.calendar_id, c.name]),
+  );
+  const [step, go] = useState<Step>(saved?.step ?? (event ? "detail" : "edit"));
+  const [scope, choose] = useState<Scope>(
+    saved?.scope ??
+      (event?.master.rule || event?.google?.series ? "one" : "all"),
+  );
+  const [form, set] = useState(() => saved?.form ?? draft(date, zone, hour));
+  const [id] = useState(() => saved?.id ?? randomUUID());
+  const [dest, saveTo] = useState(
+    () =>
+      saved?.dest ??
+      (event
+        ? (event.google?.calendar ?? "local")
+        : (google.state.connection?.default_calendar ?? "local")),
+  );
+  const [target, aim] = useState<Occurrence | undefined>(
+      saved?.target ?? event,
+    ),
+    [latest, compare] = useState<Occurrence>();
+  const [days, setDays] = useState<string[]>(saved?.days ?? []);
+  useEffect(() => {
+    drafts.set("calendarForm", { step, scope, form, id, dest, target, days });
+  }, [step, scope, form, id, dest, target, days, drafts]);
+  const remote = !!event?.google;
+  const frozen =
+    remote &&
+    (event?.google?.readOnly ||
+      !writers.some((c) => c.calendar_id === event?.sourceId));
+  const googleWrite = dest !== "local";
+  const options = remote ? { one: scopes.one, all: scopes.all } : scopes;
+  const [error, fail] = useState("");
+  const [busy, wait] = useState(false);
+  const lock = useRef(false);
+  const close = () => {
+    if (!lock.current) open(undefined);
+  };
+  const patch = (v: Partial<Draft>) => set((old) => ({ ...old, ...v }));
+  const repeat = !!(event?.master.rule || event?.google?.series);
+  async function detail(remoteId: string) {
+    const c = google.state.calendars.find(
+      (c) => c.calendar_id === event?.sourceId,
+    );
+    if (!c) throw Error("permission");
+    const result = await google.event({
+      action: "detail",
+      calendar: c.calendar_id,
+      id: remoteId,
+    });
+    return occurrence(userId, c, result.event);
+  }
+  async function scopeGoogle(option: Scope, deleting = false) {
+    if (!event || lock.current) return;
+    lock.current = true;
+    wait(true);
+    fail("");
+    compare(undefined);
+    try {
+      const value =
+        option === "all" && event.google?.series
+          ? await detail(event.google.series)
+          : event;
+      if (value.google?.readOnly) throw Error("permission");
+      aim(value);
+      choose(option);
+      if (!deleting) {
+        set(draft(date, value.zone, hour, value));
+        go("edit");
+      }
+    } catch (e) {
+      fail(messages[reason(e)]);
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  }
+  async function handle(e: unknown) {
+    const code = reason(e);
+    if (code === "conflict" && target?.externalEventId) {
+      try {
+        compare(await detail(target.externalEventId));
+      } catch (err) {
+        fail(messages[reason(err)]);
+        return;
+      }
+    }
+    fail(messages[code]);
+  }
+  async function sendLocal() {
+    if (!event || lock.current) return;
+    lock.current = true;
+    wait(true);
+    fail("");
+    try {
+      await google.event({
+        action: "export",
+        calendar: dest,
+        requestId: event.master.id,
+        revision: event.master.revision,
+      });
+      open(undefined);
+    } catch (e) {
+      await handle(e);
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  }
+
+  const single = step !== "duplicate" && repeat && scope === "one";
+  const duplicate = step === "duplicate";
+  const reminder = useRule(
+    googleWrite ? "google" : "calendar",
+    duplicate ? "" : event?.externalEventId || event?.master.id || "",
+    googleWrite ? dest : "",
+    event?.reminderMinutes,
+  );
+  function edit(option: Scope, copy = false) {
+    if (!event) return;
+    if (remote && !copy) {
+      void scopeGoogle(option);
+      return;
+    }
+    if (copy) {
+      saveTo("local");
+      aim(undefined);
+    }
+    choose(option);
+    const source = option === "all" && !copy ? event.master : event;
+    const v = draft(date, zone, hour, source);
+    if (option !== "all" || copy) {
+      v.color = event.override ? event.color : event.master.color;
+      const rule = readRule(event.master.rule, event.zone);
+      if (option === "future" && event.ordinal && rule.ending === "횟수")
+        rule.count = String(Number(rule.count) - event.ordinal + 1);
+      Object.assign(v, rule);
+      if (option === "one" || copy) v.freq = "NONE";
+    }
+    set(v);
+    fail("");
+    go(copy ? "duplicate" : "edit");
+  }
+  async function submit(remove = false) {
+    if (lock.current) return;
+    fail("");
+    if (!remove && reminder.error) {
+      fail(reminder.error);
+      return;
+    }
+    let value: CalendarEvent | null = null;
+    if (!remove) {
+      try {
+        value = makeEvent(form, id, userId);
+      } catch (e) {
+        fail(e instanceof Error ? e.message : "입력값을 확인해 주세요.");
+        return;
+      }
+    }
+    lock.current = true;
+    wait(true);
+    const original = duplicate ? undefined : event?.master;
+    try {
+      if (googleWrite) {
+        if (!writers.some((c) => c.calendar_id === dest))
+          throw Error("permission");
+        const editing = remote && !duplicate;
+        if (value) {
+          if (days.length && form.freq === "WEEKLY") {
+            const weekday = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][
+              weekdayOf(form.start)
+            ];
+            if (!days.includes(weekday)) {
+              fail("첫 일정의 요일도 선택해 주세요.");
+              return;
+            }
+            value.rule = value.rule?.replace(
+              /;INTERVAL=\d+/,
+              (m) => m + ";BYDAY=" + days.join(","),
+            );
+          }
+          if (editing && target) {
+            const originalForm = draft(date, target.zone, hour, target);
+            if (originalForm.description === form.description)
+              value.description = target.description;
+            if (originalForm.location === form.location)
+              value.location = target.location;
+            if (originalForm.title === form.title) value.title = target.title;
+            if (
+              originalForm.start === form.start &&
+              originalForm.from === form.from &&
+              originalForm.allDay === form.allDay
+            )
+              value.startsAt = target.startsAt;
+            if (
+              originalForm.end === form.end &&
+              originalForm.to === form.to &&
+              originalForm.allDay === form.allDay
+            )
+              value.endsAt = target.endsAt;
+            const sameRule =
+              !days.length &&
+              (["freq", "interval", "ending", "until", "count"] as const).every(
+                (key) => originalForm[key] === form[key],
+              ) &&
+              originalForm.allDay === form.allDay;
+            if (target.google?.custom || single || sameRule)
+              value.rule = undefined;
+            else if (target.rule && !value.rule) value.rule = "";
+          }
+        }
+        const sent = await google.event({
+          action: remove ? "delete" : editing ? "patch" : "insert",
+          requestId: id,
+          calendar: dest,
+          id: target?.externalEventId,
+          etag: target?.externalRevision,
+          value,
+        });
+        if (!remove) await reminder.save(sent.id || event?.externalEventId);
+        open(undefined);
+        return;
+      }
+      await write({
+        id: original?.id ?? id,
+        revision: original?.revision ?? 0,
+        scope: original ? scope : "all",
+        day: event?.originalDay ?? date,
+        value,
+      });
+      if (!remove) await reminder.save(original?.id ?? id);
+    } catch (e) {
+      if (googleWrite) {
+        await handle(e);
+        return;
+      }
+      fail(
+        (e as { code?: string })?.code === "P0002"
+          ? "다른 변경이 있습니다. 닫고 새로고침한 후 다시 시도해 주세요."
+          : "일정을 처리하지 못했습니다. 연결과 저장 상태를 확인해 주세요.",
+      );
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  }
+  const title = event ? labels[step] : "일정 추가";
+  return (
+    <Modal visible onRequestClose={close} animationType="slide">
+      <AppScreen full>
+        <AppHeader
+          title={title}
+          right={
+            <AppIconButton
+              icon="x"
+              label="닫기"
+              onPress={busy ? undefined : close}
+            />
+          }
+        />
+        {preview && (
+          <AppText style={{ color: colors.muted }}>
+            Preview Mode · 변경은 미리보기 중에만 유지됩니다.
+          </AppText>
+        )}
+        {step === "detail" && event ? (
+          <>
+            <Details event={event} />
+            {remote && reminder.ui}
+            {remote && (
+              <AppText>
+                {frozen
+                  ? "읽기 전용 일정입니다."
+                  : "Google 원본이 변경됩니다. 참석자가 있는 일정은 Google에서 알림을 보낼 수 있습니다."}
+              </AppText>
+            )}
+            {!remote &&
+              !!writers.length &&
+              (google.state.links.some(
+                (l) => l.local_id === event.master.id,
+              ) ? (
+                <AppText>Google로 내보낸 일정입니다.</AppText>
+              ) : (
+                <AppButton
+                  label="Google로 내보내기"
+                  onPress={() => {
+                    saveTo(writers[0].calendar_id);
+                    go("export");
+                  }}
+                />
+              ))}
+            {!frozen && (
+              <>
+                <AppButton
+                  label="수정"
+                  onPress={() => (repeat ? go("scope") : edit("all"))}
+                />
+                {!remote && (
+                  <AppButton label="복제" onPress={() => edit("all", true)} />
+                )}
+                <AppButton
+                  label="삭제"
+                  onPress={() => {
+                    if (remote) aim(event);
+                    compare(undefined);
+                    choose(repeat ? "one" : "all");
+                    go("delete");
+                  }}
+                />
+              </>
+            )}
+          </>
+        ) : step === "export" ? (
+          <>
+            <AppText>
+              Google에 사본을 만들고 DAYS 원본을 유지합니다. 이후 두 원본의
+              편집은 독립적입니다. 반복 예외나 분할이 있는 일정은 내보낼 수
+              없습니다.
+            </AppText>
+            <Choices items={destinations} value={dest} select={saveTo} />
+            <AppButton
+              label="내보내기 확인"
+              onPress={busy ? undefined : () => void sendLocal()}
+            />
+          </>
+        ) : step === "scope" ? (
+          <>
+            <AppText>
+              {remote
+                ? "Google에서 이번 및 이후 일정 분할은 지원하지 않습니다."
+                : "이번 및 이후 일정은 새 시리즈로 분리됩니다. 변경 범위 안의 기존 예외는 초기화됩니다."}
+            </AppText>
+            {(Object.keys(options) as Scope[]).map((s) => (
+              <AppButton key={s} label={scopes[s]} onPress={() => edit(s)} />
+            ))}
+          </>
+        ) : step === "delete" ? (
+          <>
+            <SectionHeader>
+              {remote
+                ? "Google 원본 일정을 삭제할까요?"
+                : "이 일정을 삭제할까요?"}
+            </SectionHeader>
+            {remote && (
+              <AppText>
+                참석자가 있다면 Google이 변경 알림을 보낼 수 있습니다. 이번 및
+                이후 일정 분할 삭제는 지원하지 않습니다.
+              </AppText>
+            )}
+            {repeat && (
+              <>
+                <Choices
+                  items={options}
+                  value={scope}
+                  select={(s) =>
+                    remote
+                      ? void scopeGoogle(s as Scope, true)
+                      : choose(s as Scope)
+                  }
+                />
+                <AppText>
+                  {scopes[scope]} 및 해당 범위의 변경 기록이 삭제됩니다.
+                </AppText>
+              </>
+            )}
+
+            <AppButton
+              label={busy ? "삭제 중…" : "삭제 확인"}
+              onPress={busy || latest ? undefined : () => void submit(true)}
+            />
+            <AppButton
+              label="취소"
+              onPress={
+                busy
+                  ? undefined
+                  : () => {
+                      fail("");
+                      go("detail");
+                    }
+              }
+            />
+          </>
+        ) : (
+          <>
+            <View pointerEvents={busy ? "none" : "auto"} style={{ gap: 16 }}>
+              {(!event || duplicate) && !!writers.length && (
+                <>
+                  <SectionHeader>저장 위치</SectionHeader>
+                  <Choices
+                    items={{ local: "DAYS", ...destinations }}
+                    value={dest}
+                    select={saveTo}
+                  />
+                </>
+              )}
+              {googleWrite && (
+                <AppText>
+                  Google Calendar ·{" "}
+                  {destinations[dest] ?? "접근 권한 확인 필요"}
+                </AppText>
+              )}
+              {repeat && !duplicate && (
+                <AppText style={{ color: colors.primary }}>
+                  {scopes[scope]} 수정
+                </AppText>
+              )}
+              <Field
+                label="제목"
+                placeholder="일정 제목"
+                value={form.title}
+                update={(title) => patch({ title })}
+                maxLength={200}
+              />
+              <Row>
+                <AppText variant="large" style={{ flex: 1 }}>
+                  종일
+                </AppText>
+                <AppSwitch
+                  accessibilityLabel="종일"
+                  value={form.allDay}
+                  onValueChange={(allDay) => patch({ allDay })}
+                />
+              </Row>
+              <Row>
+                <Field
+                  label="시작 날짜"
+                  value={form.start}
+                  update={(start) => patch({ start })}
+                  placeholder="YYYY-MM-DD"
+                />
+                {!form.allDay && (
+                  <Field
+                    label="시작 시간"
+                    value={form.from}
+                    update={(from) => patch({ from })}
+                    placeholder="HH:MM"
+                  />
+                )}
+              </Row>
+              <Row>
+                <Field
+                  label="종료 날짜"
+                  value={form.end}
+                  update={(end) => patch({ end })}
+                  placeholder="YYYY-MM-DD"
+                />
+                {!form.allDay && (
+                  <Field
+                    label="종료 시간"
+                    value={form.to}
+                    update={(to) => patch({ to })}
+                    placeholder="HH:MM"
+                  />
+                )}
+              </Row>
+              <AppText variant="caption" style={{ color: colors.muted }}>
+                {form.allDay
+                  ? "마지막 날을 포함해 입력하세요."
+                  : form.zone + " · YYYY-MM-DD · 24시간제 HH:MM"}
+              </AppText>
+              {!googleWrite && (
+                <>
+                  <SectionHeader>카테고리</SectionHeader>
+                  <Choices
+                    items={Object.fromEntries(
+                      categories.map((c) => [c.id, c.name]),
+                    )}
+                    value={form.categoryId}
+                    select={(categoryId) => patch({ categoryId })}
+                  />
+                  <SectionHeader>일정 색상</SectionHeader>
+                  <Choices
+                    items={{ auto: "카테고리 색상 사용" }}
+                    value={form.color ?? "auto"}
+                    select={() => patch({ color: undefined })}
+                  />
+                  <Colors
+                    value={form.color}
+                    select={(color) => patch({ color })}
+                  />
+                </>
+              )}
+              <Field
+                label="장소"
+                value={form.location}
+                update={(location) => patch({ location })}
+              />
+              <Field
+                label="메모"
+                value={form.description}
+                multiline
+                update={(description) => patch({ description })}
+              />
+              {googleWrite && target?.google?.custom && (
+                <AppText>
+                  사용자 지정 반복 규칙은 원본 그대로 유지합니다.
+                </AppText>
+              )}
+              {!single && !(googleWrite && target?.google?.custom) && (
+                <>
+                  <SectionHeader>반복</SectionHeader>
+                  <Choices
+                    items={frequencies}
+                    value={form.freq}
+                    select={(freq) => patch({ freq: freq as Draft["freq"] })}
+                  />
+                  {googleWrite && form.freq === "WEEKLY" && (
+                    <>
+                      <AppText>반복 요일 · 선택하지 않으면 시작 요일</AppText>
+                      <Row style={{ flexWrap: "wrap", gap: 4 }}>
+                        {["SU", "MO", "TU", "WE", "TH", "FR", "SA"].map(
+                          (key, i) => (
+                            <AppChip
+                              key={key}
+                              label={"일월화수목금토"[i]}
+                              selected={days.includes(key)}
+                              onPress={() =>
+                                setDays(
+                                  days.includes(key)
+                                    ? days.filter((d) => d !== key)
+                                    : [...days, key],
+                                )
+                              }
+                            />
+                          ),
+                        )}
+                      </Row>
+                    </>
+                  )}
+                  {form.freq !== "NONE" && (
+                    <>
+                      <Field
+                        label={
+                          "반복 간격 (" +
+                          {
+                            DAILY: "일",
+                            WORK: "주",
+                            WEEKLY: "주",
+                            MONTHLY: "개월",
+                            YEARLY: "년",
+                          }[form.freq] +
+                          ")"
+                        }
+                        value={form.interval}
+                        update={(interval) => patch({ interval })}
+                      />
+                      <AppText>
+                        없는 날짜와 시각은 건너뜁니다. 반복 종료 조건을
+                        선택하세요.
+                      </AppText>
+                      <Choices
+                        items={{
+                          없음: "종료 없음",
+                          날짜: "날짜 지정",
+                          횟수: "횟수 지정",
+                        }}
+                        value={form.ending}
+                        select={(ending) =>
+                          patch({ ending: ending as Draft["ending"] })
+                        }
+                      />
+                      {form.ending === "날짜" && (
+                        <Field
+                          label="반복 종료일"
+                          value={form.until}
+                          update={(until) => patch({ until })}
+                          placeholder="YYYY-MM-DD"
+                        />
+                      )}
+                      {form.ending === "횟수" && (
+                        <Field
+                          label="반복 횟수"
+                          value={form.count}
+                          update={(count) => patch({ count })}
+                        />
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+              {reminder.ui}
+            </View>
+
+            <AppButton
+              label={busy ? "저장 중…" : "저장"}
+              onPress={busy || latest ? undefined : () => void submit()}
+            />
+          </>
+        )}
+        {!!error && <ErrorState message={error} />}
+        {latest && (
+          <>
+            <SectionHeader>Google 최신 내용</SectionHeader>
+            <Details event={latest} />
+            <AppButton
+              label="Google 변경 유지"
+              onPress={() => {
+                close();
+                void google.run();
+              }}
+            />
+            <AppButton
+              label={
+                step === "delete"
+                  ? "최신 기준으로 삭제 다시 확인"
+                  : "내 변경을 다시 적용할 준비"
+              }
+              onPress={() => {
+                aim(latest);
+                compare(undefined);
+                fail(
+                  "최신 버전을 기준으로 내용을 확인한 후 다시 제출해 주세요.",
+                );
+              }}
+            />
+          </>
+        )}
+      </AppScreen>
+    </Modal>
+  );
+}
+function Details({ event }: { event: NonNullable<Selection["event"]> }) {
+  const { colors } = useTheme();
+  const { start, end, from, to } = fields(event);
+  const rule = readRule(event.master.rule, event.master.zone);
+  return (
+    <AppCard>
+      <AppText variant="h2">{event.title}</AppText>
+      <AppText>
+        {event.allDay
+          ? start + " ~ " + end + " · 종일"
+          : start + " " + from + " ~ " + end + " " + to + " · " + event.zone}
+      </AppText>
+      <AppText
+        style={{
+          color: event.google ? colors.text : colors[event.color ?? "muted"],
+        }}
+      >
+        {!event.google &&
+          event.categoryName + " · " + accents[event.color ?? "muted"] + " · "}
+        {event.sourceName}
+      </AppText>
+      <AppText>
+        {event.google?.series
+          ? "Google 반복 일정"
+          : event.google?.custom
+            ? event.google.recurrence.join(" ")
+            : frequencies[rule.freq]}
+        {event.master.rule
+          ? " · 간격 " +
+            rule.interval +
+            (rule.until
+              ? " · " + rule.until + "까지"
+              : rule.ending === "횟수"
+                ? " · " + rule.count + "회"
+                : "")
+          : ""}
+        {event.master.cutoff ? " · " + event.master.cutoff + " 전까지" : ""}
+      </AppText>
+      <AppText>장소 · {event.location || "없음"}</AppText>
+      <AppText>메모 · {event.description || "없음"}</AppText>
+    </AppCard>
+  );
+}

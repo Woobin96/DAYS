@@ -16,3 +16,5 @@ ios/
 google-services.json
 GoogleService-Info.plist
 .DS_Store
+supabase/.temp/
+supabase/.branches/

@@ -6,7 +6,14 @@ export type UserProfile = {
   provider: string;
   avatar_url: string | null;
 };
-export type Accent = "primary" | "blue" | "success" | "warning" | "error";
+export type Accent =
+  "primary" | "blue" | "success" | "warning" | "error" | "purple" | "muted";
+export type EventCategory = {
+  id: string;
+  name: string;
+  color: Accent;
+  builtIn: boolean;
+};
 type Entity = {
   id: string;
   userId: string;
@@ -17,11 +24,34 @@ type Entity = {
   syncStatus?: "local" | "pending" | "synced" | "error";
 };
 export type CalendarSource = Entity & {
+  readOnly?: boolean;
+  externalAccountId?: string;
+  externalCalendarId?: string;
   kind: "personal" | "google" | "shared";
   name?: string;
   zone: string;
 };
 export type CalendarEvent = Entity & {
+  categoryId?: string;
+  description?: string;
+  rule?: string;
+  // Exclusive local occurrence boundary after a series split.
+  cutoff?: string;
+  reminderMinutes?: number;
+  linked?: boolean;
+  google?: {
+    calendar: string;
+    series?: string;
+    original?: string;
+    color: string;
+    readOnly: boolean;
+    recurrence: string[];
+    custom: boolean;
+    status?: string;
+  };
+  externalEventId?: string;
+  externalRevision?: string;
+  lastSyncedAt?: string;
   sourceId: string;
   location?: string;
   color?: Accent;
@@ -31,16 +61,7 @@ export type CalendarEvent = Entity & {
   zone: string;
   allDay: boolean;
 };
-export type DDay = Entity & {
-  category?: string;
-  pinned?: boolean;
-  color?: Accent;
-  // Supplied by the shared D-Day service, never computed by the dashboard.
-  displayValue?: string;
-  title: string;
-  localDate: string;
-  count: "down" | "inclusive";
-};
+export type DDay = import("../services/dday/model").DayItem;
 export type Task = Entity & {
   localDate?: string;
   priority?: "normal" | "high";
@@ -62,7 +83,7 @@ export type UserPreferences = {
   weekStartsOn?: 0 | 1;
 };
 export type DashboardSummary = {
-  featured: DDay | null;
+  featured: import("../services/dday/model").CardData | null;
   events: CalendarEvent[];
   tasks: Task[];
   upcoming: CalendarEvent[];

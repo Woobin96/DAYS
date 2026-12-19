@@ -1,3 +1,7 @@
+import { SyncStatus } from "../google/Panel";
+import { TodayTasks } from "../task/Rows";
+import { useTasks } from "../task/Store";
+import { useDays } from "../dday/Store";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { AppScreen, AppText } from "@/components";
@@ -8,7 +12,7 @@ import { useTodayDashboard } from "./useTodayDashboard";
 import { Week } from "./Week";
 import { FeaturedCard } from "./FeaturedCard";
 import { Header, QuickAdd } from "./Controls";
-import { Heading, SectionData, Schedule, Tasks } from "./Sections";
+import { Heading, SectionData, Schedule } from "./Sections";
 
 export default function Today() {
   const { state } = useSession();
@@ -17,6 +21,8 @@ export default function Today() {
 function Dashboard() {
   const { colors } = useTheme();
   const router = useRouter();
+  const tasks = useTasks();
+  const { create } = useDays();
   const {
     now,
     today,
@@ -26,8 +32,6 @@ function Dashboard() {
     week,
     pick,
     events,
-    tasks,
-    toggleTask,
     featured,
     upcoming,
     refresh,
@@ -39,7 +43,14 @@ function Dashboard() {
   }
   return (
     <AppScreen
-      floating={<QuickAdd />}
+      floating={
+        <QuickAdd
+          routes={{
+            "dday/new": create,
+            "task/new": () => tasks.create(selected),
+          }}
+        />
+      }
       onRefresh={refresh}
       refreshing={refreshing}
     >
@@ -69,6 +80,7 @@ function Dashboard() {
           open={() => calendar(selected)}
           hint="Calendar 열기"
         />
+        <SyncStatus />
         <SectionData result={events}>
           {(value) => (
             <Schedule
@@ -88,9 +100,7 @@ function Dashboard() {
           open={() => router.navigate("/task")}
           hint="Task 열기"
         />
-        <SectionData result={tasks}>
-          {(rows) => <Tasks tasks={rows} onToggle={toggleTask} zone={zone} />}
-        </SectionData>
+        <TodayTasks key={selected} date={selected} />
       </View>
       <View>
         <Heading

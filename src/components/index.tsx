@@ -1,3 +1,4 @@
+import { fabClearance } from "./AppFab";
 import {
   View,
   Text,
@@ -82,7 +83,7 @@ export function AppScreen({
             maxWidth: 620,
             alignSelf: "center",
             padding: 24,
-            paddingBottom: floating ? 16 : 48,
+            paddingBottom: floating ? fabClearance : 48,
             gap: 24,
             flexGrow: 1,
           }}
@@ -90,7 +91,21 @@ export function AppScreen({
           {children}
         </View>
       </ScrollView>
-      {floating}
+      {floating && (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: "absolute",
+            bottom: 0,
+            height: fabClearance,
+            width: "100%",
+            maxWidth: 620,
+            alignSelf: "center",
+          }}
+        >
+          {floating}
+        </View>
+      )}
     </SafeAreaView>
   );
 }

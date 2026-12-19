@@ -6,7 +6,8 @@ import type {
 // Internal destinations only. External payloads must be validated before dispatch.
 export type Destination =
   | { screen: "today" | "event/new" | "dday/new" }
-  | { screen: "event" | "dday" | "task"; id: string }
+  | { screen: "event" | "dday"; id: string }
+  | { screen: "task"; id: string; occurrence?: string }
   | { screen: "calendar"; date: string };
 export interface LinkHandler {
   openAfterAuthentication(target: Destination): Promise<void>;

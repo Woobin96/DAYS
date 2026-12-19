@@ -1,5 +1,8 @@
+import { NoticeBell } from "../notifications/Host";
+import { AppFab } from "@/components/AppFab";
 import { useState } from "react";
-import { Image, Modal, Pressable, View } from "react-native";
+import { Image } from "expo-image";
+import { Modal, Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
 import { useRouter } from "expo-router";
@@ -21,7 +24,7 @@ export function Header() {
     state: { account },
   } = useSession();
   const router = useRouter();
-  const [notice, toggle] = useState(false);
+
   const [failed, setFailed] = useState("");
   const avatar = account?.avatar_url;
   const initial = Array.from(account?.nickname.trim() ?? "")[0];
@@ -31,11 +34,7 @@ export function Header() {
         title={brand.name}
         right={
           <Row style={{ gap: 4 }}>
-            <AppIconButton
-              icon="bell"
-              label="알림"
-              onPress={() => toggle((v) => !v)}
-            />
+            <NoticeBell />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="내 프로필, MY 열기"
@@ -58,9 +57,12 @@ export function Header() {
                   overflow: "hidden",
                 }}
               >
-                {avatar?.startsWith("https://") && failed !== avatar ? (
+                {avatar &&
+                /^(https:\/\/|data:image\/jpeg;base64,)/.test(avatar) &&
+                failed !== avatar ? (
                   <Image
-                    source={{ uri: avatar, cache: "force-cache" }}
+                    source={avatar}
+                    cachePolicy="none"
                     style={{ width: 40, height: 40 }}
                     onError={() => setFailed(avatar)}
                   />
@@ -80,14 +82,6 @@ export function Header() {
           </Row>
         }
       />
-      {notice && (
-        <AppText
-          accessibilityRole="alert"
-          style={{ textAlign: "right", color: colors.muted }}
-        >
-          알림 기능을 준비하고 있어요.
-        </AppText>
-      )}
     </View>
   );
 }
@@ -107,35 +101,13 @@ export function QuickAdd({
   const close = () => set(false);
   return (
     <>
-      <View
-        style={{
-          paddingTop: 8,
-          paddingBottom: 12,
-          alignSelf: "center",
-          maxWidth: 620,
-          width: "100%",
-          alignItems: "flex-end",
-          paddingHorizontal: 24,
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="빠른 추가"
-          accessibilityState={{ expanded: open }}
-          onPress={() => set(true)}
-          style={({ pressed }) => ({
-            height: 56,
-            width: 56,
-            borderRadius: 28,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.primary,
-            opacity: pressed ? 0.85 : 1,
-          })}
-        >
-          <Feather name="plus" size={28} color={colors.onPrimary} />
-        </Pressable>
-      </View>
+      <AppFab
+        label="빠른 추가"
+        onPress={() => set(true)}
+        expanded={open}
+        right={24}
+        bottom={12}
+      />
       <Modal
         visible={open}
         transparent

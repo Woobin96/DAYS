@@ -1,3 +1,4 @@
+import { initialDay } from "../src/services/dday/model.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -19,6 +20,28 @@ import {
 
 const zone = "Asia/Seoul";
 const today = "2026-12-31";
+test("Calendar 저장소와 Today가 변경 및 삭제를 공유하고 다른 사용자를 제외한다", async () => {
+  const row = {
+    ...event("saved", today, "2027-01-02", true),
+    sourceName: "DAYS",
+  };
+  let persisted = [row, { ...row, userId: "B" }];
+  const calls = [];
+  const reader = dashboardReader("A", zone, undefined, async (from, to) => {
+    calls.push([from, to]);
+    return persisted;
+  });
+  assert.equal(reader.connected, true);
+  assert.deepEqual((await reader.week(today)).byDate[today], [row]);
+  persisted = [{ ...row, title: "수정" }];
+  assert.equal((await reader.upcoming("2026-12-30"))[0].title, "수정");
+  assert.deepEqual(calls, [
+    [today, "2027-01-07"],
+    [today, "2027-01-07"],
+  ]);
+  persisted = [];
+  assert.deepEqual((await reader.week(today)).byDate[today], []);
+});
 const event = (id, startsAt, endsAt, allDay = false) => ({
   id,
   userId: "A",
@@ -93,18 +116,24 @@ test("다음 7일 안에 시작하는 일정만 최대 3개", () => {
   );
 });
 test("대표 디데이 고정 우선, 가장 가까운 날짜, 빈 상태", () => {
-  const past = { localDate: "2026-01-01" };
-  const future = { localDate: "2027-01-03" };
+  const past = initialDay("past", "A", "2026-01-01", "#FF9355");
+  const future = initialDay("future", "A", "2027-01-03", "#FF9355");
   assert.equal(getFeaturedDday([past], today), null);
   assert.equal(
-    getFeaturedDday([past, future, { localDate: "2027-02-03" }], today),
+    getFeaturedDday(
+      [past, future, { ...future, target_date: "2027-02-03" }],
+      today,
+    ).item,
     future,
   );
   assert.equal(
-    getFeaturedDday([future, { ...past, pinned: true }], today).localDate,
-    past.localDate,
+    getFeaturedDday([future, { ...past, is_pinned: true }], today).item.id,
+    past.id,
   );
-  assert.equal(getFeaturedDday([{ localDate: today }], today).localDate, today);
+  assert.equal(
+    getFeaturedDday([{ ...past, target_date: today }], today).item.target_date,
+    today,
+  );
 });
 test("할 일의 날짜, 마감 시각과 0건 완료율", () => {
   const items = [
@@ -125,7 +154,7 @@ test("계정 격리, 삭제 제외, 미연결 상태", async () => {
     events: [own, { ...own, userId: "B" }, { ...own, deletedAt: today }],
     sources: [{ userId: "A", id: "personal" }],
     tasks: [{ userId: "B", localDate: today }],
-    ddays: [{ userId: "B", localDate: today }],
+    ddays: [initialDay("b", "B", today, "#FF9355")],
   });
   assert.equal((await reader.week(weekOf(today)[0])).byDate[today].length, 1);
   assert.deepEqual(await reader.tasks(today), []);

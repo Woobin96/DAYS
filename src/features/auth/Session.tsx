@@ -1,3 +1,7 @@
+import { clearDevice, routeDevice } from "@/services/notifications/device";
+import { clearProof } from "@/services/google/client";
+import { clearImages, clearViews } from "@/storage/account";
+import { forgetSession } from "@/services/auth/client";
 import {
   createContext,
   useCallback,
@@ -22,10 +26,16 @@ type State =
     }
   | { status: "AUTHENTICATED"; account: Account; notice?: undefined };
 type SessionValue = {
+  drafts: Map<string, unknown>;
   state: State;
   preview: boolean;
   enterPreview: () => void;
   logout: () => Promise<void>;
+  updateProfile: (
+    id: string,
+    profile: Pick<Account, "nickname" | "avatar_url">,
+  ) => void;
+  afterRemoval: (id: string) => Promise<void>;
   verifyEmail: string;
   setVerifyEmail: (email: string) => void;
 };
@@ -58,11 +68,16 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [preview, showPreview] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState("");
   const generation = useRef(0);
+  const drafts = useRef(new Map<string, unknown>());
   const activeId = useRef<string | null>(null);
   const signingOut = useRef(false);
   const clear = useCallback((notice?: string) => {
     generation.current++;
+    drafts.current = new Map();
+    void clearDevice().catch(() => {});
+    if (activeId.current) void clearProof(activeId.current).catch(() => {});
     activeId.current = null;
+    void clearImages().catch(() => {});
     setVerifyEmail("");
     showPreview(false);
     set({ status: "UNAUTHENTICATED", notice });
@@ -87,6 +102,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
         clear(activeId.current ? expired : undefined);
         return;
       }
+      if (activeId.current !== account.id) {
+        if (activeId.current) void clearDevice().catch(() => {});
+        if (activeId.current) void clearImages().catch(() => {});
+        drafts.current = new Map();
+      }
       activeId.current = account.id;
       setVerifyEmail("");
       showPreview(false);
@@ -110,6 +130,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     signingOut.current = true;
     try {
       if (!preview && configured) {
+        await routeDevice(false).catch(() => {});
         const { error } = await supabase().auth.signOut({ scope: "local" });
         if (error) {
           const { data } = await supabase().auth.getSession();
@@ -218,6 +239,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       value={{
         state,
         preview,
+        drafts: drafts.current,
         enterPreview: () => {
           if (__DEV__ && !configured && !state.account) {
             setVerifyEmail("");
@@ -225,6 +247,31 @@ export function SessionProvider({ children }: PropsWithChildren) {
           }
         },
         logout,
+        updateProfile: (id, profile) =>
+          set((old) =>
+            old.status === "AUTHENTICATED" && old.account.id === id
+              ? { ...old, account: { ...old.account, ...profile } }
+              : old,
+          ),
+        afterRemoval: async (id) => {
+          if (activeId.current !== id) return;
+          signingOut.current = true;
+          generation.current++;
+          try {
+            const results = await Promise.allSettled([
+              forgetSession(),
+              clearViews(id),
+              clearImages(),
+            ]);
+            clear(
+              results.some((r) => r.status === "rejected")
+                ? "계정 삭제 후 기기 정리를 완료하지 못했습니다. 앱의 저장 데이터를 지워 주세요."
+                : "회원 탈퇴가 완료되었습니다.",
+            );
+          } finally {
+            signingOut.current = false;
+          }
+        },
         verifyEmail,
         setVerifyEmail,
       }}
