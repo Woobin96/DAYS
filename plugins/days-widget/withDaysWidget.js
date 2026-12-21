@@ -1,6 +1,8 @@
+/* global __dirname */
 const {
   AndroidConfig,
   withAndroidManifest,
+  withMainApplication,
   withDangerousMod,
 } = require("expo/config-plugins");
 const { cp, mkdir, readFile, writeFile } = require("node:fs/promises");
@@ -20,6 +22,18 @@ module.exports = function withDaysWidget(config) {
   }
   const scheme = config.scheme;
   const name = pkg + ".widget.DaysDateWidget";
+  config = withMainApplication(config, (mod) => {
+    const marker = "PackageList(this).packages.apply {";
+    const registration = "add(" + pkg + ".widget.WidgetPackage())";
+    if (!mod.modResults.contents.includes(marker))
+      throw Error("Unsupported DAYS MainApplication");
+    if (!mod.modResults.contents.includes(registration))
+      mod.modResults.contents = mod.modResults.contents.replace(
+        marker,
+        marker + "\n          " + registration,
+      );
+    return mod;
+  });
   config = withAndroidManifest(config, (mod) => {
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(
       mod.modResults,
@@ -54,6 +68,45 @@ module.exports = function withDaysWidget(config) {
         },
       ],
     });
+    const labels = [
+      "디데이",
+      "오늘의 일정",
+      "오늘의 할 일",
+      "월간 캘린더",
+      "Overview",
+    ];
+    ["Day", "Today", "Task", "Month", "Overview"].forEach((type, i) => {
+      const component = pkg + ".widget." + type + "Widget";
+      app.receiver = app.receiver.filter(
+        (r) => r.$["android:name"] !== component,
+      );
+      app.receiver.push({
+        $: {
+          "android:name": component,
+          "android:exported": "false",
+          "android:label": "DAYS · " + labels[i],
+        },
+        "intent-filter": [
+          {
+            action: [
+              {
+                $: {
+                  "android:name": "android.appwidget.action.APPWIDGET_UPDATE",
+                },
+              },
+            ],
+          },
+        ],
+        "meta-data": [
+          {
+            $: {
+              "android:name": "android.appwidget.provider",
+              "android:resource": "@xml/days_widget_" + type.toLowerCase(),
+            },
+          },
+        ],
+      });
+    });
     return mod;
   });
 
@@ -73,6 +126,16 @@ module.exports = function withDaysWidget(config) {
       await writeFile(
         path.join(dest, "DaysDateWidget.kt"),
         template
+          .replaceAll("__DAYS_PACKAGE__", pkg)
+          .replaceAll("__DAYS_SCHEME__", scheme),
+      );
+      const dashboard = await readFile(
+        path.join(__dirname, "Dashboard.kt"),
+        "utf8",
+      );
+      await writeFile(
+        path.join(dest, "Dashboard.kt"),
+        dashboard
           .replaceAll("__DAYS_PACKAGE__", pkg)
           .replaceAll("__DAYS_SCHEME__", scheme),
       );

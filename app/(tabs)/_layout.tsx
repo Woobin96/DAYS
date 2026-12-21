@@ -1,3 +1,5 @@
+import { widgets } from "@/features/widgets/bridge";
+import { WidgetHost } from "@/features/widgets/Host";
 import { NoticeHost } from "@/features/notifications/Host";
 import { SettingsProvider, useSettings } from "@/features/account/Settings";
 import { TaskProvider } from "@/features/task/Store";
@@ -33,6 +35,7 @@ function TabBar() {
     <DayProvider>
       <TaskProvider>
         <NoticeHost>
+          {widgets && <WidgetHost />}
           <Tabs
             screenListeners={{ tabPress: () => pulse() }}
             screenOptions={{

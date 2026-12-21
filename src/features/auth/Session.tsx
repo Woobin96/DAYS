@@ -1,3 +1,4 @@
+import { widgets } from "../widgets/bridge";
 import { clearDevice, routeDevice } from "@/services/notifications/device";
 import { clearProof } from "@/services/google/client";
 import { clearImages, clearViews } from "@/storage/account";
@@ -72,6 +73,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const activeId = useRef<string | null>(null);
   const signingOut = useRef(false);
   const clear = useCallback((notice?: string) => {
+    widgets?.account("");
     generation.current++;
     drafts.current = new Map();
     void clearDevice().catch(() => {});
@@ -107,6 +109,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         if (activeId.current) void clearImages().catch(() => {});
         drafts.current = new Map();
       }
+      widgets?.account(account.id);
       activeId.current = account.id;
       setVerifyEmail("");
       showPreview(false);
@@ -170,6 +173,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         if (restoring) return;
         generation.current++;
         if (activeId.current && activeId.current !== session?.user.id) {
+          widgets?.account("");
           set({ status: "REFRESHING" });
         }
         check();

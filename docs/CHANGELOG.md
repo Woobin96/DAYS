@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.1.5 · Phase 09-02~07 Android 위젯
+
+계정별 공통 스냅샷, 앱과 Kotlin 간 브리지 및 홈 화면 위젯 5종을 추가했다. 기존 0.1.4 날짜 위젯과 서명 키를 재사용한다. [통합 구현 및 제한](WIDGET_INTEGRATION.md)
+
 ## 0.1.4 · Phase 09-01 Android 위젯 기반
 
 - 기존 Expo 프로젝트에 Android 위젯 등록과 리소스 생성을 담당하는 Config Plugin을 추가했다. Kotlin 날짜 위젯은 서울 기준 오늘과 요일을 표시하고 앱 루트를 연다.

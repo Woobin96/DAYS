@@ -21,6 +21,8 @@ Phase 06은 [MY와 개인정보](MY_PRIVACY.md)를 구현했다. 실제 프로�
 
 ## Phase 09 순서
 
+09-01은 사용자 실기기 확인을 마쳤다. [09-02~07 통합 결과](WIDGET_INTEGRATION.md)에서 위젯별 제공 범위와 09-08 이후 항목을 확인한다.
+
 - 09-01은 Android 날짜 위젯, Config Plugin과 빌드 검증이다. [기기 확인 절차](NATIVE_BUILD_GUIDE.md)와 [검증 결과](QA_CHECKLIST.md)를 확인한다.
 - 09-02에서는 기기에서 기반 동작을 먼저 확인하고 Widget Data Service, Expo Native Module, 버전이 있는 스냅샷과 계정 전환 정리를 검증한다.
 - 09-03~07은 D-Day → Today 일정 → To-Do → 월간 캘린더 → Overview 순서다.

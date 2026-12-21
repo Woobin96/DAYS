@@ -1,5 +1,15 @@
 # DAYS 검증 기록
 
+## 0.1.5 · Phase 09-02~07 통합 위젯
+
+- 최종 Expo Android·iOS·Web 번들 생성 통과. Chrome과 격리된 모의 계정에서 연간 디데이 CRUD·재실행, 삭제 실패 후 재시도, Today 표시, Google 일정 편집 충돌과 재적용, 내보내기 및 연결 해제 흐름을 검증했다.
+
+- Expo 58 설정과 Android Prebuild, TypeScript, Node 테스트 69건, Android 릴리스 컴파일과 16KB ZIP 정렬·서명 확인 통과. APK의 AppWidgetProvider는 6개이며 기존 날짜 위젯을 포함한다. GitHub 0.1.4와 서명·권한 목록이 일치한다.
+- Android API 35 Robolectric 3건 통과. 5종을 호스트에 추가해 날짜별 스냅샷 표시, 할 일 진행률, 달력 표시점, 네트워크 오류 후 캐시 표시, 계정 전환 후 이전 계정 쓰기 거부, 로그아웃 표시를 확인했다. 기존 날짜 위젯의 복수 인스턴스, 탭과 테마 테스트도 통과했다.
+- 변경된 위젯·플러그인·탭 코드 ESLint 통과. 인증 Session.tsx의 기존 오류 3건·경고 3건은 이전 커밋과 같다. 저장소 전체의 무오류 lint 판정은 아니다.
+- APK SHA-256 `13e63a576e66e85ac69ffe050d8ba6542002dc2afd4cdb4729c28d7602d33d45`. EAS preview APK 설정과 로컬 Prebuild를 사용해 호환성을 점검했다. 원격 EAS 빌드는 미실행이다.
+- 실기기에서 사용자가 확인한 버전은 09-01이다. 0.1.5의 실제 런처 표시, 실제 로그인 후 폰에서 데이터 갱신, 네이티브 탭에서 상세 화면까지의 이동, 런처별 크기·자정·재부팅·실제 푸시 수신은 미검증이다. [기기 확인 절차](WIDGET_INTEGRATION.md)를 따른다.
+
 ## 0.1.4 · Phase 09-01 Android 위젯 기반
 
 - 전용 브랜치의 원본은 main의 fe2f264다. Expo 58.1.4에서 처음 생성한 Android와 다시 생성한 Android의 위젯 파일 8개가 동일했고 매니페스트의 수신기 등록은 1개였다. 기존 days 스킴과 Expo 알림 서비스가 유지됐다.

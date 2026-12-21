@@ -21,7 +21,17 @@ test("Android 위젯 등록을 반복해도 receiver는 하나이며 다른 등�
   const app = { $: { "android:name": ".MainApplication" }, receiver: [other] };
   const modResults = { manifest: { application: [app] } };
   for (let i = 0; i < 2; i++) await manifest({ modRequest: {}, modResults });
-  assert.equal(app.receiver.length, 2);
+  assert.equal(app.receiver.length, 7);
+  for (const kind of ["Day", "Today", "Task", "Month", "Overview"]) {
+    assert(
+      app.receiver.some(
+        (r) =>
+          r.$["android:name"] ===
+            brand.identifier + ".widget." + kind + "Widget" &&
+          r.$["android:exported"] === "false",
+      ),
+    );
+  }
   assert.deepEqual(app.receiver[0], other);
   const widget = app.receiver[1];
   assert.equal(

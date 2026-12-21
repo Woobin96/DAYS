@@ -2,6 +2,12 @@
 
 나의 모든 순간을 기록하다.
 
+## Android 홈 화면 위젯 5종 · 0.1.5
+
+[Android ARM64 위젯 통합 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.5-phase09/DAYS-0.1.5-phase09-arm64.apk) · [사용 방법과 기기 QA](docs/WIDGET_INTEGRATION.md)
+
+기존 GitHub APK 위에 업데이트한 뒤 로그인하세요. 홈 화면을 길게 눌러 DAYS의 디데이, 오늘의 일정, 오늘의 할 일, 월간 캘린더, Overview를 추가할 수 있습니다. 할 일 완료는 위젯에서 연 상세 화면에서 처리합니다.
+
 ## Phase 09-01 · Android 홈 화면 위젯
 
 **[0.1.4 ARM64 위젯 테스트 APK](https://github.com/Woobin96/DAYS/releases/download/v0.1.4-phase09-01/DAYS-0.1.4-phase09-01-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.4-phase09-01)
