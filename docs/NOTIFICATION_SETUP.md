@@ -52,3 +52,11 @@ npx.cmd eas-cli build --platform ios --profile preview
 6. Android는 채널과 배터리 최적화, iOS는 집중 모드와 알림 설정이 우선한다. 정확한 알람 특별 권한을 요구하지 않는다. 절전·강제 중지·제조사 제한·재부팅·네트워크 단절 시 정시 수신은 보장되지 않는다. 서버 푸시는 Cron 지연과 제공자 정책 영향을 받는다. 배지는 앱 재동기화 시 미확인 수로 보정한다. 앱을 오래 열지 않으면 로컬 큐가 소진될 수 있다.
 
 [예약·중복 방지와 제한](NOTIFICATION_ARCHITECTURE.md) · [Expo 설정](https://docs.expo.dev/push-notifications/push-notifications-setup/) · [Expo 발송 결과](https://docs.expo.dev/push-notifications/sending-notifications/) · [Supabase Cron](https://supabase.com/docs/guides/functions/schedule-functions)
+
+## 기존 일정 기본 알림
+
+202612200001_notification_defaults.sql은 기존 days_notice_sources RPC를 갱신한다. 전체·종류별 설정이 켜져 있으면 개별 규칙이 없는 기존 기록도 조회한다. 개별 규칙의 빈 offsets는 알림 없음으로 유지한다. Google은 선택된 캘린더와 캐시된 발생 건만 사용하고 DAYS 디데이·일정 사본은 제외한다. 시간 지정 일정은 기본 10분 전, 종일·디데이·날짜만 있는 할 일은 기본 현지 09시에 예약한다. 새 설정 적용 이전 시점은 defaults_since로 제외한다.
+
+앱과 Cron은 같은 RPC를 조회한다. 기기 예약 모드는 OS 권한과 채널 확인 후 미래 예약을 갱신하고, 서버 푸시 모드는 매분 활성 사용자·세션·기기를 확인해 발송한다. 예정된 미래 건은 원본에서 계산하므로 변경·삭제 후 다음 조회에 반영된다. 사용자별 방해 금지 시간과 반복 비활성화를 존중한다. 앱을 종료한 뒤의 서버 발송은 기기의 기존 등록 및 Cron에 의존한다.
+
+실기기에서는 MY → 알림 설정에서 전체 알림, 권한과 서버 푸시 등록을 확인하고 서버 푸시 테스트를 누른다. 접수, Expo 영수증, Android 알림창 실제 표시를 각각 기록한다. 등록한 시험 기기로 앱을 닫고 미래 시각에 예약한 종일 일정, 10분 전 일정, 반복 변경·삭제 및 명시적 알림 없음도 확인한다. 앱 강제 중지와 일반 백그라운드 상태는 구분한다. 실패 조사는 notification_jobs의 status/result와 Edge Function 오류 분류를 사용하며 토큰이나 인증 헤더를 기록하지 않는다.

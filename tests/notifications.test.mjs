@@ -160,3 +160,30 @@ test("기본 시각으로 만든 종일 규칙과 별도 시간, 야간 방해 �
     "2026-12-16T22:00:00.000Z",
   );
 });
+test("서울 당일 09시 기본값, Google 끄기 및 명시적 알림 없음", () => {
+  const prefs = { ...p, default_clock: "09:00" };
+  const all = {
+    ...row,
+    clock: prefs.default_clock,
+    offsets: [0],
+    kind: "google",
+    item: { start: { date: "2026-12-17" } },
+  };
+  assert.deepEqual(
+    at(all, prefs).map((n) => n.scheduled_at),
+    ["2026-12-17T00:00:00.000Z"],
+  );
+  assert.deepEqual(at(all, { ...prefs, google: false }), []);
+  assert.deepEqual(at({ ...all, offsets: [] }, prefs), []);
+  assert.deepEqual(at({ ...all, changed: "2026-12-17T00:01:00Z" }, prefs), []);
+  const local = {
+    ...all,
+    kind: "calendar",
+    item: {
+      all_day: true,
+      start_date: "2026-12-17",
+      timezone: "America/New_York",
+    },
+  };
+  assert.equal(at(local, prefs)[0].scheduled_at, "2026-12-17T00:00:00.000Z");
+});

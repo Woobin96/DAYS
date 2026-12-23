@@ -31,17 +31,32 @@ async function expo(path: string, body: unknown) {
     };
   return (await r.json()).data;
 }
+// Emit only normalized categories. Provider messages and recipients can contain tokens.
+function diagnostic(stage: string, code: unknown) {
+  const value =
+    typeof code === "string" &&
+    /^(DeviceNotRegistered|MessageRateExceeded|InvalidCredentials|MismatchSenderId|MessageTooBig|HTTP[0-9]{3}|[0-9A-Z]{5}|network|incomplete)$/.test(
+      code,
+    )
+      ? code
+      : "unknown";
+  console.warn(
+    JSON.stringify({ component: "notifications", stage, code: value }),
+  );
+}
 const jobs = () => db.from("notification_jobs");
 async function result(job: any, response: any, receipt = false) {
   const error = response?.details?.error || "unknown";
   const status =
-    response?.status === "ok"
+    response?.status === "ok" && (receipt || typeof response.id === "string")
       ? receipt
         ? "accepted"
         : "ticket"
       : error === "MessageRateExceeded" && job.attempts < 3
         ? "retry"
         : "failed";
+  if (status === "failed" || status === "retry")
+    diagnostic(receipt ? "receipt" : "ticket", error);
   if (error === "DeviceNotRegistered")
     await db
       .from("notification_devices")
@@ -165,12 +180,14 @@ async function testPush(req: Request) {
     const ticket = Array.isArray(data) ? data[0] : data;
     if (ticket?.status === "ok" && ticket.id)
       return Response.json({ queued: true });
+    diagnostic("test-ticket", ticket?.details?.error);
     if (ticket?.details?.error === "DeviceNotRegistered")
       await db
         .from("notification_devices")
         .update({ active: false })
         .eq("id", target.id);
   } catch {
+    diagnostic("test-send", "network");
     /* Unknown outcome. Never submit the same test twice. */
   }
   return Response.json({ error: "delivery" }, { status: 502 });
@@ -206,6 +223,7 @@ Deno.serve(async (req) => {
           if (receipts[j.ticket] || now - Date.parse(j.updated) > 86400000)
             await result(j, receipts[j.ticket], true);
       } catch {
+        diagnostic("receipt-query", "network");
         errors++;
       }
     await jobs()
@@ -259,12 +277,14 @@ Deno.serve(async (req) => {
                 if (Date.parse(d.registered_at) <= Date.parse(n.scheduled_at))
                   await dispatch(uid, p, n, d.id, d.token, h.id);
           }
-        } catch {
+        } catch (e) {
+          diagnostic("schedule", (e as { code?: string })?.code);
           errors++;
         }
       if (users.length < 100) break;
     }
-  } catch {
+  } catch (e) {
+    diagnostic("cron", (e as { code?: string })?.code);
     errors++;
   }
   return Response.json({ errors }, { status: errors ? 500 : 200 });

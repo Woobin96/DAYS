@@ -9,6 +9,8 @@ export const defaults = {
   vibration: true,
   badge: true,
   repeating: true,
+  timed_minutes: 10,
+  google: true,
   default_clock: "09:00",
   quiet: false,
   starts: "22:00",
@@ -54,6 +56,7 @@ export function plan(rows: Source[], p: Preferences, from: number, to: number) {
     const { kind, source, calendar_id, item: m } = r;
     if (
       !m ||
+      (kind === "google" && p.google === false) ||
       !p[kind === "google" ? "calendar" : kind] ||
       (p.repeating === false &&
         (m.recurrence_rule ||
@@ -151,9 +154,13 @@ export function plan(rows: Source[], p: Preferences, from: number, to: number) {
       const task = kind === "task";
       function schedule(v: any, day: string) {
         const ms = task
-          ? wall(v.due_date, v.due_time || r.clock, v.timezone)
+          ? wall(
+              v.due_date,
+              v.due_time || r.clock,
+              v.due_time ? v.timezone || zone : p.zone,
+            )
           : v.all_day
-            ? wall(v.start_date, r.clock, v.timezone)
+            ? wall(v.start_date, r.clock, p.zone)
             : Date.parse(v.start_at);
         emit(ms - delta, day, v);
       }
@@ -213,7 +220,11 @@ export function plan(rows: Source[], p: Preferences, from: number, to: number) {
           : m.all_day
             ? r.clock
             : zoned(Date.parse(m.start_at), zone).toPlainTime().toString();
-        const ms = wall(day, clock, zone);
+        const ms = wall(
+          day,
+          clock,
+          (task ? !m.due_time : m.all_day) ? p.zone : zone,
+        );
         if (
           fields.UNTIL?.endsWith("Z") &&
           ms >

@@ -673,6 +673,7 @@ export function NoticeSettings() {
             }
             toggle={(v) => void n.save({}, v)}
           />
+          <Hint>서버 기기 등록 · {n.remote ? "등록됨" : "미등록"}</Hint>
           <Hint>
             서버 푸시를 끄면 기기에서 직접 예약합니다. 소리와 진동은 기기 설정이
             우선합니다.
@@ -734,10 +735,30 @@ export function NoticeSettings() {
         </>
       )}
       {(n.busy || n.loading) && <LoadingIndicator />}
+      <Item
+        label="Google Calendar 일정 알림"
+        selected={p.google}
+        muted={blocked || !p.enabled || !p.calendar}
+        toggle={(google) => void n.save({ google })}
+      />
+      <Hint>시간 지정 일정 기본 알림 · 시작 {p.timed_minutes}분 전</Hint>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {[0, 5, 10, 15, 30, 60].map((minutes) => (
+          <AppChip
+            key={minutes}
+            label={minutes === 0 ? "시작 시각" : minutes + "분 전"}
+            selected={p.timed_minutes === minutes}
+            onPress={
+              blocked
+                ? undefined
+                : () => void n.save({ timed_minutes: minutes })
+            }
+          />
+        ))}
+      </View>
       <TimeField label="기본 알림 시간" value={defaultTime} update={c} />
       <Hint>
-        새 디데이, 종일 일정, 마감 시각이 없는 할 일에서 알림을 선택할 때
-        사용합니다. 이미 저장한 시간은 유지됩니다.
+        개별 설정이 없는 종일 일정·디데이·날짜만 있는 할 일에 적용합니다.
       </Hint>
       <Hint>시간대 · {p.zone} · 방해 금지 시간에는 알림을 건너뜁니다.</Hint>
       <AppButton
