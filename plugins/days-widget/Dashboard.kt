@@ -5,6 +5,7 @@ import __DAYS_PACKAGE__.R
 import android.app.PendingIntent
 import android.appwidget.*
 import android.content.*
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -157,7 +158,13 @@ class OverviewWidget : Dashboard(4)
 open class Dashboard(private val kind: Int) : AppWidgetProvider() {
     override fun onDeleted(c: Context, ids: IntArray) {
         val edit = prefs(c).edit()
-        ids.forEach { edit.remove("month" + it).remove("day" + it).remove("hidden" + it) }
+        ids.forEach {
+            edit
+                .remove("month" + it)
+                .remove("day" + it)
+                .remove("hidden" + it)
+                .remove("selectedDate" + it)
+        }
         edit.apply()
     }
 
@@ -174,6 +181,13 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
             val delta = i.getIntExtra("delta", 0).coerceIn(-1, 1)
             if (i.getIntExtra("delta", 0) == 2) {
                 p.edit().putBoolean("hidden" + id, !p.getBoolean("hidden" + id, false)).apply()
+                onUpdate(c, m, intArrayOf(id))
+                return
+            }
+            if (kind == 3 && i.getIntExtra("delta", 0) == 3) {
+                val date = i.getStringExtra("selected") ?: return
+                if (!Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}").matches(date)) return
+                p.edit().putString("selectedDate" + id, date).apply()
                 onUpdate(c, m, intArrayOf(id))
                 return
             }
@@ -198,14 +212,32 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
 
     private fun render(c: Context, m: AppWidgetManager, id: Int, data: JSONObject?) {
         val pkg = c.packageName
-        val v = RemoteViews(pkg, R.layout.days_widget_panel)
+        val v =
+            RemoteViews(
+                pkg,
+                if (kind == 3) R.layout.days_widget_calendar_panel else R.layout.days_widget_panel,
+            )
         val today = stamp(Date(), "yyyy-MM-dd")
         val opts = m.getAppWidgetOptions(id)
-        val maxRows =
-            ((opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160) - 67) / 24).coerceIn(
-                1,
-                8,
-            )
+        val config = c.resources.configuration
+        val portrait = config.orientation != Configuration.ORIENTATION_LANDSCAPE
+        val minHeight = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
+        val height = if (portrait) opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight)
+            else minHeight
+        val minWidth = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 240)
+        val width = if (portrait) minWidth
+            else opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, minWidth)
+        val density = c.resources.displayMetrics.density
+        val side = ((if (width < 260) 6 else 12) * density).toInt()
+        val vertical = (12 * density).toInt()
+        v.setViewPadding(R.id.widget_panel, side, vertical, side, vertical)
+        val rowHeight = maxOf(28, kotlin.math.ceil(21 * config.fontScale).toInt())
+        val stale = prefs(c).getBoolean("failed", false) || data?.optBoolean("googleError") == true
+        // Two 12dp insets, a 48dp header and the optional progress bar.
+        val contentHeight = height - 72 - (if (kind == 2 || kind == 4) 6 else 0)
+        val showWarningRow = stale && contentHeight >= (if (kind == 3) 230 else rowHeight * 4)
+        val available = contentHeight - (if (showWarningRow) rowHeight else 0)
+        val maxRows = (available / rowHeight).coerceIn(1, 8)
         fun tap(route: String, params: Map<String, String> = emptyMap()): PendingIntent {
             val uri = Uri.Builder().scheme("__DAYS_SCHEME__").authority("").path("/" + route)
             params.forEach { (k, value) -> uri.appendQueryParameter(k, value) }
@@ -225,7 +257,11 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
             val i =
                 Intent(c, javaClass)
                     .setAction("__DAYS_PACKAGE__.WIDGET_OPTION")
-                    .setData(Uri.parse("days-widget://option/" + id + "/" + delta))
+                    .setData(
+                        Uri.parse(
+                            "days-widget://option/" + id + "/" + delta + "/" + Uri.encode(selected)
+                        )
+                    )
                     .putExtra("widget", id)
                     .putExtra("delta", delta)
                     .putExtra("selected", selected)
@@ -238,7 +274,28 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
         }
         fun line(text: String, action: PendingIntent? = null, color: String? = null) {
             val r = RemoteViews(pkg, R.layout.days_widget_row)
-            r.setTextViewText(R.id.widget_line, text)
+            val formatted = android.text.SpannableString(text)
+            val split = text.indexOf("  ")
+            if (split > 0) {
+                formatted.setSpan(
+                    android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                    0,
+                    split,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                if (kind == 0)
+                    formatted.setSpan(
+                        android.text.style.ForegroundColorSpan(
+                            c.getColor(R.color.days_widget_primary)
+                        ),
+                        0,
+                        split,
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+            }
+            r.setTextViewText(R.id.widget_line, formatted)
+            if (kind == 0 && maxRows == 1 && available >= 38 * config.fontScale)
+                r.setInt(R.id.widget_line, "setMaxLines", 2)
             if (color != null)
                 runCatching {
                     r.setInt(R.id.widget_line, "setBackgroundColor", Color.TRANSPARENT)
@@ -248,16 +305,24 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
             if (action != null) r.setOnClickPendingIntent(R.id.widget_line, action)
             v.addView(R.id.widget_rows, r)
         }
+        v.removeAllViews(R.id.widget_grid)
+        v.setViewVisibility(R.id.widget_grid, View.GONE)
         v.removeAllViews(R.id.widget_rows)
         v.setTextViewText(R.id.widget_prev, "")
         v.setTextViewText(R.id.widget_next, "")
+        v.setViewVisibility(R.id.widget_prev, View.GONE)
+        v.setViewVisibility(R.id.widget_next, View.GONE)
+        v.setViewVisibility(R.id.widget_heading, View.VISIBLE)
         v.setViewVisibility(R.id.widget_progress, View.GONE)
         v.setTextViewText(
             R.id.widget_privacy,
             if (prefs(c).getBoolean("hidden" + id, false)) "표시" else "숨김",
         )
         v.setOnClickPendingIntent(R.id.widget_privacy, option(2))
-        v.setTextViewText(R.id.widget_heading, labels[kind] + "  ·  " + stamp(Date(), "M.d E"))
+        v.setTextViewText(
+            R.id.widget_heading,
+            if (kind == 0) labels[kind] else labels[kind] + "  ·  " + stamp(Date(), "M.d E"),
+        )
         v.setOnClickPendingIntent(R.id.widget_heading, tap(routes[kind]))
         val p = prefs(c)
         if (p.getBoolean("hidden" + id, false)) line("내용 숨김")
@@ -279,6 +344,8 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
                     data.optJSONArray("tasks").objects().filter { it.optString("due") == today }
                 else emptyList()
             val done = tasks.count { it.optBoolean("done") }
+            if (stale && !showWarningRow)
+                v.setTextViewText(R.id.widget_heading, "연결 확인 · 마지막 조회")
             fun card(x: JSONObject) {
                 line(
                     x.optString("value") +
@@ -289,13 +356,13 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
                     tap("dday", mapOf("item" to x.optString("id"))),
                 )
             }
-            fun event(x: JSONObject) {
+            fun eventOn(date: String, x: JSONObject) {
                 line(
                     x.optString("time").ifEmpty { "종일" } + "  " + x.optString("title"),
                     tap(
                         "calendar",
                         mapOf(
-                            "date" to today,
+                            "date" to date,
                             "item" to x.optString("id"),
                             "source" to x.optString("source"),
                             "original" to x.optString("original"),
@@ -326,7 +393,9 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
                 else {
                     (cards.drop(index) + cards.take(index)).take(maxRows).forEach(::card)
                     if (cards.size > 1) {
-                        v.setTextViewText(R.id.widget_next, "다음 ›")
+                        if (width < 174) v.setViewVisibility(R.id.widget_heading, View.GONE)
+                        v.setViewVisibility(R.id.widget_next, View.VISIBLE)
+                        v.setTextViewText(R.id.widget_next, if (width < 174) "다음" else "다음 ›")
                         v.setOnClickPendingIntent(
                             R.id.widget_next,
                             option(1, cards[(index + 1) % cards.size].optString("id")),
@@ -337,9 +406,12 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
             if (kind == 1) {
                 if (todayEvents.isEmpty())
                     line("오늘 일정이 없어요", tap("calendar", mapOf("date" to today)))
-                todayEvents.take(maxRows).forEach(::event)
-                if (todayEvents.size > maxRows)
+                todayEvents.take(maxRows).forEach { eventOn(today, it) }
+                if (todayEvents.size > maxRows) {
+                    v.setViewVisibility(R.id.widget_next, View.VISIBLE)
                     v.setTextViewText(R.id.widget_next, "+" + (todayEvents.size - maxRows))
+                    v.setOnClickPendingIntent(R.id.widget_next, tap("calendar", mapOf("date" to today)))
+                }
             }
             if (kind == 2 || kind == 4) {
                 if (kind == 4) {
@@ -347,33 +419,53 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
                     if (hero != null) card(hero) else line("대표 디데이 없음", tap("dday"))
                     if (todayEvents.isEmpty())
                         line("오늘 일정 없음", tap("calendar", mapOf("date" to today)))
-                    else todayEvents.take(if (maxRows >= 6) 2 else 1).forEach(::event)
+                    else todayEvents.take(if (maxRows >= 6) 2 else 1).forEach { eventOn(today, it) }
                 }
                 if (!currentTasks) line("오늘 할 일 갱신하기", tap("task"))
                 else {
                     progress()
+                    v.setViewVisibility(R.id.widget_next, View.VISIBLE)
                     v.setTextViewText(R.id.widget_next, "$done/${tasks.size}")
+                    v.setOnClickPendingIntent(R.id.widget_next, tap("task"))
                     if (tasks.isEmpty()) line("오늘 할 일이 없어요", tap("task"))
                     tasks.take(if (kind == 2) maxRows else 1).forEach(::task)
                 }
             }
             if (kind == 3) {
+                v.setViewVisibility(R.id.widget_grid, View.VISIBLE)
                 val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Seoul"))
                 cal.set(Calendar.DAY_OF_MONTH, 1)
                 cal.add(Calendar.MONTH, p.getInt("month" + id, 0))
                 val month = stamp(cal.time, "yyyy-MM")
-                v.setTextViewText(R.id.widget_heading, month)
-                v.setTextViewText(R.id.widget_prev, "‹ 이전")
-                v.setTextViewText(R.id.widget_next, "다음 ›")
+                val selected =
+                    p.getString("selectedDate" + id, "").orEmpty().takeIf {
+                        it.startsWith(month + "-")
+                    } ?: if (today.startsWith(month)) today else month + "-01"
+                v.setTextViewText(R.id.widget_heading, stamp(cal.time, "yyyy년 MM월"))
+                v.setViewVisibility(R.id.widget_prev, View.VISIBLE)
+                v.setViewVisibility(R.id.widget_next, View.VISIBLE)
+                v.setTextViewText(R.id.widget_prev, "‹")
+                v.setTextViewText(R.id.widget_next, "›")
+                v.setContentDescription(R.id.widget_prev, "이전 달")
+                v.setContentDescription(R.id.widget_next, "다음 달")
                 v.setOnClickPendingIntent(R.id.widget_prev, option(-1))
                 v.setOnClickPendingIntent(R.id.widget_next, option(1))
                 val start = if (data.optBoolean("monday")) 2 else 1
                 val count = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
                 val offset = (cal.get(Calendar.DAY_OF_WEEK) - start + 7) % 7
-                for (week in -1 until (offset + count + 6) / 7) {
+                val weeks = (offset + count + 6) / 7
+                for (week in -1 until weeks) {
                     val row = RemoteViews(pkg, R.layout.days_widget_week)
                     for (column in 0..6) {
                         val cell = cellIds[column]
+                        val weekday = (column + start - 1) % 7
+                        val dayColor =
+                            when (weekday) {
+                                0 -> R.color.days_widget_sunday
+                                6 -> R.color.days_widget_saturday
+                                else -> R.color.days_widget_text
+                            }
+                        row.setTextColor(cell, c.getColor(dayColor))
                         val n = week * 7 + column - offset + 1
                         if (week < 0)
                             row.setTextViewText(
@@ -382,24 +474,57 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
                             )
                         else if (n in 1..count) {
                             val date = month + "-" + n.toString().padStart(2, '0')
-                            row.setTextViewText(
-                                cell,
-                                n.toString() + (if (events(date).isNotEmpty()) "•" else ""),
-                            )
+                            val number = android.text.SpannableStringBuilder(n.toString())
+                            events(date)
+                                .map { it.optString("color") }
+                                .distinct()
+                                .take(2)
+                                .forEach { color ->
+                                    val index = number.length
+                                    number.append("•")
+                                    number.setSpan(
+                                        android.text.style.ForegroundColorSpan(
+                                            runCatching { Color.parseColor(color) }
+                                                .getOrDefault(
+                                                    c.getColor(R.color.days_widget_primary)
+                                                )
+                                        ),
+                                        index,
+                                        index + 1,
+                                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                                    )
+                                }
+                            row.setTextViewText(cell, number)
+                            if (date == selected)
+                                row.setInt(
+                                    cell,
+                                    "setBackgroundResource",
+                                    R.drawable.days_widget_selection,
+                                )
                             if (date == today)
                                 row.setTextColor(cell, c.getColor(R.color.days_widget_primary))
-                            row.setOnClickPendingIntent(
-                                cell,
-                                tap("calendar", mapOf("date" to date)),
-                            )
+                            row.setOnClickPendingIntent(cell, option(3, date))
                         }
                     }
-                    v.addView(R.id.widget_rows, row)
+                    v.addView(R.id.widget_grid, row)
+                }
+                val selectedEvents = events(selected)
+                val gridHeight = (weeks + 1) * 26
+                val limit = ((available - gridHeight) / rowHeight - 1).coerceIn(1, 3)
+                val openDate = tap("calendar", mapOf("date" to selected))
+                val dateLabel = selected.substring(5).replace("-", "/")
+                val status = if (stale && !showWarningRow) "마지막 조회" else "달력 열기"
+                line("$dateLabel  ·  $status  ›", openDate)
+                if (
+                    month >= data.optString("from").take(7) && month < data.optString("to").take(7)
+                ) {
+                    if (selectedEvents.isEmpty()) line("이 날짜에 일정이 없어요", openDate)
+                    selectedEvents.take(limit).forEach { eventOn(selected, it) }
                 }
                 if (month < data.optString("from").take(7) || month >= data.optString("to").take(7))
-                    line("일정은 앱에서 확인", tap("calendar", mapOf("date" to (month + "-01"))))
+                    line("일정은 앱에서 확인", openDate)
             }
-            if (p.getBoolean("failed", false) || data.optBoolean("googleError"))
+            if (showWarningRow)
                 line("연결 확인 · 마지막 조회", tap(""))
         }
         m.updateAppWidget(id, v)

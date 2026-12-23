@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:gravity="center"
-    android:padding="12dp"
+    android:padding="10dp"
     android:background="@drawable/days_widget_background">
     <TextView
         android:layout_width="match_parent"
@@ -22,14 +22,14 @@
     <TextClock
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1.6"
+        android:layout_weight="2.4"
         android:gravity="center"
         android:format12Hour="@string/days_widget_date"
         android:format24Hour="@string/days_widget_date"
         android:timeZone="@string/days_widget_zone"
         android:autoSizeTextType="uniform"
         android:autoSizeMinTextSize="12sp"
-        android:autoSizeMaxTextSize="32sp"
+        android:autoSizeMaxTextSize="38sp"
         android:autoSizeStepGranularity="1sp"
         android:maxLines="1"
         android:includeFontPadding="false"

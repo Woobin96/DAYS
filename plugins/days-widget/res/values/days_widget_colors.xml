@@ -3,4 +3,7 @@
     <color name="days_widget_primary">#C45520</color>
     <color name="days_widget_text">#121418</color>
     <color name="days_widget_muted">#646872</color>
+    <color name="days_widget_sunday">#AF3838</color>
+    <color name="days_widget_saturday">#245DA6</color>
+    <color name="days_widget_selection">#FDE8DA</color>
 </resources>

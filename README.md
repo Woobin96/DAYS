@@ -2,6 +2,8 @@
 
 나의 모든 순간을 기록하다.
 
+개발 브랜치의 [위젯 6종 디자인 변경과 점검 항목](docs/WIDGET_UI_QA.md)은 아래 0.1.5 APK 배포 이후 작업입니다. 새 미리보기와 월간 위젯의 날짜별 일정은 다음 네이티브 빌드부터 사용할 수 있습니다.
+
 ## Android 홈 화면 위젯 5종 · 0.1.5
 
 [Android ARM64 위젯 통합 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.5-phase09/DAYS-0.1.5-phase09-arm64.apk) · [사용 방법과 기기 QA](docs/WIDGET_INTEGRATION.md)

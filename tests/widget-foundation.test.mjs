@@ -104,3 +104,25 @@ test("잘못된 패키지 경로 및 스킴은 파일을 쓰기 전에 거부한
     assert.throws(() => withWidget({ android: { package: pkg }, scheme }));
   }
 });
+test("여섯 위젯 모두 전용 샘플 레이아웃과 PNG를 선택기에 제공한다", async () => {
+  const root = new URL("../plugins/days-widget/res/", import.meta.url);
+  for (const kind of ["info", "day", "today", "task", "month", "overview"]) {
+    const name = "days_widget_preview_" + kind;
+    const xml = await readFile(
+      new URL("xml/days_widget_" + kind + ".xml", root),
+      "utf8",
+    );
+    assert(xml.includes('android:previewImage="@drawable/' + name + '"'));
+    assert(xml.includes('android:previewLayout="@layout/' + name + '"'));
+    const layout = await readFile(
+      new URL("layout/" + name + ".xml", root),
+      "utf8",
+    );
+    assert((await XML.parseXMLAsync(layout)).LinearLayout);
+    const png = await readFile(
+      new URL("drawable-nodpi/" + name + ".png", root),
+    );
+    assert.equal(png.subarray(1, 4).toString(), "PNG");
+    assert(png.readUInt32BE(16) >= 320 && png.readUInt32BE(20) >= 300);
+  }
+});

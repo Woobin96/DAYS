@@ -28,6 +28,44 @@ public class DashboardTest {
         if(v instanceof ViewGroup){ViewGroup group=(ViewGroup)v;for(int i=0;i<group.getChildCount();i++)b.append(text(group.getChildAt(i)));}
         return b.toString();
     }
+    @Test public void portraitMonthUsesAvailableHeightAndKeepsSelectionPerWidget() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        WidgetStore store = new WidgetStore(app);
+        store.account("month-test");
+        Calendar now = Calendar.getInstance(TimeZone.getTimeZone("Asia/Seoul"));
+        String month = String.format(Locale.ROOT, "%04d-%02d-", now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1);
+        String date = month + (now.get(Calendar.DAY_OF_MONTH) == 15 ? "16" : "15");
+        JSONArray events = new JSONArray();
+        for (int i = 1; i <= 3; i++) {
+            events.put(new JSONObject().put("id", "event" + i).put("title", "회의" + i)
+                .put("from", date).put("to", date).put("time", "10:00"));
+        }
+        store.publish("month-test", new JSONObject().put("schema", 1).put("today", month + "01")
+            .put("until", "9999-01-01").put("from", month + "01").put("to", "9999-01-01")
+            .put("events", events).toString());
+        AppWidgetManager manager = AppWidgetManager.getInstance(app);
+        ShadowAppWidgetManager host = shadowOf(manager);
+        int first = host.createWidget(MonthWidget.class, R.layout.days_widget_calendar_panel);
+        int second = host.createWidget(MonthWidget.class, R.layout.days_widget_calendar_panel);
+        android.os.Bundle size = new android.os.Bundle();
+        size.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 230);
+        size.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 410);
+        manager.updateAppWidgetOptions(first, size);
+        android.content.SharedPreferences settings = app.getSharedPreferences("days_widget_options", 0);
+        settings.edit().putString("selectedDate" + first, date).apply();
+        MonthWidget provider = new MonthWidget();
+        provider.onAppWidgetOptionsChanged(app, manager, first, size);
+        assertTrue(text(host.getViewFor(first)).contains("회의3"));
+        assertFalse(text(host.getViewFor(second)).contains("회의1"));
+        size.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 230);
+        manager.updateAppWidgetOptions(first, size);
+        provider.onAppWidgetOptionsChanged(app, manager, first, size);
+        assertTrue(text(host.getViewFor(first)).contains("회의1"));
+        assertFalse(text(host.getViewFor(first)).contains("회의2"));
+        provider.onDeleted(app, new int[]{first});
+        assertFalse(settings.contains("selectedDate" + first));
+    }
+
     @Test public void cachedDataIsSharedAndOldAccountWritesAreRejected() throws Exception {
         Application app=RuntimeEnvironment.getApplication();
         WidgetStore bridge=new WidgetStore(app);
@@ -52,6 +90,16 @@ public class DashboardTest {
             View view=host.getViewFor(id);
             assertTrue(type.getSimpleName(),text(view).contains(expected[i++]));
             if(type==TaskWidget.class)assertEquals(1,((ProgressBar)view.findViewById(R.id.widget_progress)).getProgress());
+        }
+        int monthId=host.createWidget(MonthWidget.class,R.layout.days_widget_calendar_panel);
+        Calendar current=Calendar.getInstance(TimeZone.getTimeZone("Asia/Seoul"));
+        for(int[] sample:new int[][]{{2,4},{3,5},{8,6}}){
+            int offset=(2026-current.get(Calendar.YEAR))*12+sample[0]-1-current.get(Calendar.MONTH);
+            app.getSharedPreferences("days_widget_options",0).edit().putInt("month"+monthId,offset).apply();
+            new MonthWidget().onUpdate(app,manager,new int[]{monthId});
+            View view=host.getViewFor(monthId);
+            assertEquals(sample[1]+1,((ViewGroup)view.findViewById(R.id.widget_grid)).getChildCount());
+            assertTrue(text(view).contains(String.format(Locale.ROOT,"2026년 %02d월",sample[0])));
         }
         bridge.failed("A");
         int failed=host.createWidget(DayWidget.class,R.layout.days_widget_panel);

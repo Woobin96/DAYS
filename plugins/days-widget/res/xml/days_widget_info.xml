@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/days_widget_description"
-    android:initialLayout="@layout/days_widget_date"
-    android:previewLayout="@layout/days_widget_date"
+    android:previewLayout="@layout/days_widget_preview_info" android:previewImage="@drawable/days_widget_preview_info" android:initialLayout="@layout/days_widget_date"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:targetCellWidth="2"
