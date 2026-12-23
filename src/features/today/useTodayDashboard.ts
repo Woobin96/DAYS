@@ -93,6 +93,12 @@ export function useTodayDashboard() {
   );
   const pending = !categories.length && !failure;
   const events = useSection(week[0], reader.week, pending);
+  const currentWeek = weekOf(today)[0];
+  const otherWeek = useSection(
+    currentWeek,
+    reader.week,
+    pending || currentWeek === week[0],
+  );
   const featured = {
     data: days.items ? days.hero : undefined,
     error: days.failed,
@@ -111,6 +117,9 @@ export function useTodayDashboard() {
     week,
     pick,
     events: failure ? { ...events, retry } : events,
+    todayEvents: (currentWeek === week[0] ? events : otherWeek).data?.byDate[
+      today
+    ],
     featured,
     upcoming: failure ? { ...upcoming, retry } : upcoming,
     refreshing,

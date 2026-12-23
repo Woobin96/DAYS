@@ -1,6 +1,13 @@
+import { useFriends } from "../friends/Store";
+import { usePreferredZone } from "../notifications/Host";
+import { Companion } from "../friends/Sprite";
+import { useCompletion } from "../friends/TaskFriend";
+import { friendHour, resolvePose } from "@/services/friends/state";
+import { progress } from "@/services/task/logic";
+import { useState, useEffect, useRef } from "react";
 import { SyncStatus } from "../google/Panel";
 import { TodayTasks } from "../task/Rows";
-import { useTasks } from "../task/Store";
+import { useTasks, useTodayTasks } from "../task/Store";
 import { useDays } from "../dday/Store";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -22,7 +29,10 @@ function Dashboard() {
   const { colors } = useTheme();
   const router = useRouter();
   const tasks = useTasks();
-  const { create } = useDays();
+  const { create, cards } = useDays();
+  const { id, react, offline } = useFriends();
+  const [requested, request] = useState(false);
+  const started = useRef(false);
   const {
     now,
     today,
@@ -32,11 +42,48 @@ function Dashboard() {
     week,
     pick,
     events,
+    todayEvents,
     featured,
     upcoming,
     refresh,
     refreshing,
   } = useTodayDashboard();
+  const stats = useTodayTasks(today);
+  const { total, done } = progress(stats.rows ?? [], today);
+  const reaction = useCompletion(stats.rows ?? [], today, !!stats.more);
+  useEffect(() => {
+    if (!requested) return;
+    if (refreshing || stats.loading) {
+      started.current = true;
+      return;
+    }
+    if (!started.current) return;
+    started.current = false;
+    request(false);
+    if (events.error || featured.error || upcoming.error || stats.failed)
+      react("ERROR");
+  }, [
+    requested,
+    refreshing,
+    events.error,
+    featured.error,
+    upcoming.error,
+    stats.loading,
+    stats.failed,
+    react,
+  ]);
+  const preferredHour = friendHour(now, usePreferredZone(), hour);
+  const pose = resolvePose({
+    now: now.getTime(),
+    hour: preferredHour,
+    events: todayEvents,
+    remaining: stats.rows ? total - done : undefined,
+    dday: cards.some((card) => card.today),
+    reaction,
+    offline,
+    loading: requested,
+    hidden: !id,
+  });
   const prefix = today === selected ? "오늘의 " : dateLabel(selected) + " ";
   function calendar(date: string) {
     router.navigate({ pathname: "/calendar", params: { date } });
@@ -51,17 +98,37 @@ function Dashboard() {
           }}
         />
       }
-      onRefresh={refresh}
+      onRefresh={
+        refresh
+          ? () => {
+              if (!refreshing) {
+                request(true);
+                refresh();
+              }
+            }
+          : undefined
+      }
       refreshing={refreshing}
     >
       <Header />
       <View style={{ gap: 8 }}>
-        <AppText style={{ color: colors.muted }}>
-          {dateLabel(today, true)}
-        </AppText>
-        <AppText variant="h1" style={{ letterSpacing: -1 }}>
-          {greeting(hour)}
-        </AppText>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <AppText style={{ color: colors.muted }}>
+              {dateLabel(today, true)}
+            </AppText>
+            <AppText variant="h1" style={{ letterSpacing: -1 }}>
+              {greeting(id ? preferredHour : hour)}
+            </AppText>
+            {id && todayEvents && stats.rows && (
+              <AppText style={{ color: colors.muted }}>
+                오늘 일정 {todayEvents.length}개 · 남은 할 일 {total - done}
+                {stats.more ? "+" : ""}개
+              </AppText>
+            )}
+          </View>
+          {pose && <Companion route="/" size={64} pose={pose} touch />}
+        </View>
         <Week
           week={week}
           selected={selected}

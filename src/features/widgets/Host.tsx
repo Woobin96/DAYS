@@ -1,3 +1,4 @@
+import { usePreferredZone } from "../notifications/Host";
 import type { WidgetSnapshotV1 } from "./schema";
 import { useEffect, useRef, useEffectEvent } from "react";
 import { useDays } from "../dday/Store";
@@ -21,6 +22,7 @@ export function WidgetHost() {
   const today = days.today,
     list = useTaskRange(today, shiftDay(today, 8), "date");
   const monday = useSettings().value.monday;
+  const friendZone = usePreferredZone();
   const { range, userId, preview, zone } = cal;
   useEffect(() => {
     if (preview || !widgets) return;
@@ -55,6 +57,8 @@ export function WidgetHost() {
               source: e.sourceId,
               title: e.title.slice(0, 150),
               from: time.start,
+              startMs: e.allDay ? undefined : Date.parse(e.startsAt),
+              endMs: e.allDay ? undefined : Date.parse(e.endsAt),
               to: e.allDay
                 ? time.end
                 : time.to === "00:00"
@@ -77,6 +81,7 @@ export function WidgetHost() {
             );
           dates[date] = {
             hero: featured(cards, date)?.item.id,
+            celebrating: cards.some((c) => !!c.today),
             days: cards.map((c) => ({
               id: c.item.id,
               title: c.item.title.slice(0, 150),
@@ -92,6 +97,7 @@ export function WidgetHost() {
           from,
           to,
           monday,
+          friendZone,
           dates,
           events,
           googleError: !!google.error,
@@ -129,6 +135,7 @@ export function WidgetHost() {
     google.ready,
     google.error,
     monday,
+    friendZone,
   ]);
   const p = useGlobalSearchParams(),
     path = usePathname(),

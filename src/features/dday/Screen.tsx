@@ -1,3 +1,4 @@
+import { Companion } from "../friends/Sprite";
 import { AppFab, fabClearance } from "@/components/AppFab";
 import { useMemo, useRef, useState, useEffect } from "react";
 import {
@@ -241,11 +242,23 @@ export default function Dday() {
             </>
           )}
         </Row>
-        <AppText style={{ color: colors.muted }}>
-          {editing
-            ? "고정한 카드는 위쪽에서 순서를 바꿀 수 있어요."
-            : "소중한 순간을 기억하세요."}
-        </AppText>
+        <Row>
+          <AppText style={{ color: colors.muted, flex: 1 }}>
+            {editing
+              ? "고정한 카드는 위쪽에서 순서를 바꿀 수 있어요."
+              : "소중한 순간을 기억하세요."}
+          </AppText>
+          <Companion
+            route="/dday"
+            pose={
+              cards.some((c) => c.today)
+                ? "DDAY"
+                : items?.length === 0
+                  ? "EMPTY"
+                  : "IDLE"
+            }
+          />
+        </Row>
       </View>
       {search && (
         <AppTextInput

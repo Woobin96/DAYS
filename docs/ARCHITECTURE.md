@@ -1,5 +1,9 @@
 # 구조와 경계
 
+## DAYS FRIENDS
+
+계정 단위 CalendarProvider와 SettingsProvider 안에서 FriendsProvider가 설정과 일시 반응을 관리한다. 서비스 계층의 registry, state, preferences, sync와 remote가 고정 ID, 상태 판단, 검증, 충돌 해결 및 서버 접근을 분리한다. 현재 세션의 위젯 브리지는 친구 ID와 테마를 기존 일정 스냅샷과 독립적으로 갱신한다. [원본 재생성 및 동기화 정책](DAYS_FRIENDS.md)
+
 루트의 SafeAreaProvider와 ThemeProvider가 폰트와 로컬 설정을 준비한다. 로딩 중 로고를 표시하며 폰트 실패 시 시스템 글꼴로 진행한다. SessionProvider의 세션 확인 후 Stack.Protected가 인증 화면과 탭을 전환한다. 미설정 개발 빌드에서는 별도 Preview를 허용한다. app/(tabs)/index.tsx가 /를 단독 소유한다.
 
 화면은 features에서 구성하고 라우트 파일은 화면을 다시 내보낸다. 공통 UI는 components에 둔다. 설정은 brand.json과 package.json의 버전을 app.config.ts가 읽는다. AsyncStorage에는 테마와 계정별 캘린더·디데이 보기 설정을 기록한다. 세션은 storage/session.ts가 네이티브 SecureStore와 Web localStorage로 분리한다. /auth/callback과 /auth/recovery는 전용 인증 경로다. [인증 설계](AUTH_ARCHITECTURE.md)

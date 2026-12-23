@@ -2,6 +2,10 @@
 
 나의 모든 순간을 기록하다.
 
+## DAYS FRIENDS · 하루를 함께하는 작은 친구
+
+MY → DAYS FRIENDS에서 9종의 친구를 선택하고 이름, 애니메이션, 위젯 표시를 설정합니다. 최초 계정 동기화에는 [신규 SQL](supabase/migrations/202612230001_days_friends.sql)이 필요합니다. [에셋과 동기화 정책](docs/DAYS_FRIENDS.md) · [검증 기록](docs/QA_CHECKLIST.md#days-friends)
+
 개발 브랜치의 [위젯 6종 디자인 변경과 점검 항목](docs/WIDGET_UI_QA.md)은 아래 0.1.5 APK 배포 이후 작업입니다. 새 미리보기와 월간 위젯의 날짜별 일정은 다음 네이티브 빌드부터 사용할 수 있습니다.
 
 ## Android 홈 화면 위젯 5종 · 0.1.5

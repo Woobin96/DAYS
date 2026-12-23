@@ -1,3 +1,5 @@
+import { FriendsProvider } from "@/features/friends/Store";
+import { Onboarding } from "@/features/friends/Settings";
 import { widgets } from "@/features/widgets/bridge";
 import { WidgetHost } from "@/features/widgets/Host";
 import { NoticeHost } from "@/features/notifications/Host";
@@ -21,7 +23,10 @@ export default function Navigation() {
   return (
     <CalendarProvider>
       <SettingsProvider>
-        <TabBar />
+        <FriendsProvider>
+          <TabBar />
+          <Onboarding />
+        </FriendsProvider>
       </SettingsProvider>
     </CalendarProvider>
   );

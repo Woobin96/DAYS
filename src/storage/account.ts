@@ -1,3 +1,4 @@
+import { friendKey } from "@/services/friends/preferences";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Image } from "expo-image";
 import { Platform } from "react-native";
@@ -25,7 +26,11 @@ export async function viewOptions(user: string) {
   );
 }
 export async function clearViews(user: string) {
-  await AsyncStorage.multiRemove([key(user), ...viewKeys(user)]);
+  await AsyncStorage.multiRemove([
+    key(user),
+    friendKey(user),
+    ...viewKeys(user),
+  ]);
 }
 export async function clearImages() {
   if (Platform.OS !== "web")

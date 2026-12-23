@@ -9,6 +9,7 @@
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
+        <ImageView android:id="@+id/widget_friend" android:layout_width="32dp" android:layout_height="32dp" android:layout_gravity="center" android:importantForAccessibility="no" android:visibility="gone" />
         <TextView
             android:id="@+id/widget_heading"
             android:layout_width="0dp"

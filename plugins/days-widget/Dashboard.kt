@@ -7,6 +7,8 @@ import android.appwidget.*
 import android.content.*
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.util.AtomicFile
@@ -51,6 +53,8 @@ private fun read(c: Context) =
 
 private fun redraw(c: Context) {
     val manager = AppWidgetManager.getInstance(c)
+    val dateIds = manager.getAppWidgetIds(ComponentName(c, DaysDateWidget::class.java))
+    if (dateIds.isNotEmpty()) DaysDateWidget().onUpdate(c, manager, dateIds)
     types.forEach { type ->
         val ids = manager.getAppWidgetIds(ComponentName(c, type))
         if (ids.isNotEmpty()) type.getDeclaredConstructor().newInstance().onUpdate(c, manager, ids)
@@ -77,6 +81,11 @@ class WidgetBridge(private val c: ReactApplicationContext) : ReactContextBaseJav
     fun account(id: String): Boolean = store.account(id)
 
     @ReactMethod
+    fun friend(owner: String, id: String, theme: String) {
+        store.friend(owner, id, theme)
+    }
+
+    @ReactMethod
     fun publish(id: String, json: String) {
         store.publish(id, json)
     }
@@ -88,6 +97,16 @@ class WidgetBridge(private val c: ReactApplicationContext) : ReactContextBaseJav
 }
 
 class WidgetStore(private val c: Context) {
+    @Synchronized
+    fun friend(owner: String, id: String, theme: String) {
+        val settings = prefs(c)
+        if (owner.isEmpty() || settings.getString("owner", "") != owner) return
+        val next = id.takeIf { it in friendSheets } ?: ""
+        if (settings.getString("friend", "") == next && settings.getString("theme", "system") == theme) return
+        settings.edit().putString("friend", next).putString("theme", theme).commit()
+        redraw(c)
+    }
+
     fun valid(tag: String): Boolean = tag.isNotEmpty() && tag == prefs(c).getString("tag", "")
 
     @Synchronized
@@ -139,6 +158,49 @@ class WidgetStore(private val c: Context) {
 
 private fun JSONArray?.objects() =
     (0 until (this?.length() ?: 0)).mapNotNull { this?.optJSONObject(it) }
+
+// Row order is shared with scripts/friends.mjs. Only a single tile crosses RemoteViews.
+private val friendSheets = mapOf(
+    "momo" to R.drawable.days_friend_momo, "dubu" to R.drawable.days_friend_dubu,
+    "bini" to R.drawable.days_friend_bini, "bam" to R.drawable.days_friend_bam,
+    "pipi" to R.drawable.days_friend_pipi, "peng" to R.drawable.days_friend_peng,
+    "foxy" to R.drawable.days_friend_foxy, "mung" to R.drawable.days_friend_mung,
+    "bit" to R.drawable.days_friend_bit,
+)
+internal class WidgetTheme(context: Context) {
+    private val mode = prefs(context).getString("theme", "system")
+    private fun resource(system: Int, light: Int, dark: Int) = when (mode) {
+        "light" -> light
+        "dark" -> dark
+        else -> system
+    }
+    val date = resource(R.layout.days_widget_date, R.layout.days_widget_date_light, R.layout.days_widget_date_dark)
+    val panel = resource(R.layout.days_widget_panel, R.layout.days_widget_panel_light, R.layout.days_widget_panel_dark)
+    val month = resource(R.layout.days_widget_calendar_panel, R.layout.days_widget_calendar_panel_light, R.layout.days_widget_calendar_panel_dark)
+    val row = resource(R.layout.days_widget_row, R.layout.days_widget_row_light, R.layout.days_widget_row_dark)
+    val selection = resource(R.drawable.days_widget_selection, R.drawable.days_widget_selection_light, R.drawable.days_widget_selection_dark)
+    val colors = if (mode == "light" || mode == "dark") {
+        val config = Configuration(context.resources.configuration)
+        val night = if (mode == "dark") Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+        context.createConfigurationContext(config)
+    } else context
+}
+internal enum class FriendPose {
+    IDLE, MORNING, BUSY, UPCOMING, HAPPY, COMPLETE, DDAY, SLEEP, EMPTY, LOADING, OFFLINE, ERROR
+}
+internal fun renderFriend(c: Context, views: RemoteViews, visible: Boolean, pose: FriendPose) {
+    views.setViewVisibility(R.id.widget_friend, View.GONE)
+    if (!visible) return
+    val sheet = friendSheets[prefs(c).getString("friend", "")] ?: return
+    val image = runCatching {
+        val atlas = BitmapFactory.decodeResource(c.resources, sheet)
+        val tile = Bitmap.createBitmap(atlas, 0, pose.ordinal * 32, 32, 32)
+        Bitmap.createScaledBitmap(tile, 96, 96, false)
+    }.getOrNull() ?: return
+    views.setImageViewBitmap(R.id.widget_friend, image)
+    views.setViewVisibility(R.id.widget_friend, View.VISIBLE)
+}
 
 private fun stamp(date: Date, pattern: String) =
     SimpleDateFormat(pattern, Locale.KOREA)
@@ -212,10 +274,11 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
 
     private fun render(c: Context, m: AppWidgetManager, id: Int, data: JSONObject?) {
         val pkg = c.packageName
+        val theme = WidgetTheme(c)
         val v =
             RemoteViews(
                 pkg,
-                if (kind == 3) R.layout.days_widget_calendar_panel else R.layout.days_widget_panel,
+                if (kind == 3) theme.month else theme.panel,
             )
         val today = stamp(Date(), "yyyy-MM-dd")
         val opts = m.getAppWidgetOptions(id)
@@ -273,7 +336,7 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
             )
         }
         fun line(text: String, action: PendingIntent? = null, color: String? = null) {
-            val r = RemoteViews(pkg, R.layout.days_widget_row)
+            val r = RemoteViews(pkg, theme.row)
             val formatted = android.text.SpannableString(text)
             val split = text.indexOf("  ")
             if (split > 0) {
@@ -286,7 +349,7 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
                 if (kind == 0)
                     formatted.setSpan(
                         android.text.style.ForegroundColorSpan(
-                            c.getColor(R.color.days_widget_primary)
+                            theme.colors.getColor(R.color.days_widget_primary)
                         ),
                         0,
                         split,
@@ -325,6 +388,7 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
         )
         v.setOnClickPendingIntent(R.id.widget_heading, tap(routes[kind]))
         val p = prefs(c)
+        v.setViewVisibility(R.id.widget_friend, View.GONE)
         if (p.getBoolean("hidden" + id, false)) line("내용 숨김")
         else if (p.getString("owner", "").isNullOrEmpty()) line("로그인하기", tap(""))
         else if (
@@ -344,6 +408,29 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
                     data.optJSONArray("tasks").objects().filter { it.optString("due") == today }
                 else emptyList()
             val done = tasks.count { it.optBoolean("done") }
+            val instant = System.currentTimeMillis()
+            val friendZone = TimeZone.getTimeZone(data.optString("friendZone", "Asia/Seoul"))
+            val hour = Calendar.getInstance(friendZone).get(Calendar.HOUR_OF_DAY)
+            val agenda = kind == 1 || kind == 4
+            val pose = when {
+                (kind == 0 || kind == 4) && day?.optBoolean("celebrating") == true -> FriendPose.DDAY
+                stale -> FriendPose.OFFLINE
+                agenda && todayEvents.any {
+                    it.optLong("startMs") <= instant && instant < it.optLong("endMs")
+                } -> FriendPose.BUSY
+                agenda && todayEvents.any { it.optLong("startMs") - instant in 1L..1800000L } -> FriendPose.UPCOMING
+                kind == 2 && tasks.isNotEmpty() && tasks.size == done -> FriendPose.COMPLETE
+                hour >= 23 || hour < 6 -> FriendPose.SLEEP
+                hour < 11 -> FriendPose.MORNING
+                kind == 2 && tasks.isEmpty() || kind == 1 && todayEvents.isEmpty() -> FriendPose.EMPTY
+                else -> FriendPose.IDLE
+            }
+            val enoughSpace = when (kind) {
+                0 -> width >= 214 || (width >= 148 && cards.size < 2)
+                3 -> width >= 344 && height >= 300
+                else -> width >= 264
+            }
+            renderFriend(c, v, enoughSpace, pose)
             if (stale && !showWarningRow)
                 v.setTextViewText(R.id.widget_heading, "연결 확인 · 마지막 조회")
             fun card(x: JSONObject) {
@@ -465,7 +552,7 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
                                 6 -> R.color.days_widget_saturday
                                 else -> R.color.days_widget_text
                             }
-                        row.setTextColor(cell, c.getColor(dayColor))
+                        row.setTextColor(cell, theme.colors.getColor(dayColor))
                         val n = week * 7 + column - offset + 1
                         if (week < 0)
                             row.setTextViewText(
@@ -486,7 +573,7 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
                                         android.text.style.ForegroundColorSpan(
                                             runCatching { Color.parseColor(color) }
                                                 .getOrDefault(
-                                                    c.getColor(R.color.days_widget_primary)
+                                                    theme.colors.getColor(R.color.days_widget_primary)
                                                 )
                                         ),
                                         index,
@@ -499,10 +586,10 @@ open class Dashboard(private val kind: Int) : AppWidgetProvider() {
                                 row.setInt(
                                     cell,
                                     "setBackgroundResource",
-                                    R.drawable.days_widget_selection,
+                                    theme.selection,
                                 )
                             if (date == today)
-                                row.setTextColor(cell, c.getColor(R.color.days_widget_primary))
+                                row.setTextColor(cell, theme.colors.getColor(R.color.days_widget_primary))
                             row.setOnClickPendingIntent(cell, option(3, date))
                         }
                     }

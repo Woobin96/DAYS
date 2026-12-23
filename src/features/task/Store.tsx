@@ -1,3 +1,4 @@
+import { useFriends } from "../friends/Store";
 import {
   createContext,
   useCallback,
@@ -36,6 +37,7 @@ export type Panel =
   | { kind: "lists" };
 type Notice = { text: string; undo?: Write; retry?: () => void };
 function useStore() {
+  const { react } = useFriends();
   const { userId, preview, zone } = useCalendar();
   const { drafts } = useSession();
   const repo = useMemo(
@@ -182,12 +184,16 @@ function useStore() {
     const w = change(row, data);
     try {
       await write(w);
+      if (data.completed_at)
+        react("HAPPY", row.key + ":" + w.revision, row.due_date ?? undefined);
+      else react();
       if (panel) open();
       tell({
         text: data.completed_at ? "할 일을 완료했어요." : "완료를 취소했어요.",
         undo: { ...change(row, row), revision: w.revision + 1 },
       });
     } catch {
+      react("ERROR");
       throw Error("toggle");
     }
   }
@@ -199,6 +205,7 @@ function useStore() {
   async function undo(w: Write) {
     try {
       await write(w);
+      react();
       tell({ text: "이전 상태로 되돌렸어요." });
     } catch {
       tell({

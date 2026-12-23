@@ -32,7 +32,11 @@ class DaysDateWidget : AppWidgetProvider() {
         val tap = PendingIntent.getActivity(
             context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val views = RemoteViews(context.packageName, R.layout.days_widget_date)
+        val views = RemoteViews(context.packageName, WidgetTheme(context).date)
+        val size = manager.getAppWidgetOptions(id)
+        renderFriend(context, views,
+            size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) >= 144 &&
+            size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 110, FriendPose.IDLE)
         views.setOnClickPendingIntent(android.R.id.background, tap)
         manager.updateAppWidget(id, views)
     }

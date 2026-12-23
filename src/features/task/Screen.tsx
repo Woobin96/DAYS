@@ -14,6 +14,7 @@ import {
 } from "@/components";
 import { useTheme } from "@/theme";
 import { filters, groups, sorts } from "@/services/task/model";
+import { TaskFriend } from "../friends/TaskFriend";
 import { filterRows, group } from "@/services/task/logic";
 import { shiftDay } from "@/utils/dates";
 import { useTasks, useTaskRange, useTodayTasks } from "./Store";
@@ -212,7 +213,12 @@ export default function Task() {
         }}
       >
         {stats.rows ? (
-          <Progress rows={stats.rows} day={today} />
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Progress rows={stats.rows} day={today} />
+            </View>
+            <TaskFriend rows={stats.rows} day={today} more={!!stats.more} />
+          </Row>
         ) : stats.failed ? null : (
           <>
             <AppSkeleton />

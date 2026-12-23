@@ -7,11 +7,17 @@ export type WidgetSnapshotV1 = {
   from: string;
   to: string;
   monday: boolean;
+  friendZone?: string;
   googleError: boolean;
-  dates: Record<string, { hero?: string; days: Badge[] }>;
+  dates: Record<
+    string,
+    { hero?: string; celebrating?: boolean; days: Badge[] }
+  >;
   events: {
     id: string;
     original: string;
+    startMs?: number;
+    endMs?: number;
     source: string;
     title: string;
     from: string;

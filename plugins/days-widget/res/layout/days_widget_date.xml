@@ -52,4 +52,5 @@
         android:includeFontPadding="false"
         android:textColor="@color/days_widget_muted"
         android:textSize="14sp" />
+    <ImageView android:id="@+id/widget_friend" android:layout_width="32dp" android:layout_height="32dp" android:layout_gravity="center" android:importantForAccessibility="no" android:visibility="gone" />
 </LinearLayout>

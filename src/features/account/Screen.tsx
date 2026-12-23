@@ -1,3 +1,4 @@
+import { FriendEntry, FriendSettings } from "../friends/Settings";
 import { NoticeSettings } from "../notifications/Host";
 import { useGoogle } from "../google/Store";
 import { GooglePanel } from "../google/Panel";
@@ -31,6 +32,7 @@ import { Removal } from "./Removal";
 
 const labels = { system: "시스템", light: "라이트", dark: "다크" };
 const titles = {
+  friends: "DAYS FRIENDS",
   profile: "프로필 편집",
   theme: "테마 설정",
   start: "앱 시작 화면",
@@ -105,6 +107,8 @@ function Details({
   const { state } = useSession();
   function content() {
     switch (panel) {
+      case "friends":
+        return <FriendSettings lock={lock} />;
       case "theme":
         return (
           <Group title="이 기기의 테마">
@@ -271,6 +275,7 @@ export default function Account() {
           주세요.
         </Hint>
       )}
+      <FriendEntry open={() => open("friends")} />
       <Group title="APP SETTINGS">
         <Item
           icon="moon"

@@ -9,6 +9,48 @@ const { cp, mkdir, readFile, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const brand = require("../../src/constants/brand.json");
 
+// RemoteViews are inflated by the launcher, which may use a different night mode.
+// Pin the existing resource palette only for an explicit in-app theme override.
+async function writeWidgetThemes(res) {
+  for (const mode of ["light", "dark"]) {
+    const folder = mode === "dark" ? "values-night" : "values";
+    const colors = await readFile(
+      path.join(res, folder, "days_widget_colors.xml"),
+      "utf8",
+    );
+    const palette = new Map(
+      Array.from(
+        colors.matchAll(
+          /<color name="(days_widget_\w+)">(#[0-9A-Fa-f]+)<\/color>/g,
+        ),
+        ([, token, value]) => [token, value],
+      ),
+    );
+    for (const file of [
+      "drawable/background",
+      "drawable/selection",
+      "layout/date",
+      "layout/row",
+      "layout/panel",
+      "layout/calendar_panel",
+    ]) {
+      const [dir, name] = file.split("/");
+      const base = path.join(res, dir, "days_widget_" + name);
+      const xml = await readFile(base + ".xml", "utf8");
+      const variant = xml
+        .replace(/@color\/(days_widget_\w+)/g, (_, token) => {
+          if (!palette.has(token)) throw Error("Missing widget color " + token);
+          return palette.get(token);
+        })
+        .replaceAll(
+          "@drawable/days_widget_background",
+          "@drawable/days_widget_background_" + mode,
+        );
+      await writeFile(base + "_" + mode + ".xml", variant);
+    }
+  }
+}
+
 module.exports = function withDaysWidget(config) {
   const pkg = config.android?.package;
   if (
@@ -143,6 +185,7 @@ module.exports = function withDaysWidget(config) {
       await cp(path.join(__dirname, "res"), path.join(root, "res"), {
         recursive: true,
       });
+      await writeWidgetThemes(path.join(root, "res"));
       const zone = brand.zone;
       if (!/^[A-Za-z0-9_+/-]+$/.test(zone))
         throw Error("Invalid widget time zone");

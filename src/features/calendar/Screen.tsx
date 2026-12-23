@@ -1,3 +1,6 @@
+import { Companion } from "../friends/Sprite";
+import { friendHour, resolvePose } from "@/services/friends/state";
+import { usePreferredZone } from "../notifications/Host";
 import { AppFab, fabClearance } from "@/components/AppFab";
 import { sourceFilter } from "@/services/google/model";
 import { useGoogle } from "../google/Store";
@@ -41,7 +44,7 @@ import {
   type Mode,
 } from "@/services/calendar/dates";
 import type { Occurrence } from "@/services/calendar/types";
-import { getEventsForDate, eventDays } from "@/services/dashboard";
+import { getEventsForDate } from "@/services/dashboard";
 import { useCalendar } from "./Store";
 import { Month, Swipe } from "./Month";
 
@@ -115,6 +118,7 @@ export default function Calendar() {
   const { date } = useLocalSearchParams();
   const [now, tick] = useState(() => new Date());
   const today = localClock(now, zone).date;
+  const hour = friendHour(now, usePreferredZone(), localClock(now, zone).hour);
   const [selected, pick] = useState(validDay(date) ? date : today);
   const [mode, setMode] = useState<Mode>("month");
   const [jump, showJump] = useState(false);
@@ -314,7 +318,32 @@ export default function Calendar() {
       <Swipe move={move}>
         <Month {...grid} />
       </Swipe>
-      <SectionHeader>{dateLabel(selected)} 일정</SectionHeader>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <SectionHeader>{dateLabel(selected)} 일정</SectionHeader>
+        </View>
+        {!loading &&
+          !error &&
+          !failure &&
+          (selected === today || !byDay[selected]?.length) && (
+            <Companion
+              route="/calendar"
+              pose={
+                selected === today
+                  ? (resolvePose({
+                      hour,
+                      now: now.getTime(),
+                      events: byDay[selected] ?? [],
+                      remaining: visibleTasks?.filter(
+                        (t) => t.due_date === today && !t.completed_at,
+                      ).length,
+                      dday: !!special[selected],
+                    }) ?? "IDLE")
+                  : "EMPTY"
+              }
+            />
+          )}
+      </Row>
       {includeDays && dd.failed && (
         <AppButton label="디데이 불러오기 실패 · 다시 시도" onPress={dd.load} />
       )}

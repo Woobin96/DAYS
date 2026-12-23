@@ -417,6 +417,9 @@ function useNotices() {
   };
 }
 const Context = createContext<ReturnType<typeof useNotices> | null>(null);
+export function usePreferredZone() {
+  return useContext(Context)?.prefs.zone ?? defaults.zone;
+}
 export function NoticeHost({ children }: PropsWithChildren) {
   const value = useNotices();
   return (
