@@ -1,74 +1,26 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_panel"
-    android:orientation="vertical"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:padding="12dp"
-    android:background="@drawable/days_widget_background">
-    <LinearLayout
-        android:orientation="horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-        <ImageView android:id="@+id/widget_friend" android:layout_width="32dp" android:layout_height="32dp" android:layout_gravity="center" android:importantForAccessibility="no" android:visibility="gone" />
-        <TextView
-            android:id="@+id/widget_heading"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:autoSizeTextType="uniform"
-            android:autoSizeMinTextSize="11sp"
-            android:autoSizeMaxTextSize="16sp"
-            android:textSize="16sp"
-            android:textColor="@color/days_widget_text"
-            android:textStyle="bold" />
-        <TextView
-            android:id="@+id/widget_prev"
-            android:layout_width="wrap_content"
-            android:minWidth="48dp"
-            android:layout_height="48dp"
-            android:gravity="center"
-            android:textSize="26sp"
-            android:textColor="@color/days_widget_text"
-            android:maxLines="1" />
-        <TextView
-            android:id="@+id/widget_next"
-            android:layout_width="wrap_content"
-            android:minWidth="48dp"
-            android:layout_height="48dp"
-            android:gravity="center"
-            android:textSize="26sp"
-            android:textColor="@color/days_widget_text"
-            android:maxLines="1" />
-        <TextView
-            android:id="@+id/widget_privacy"
-            android:layout_width="wrap_content"
-            android:minWidth="48dp"
-            android:layout_height="48dp"
-            android:gravity="center"
-            android:textSize="12sp"
-            android:textColor="@color/days_widget_muted"
-            android:maxLines="1" />
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layoutDirection="ltr"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/month_canvas"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no"
+        android:layout_width="match_parent" android:layout_height="match_parent" />
+    <LinearLayout android:orientation="vertical"
+        android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:orientation="horizontal"
+            android:layout_width="match_parent" android:layout_height="48dp">
+            <TextView android:id="@+id/widget_privacy" android:layout_width="0dp"
+                android:layout_weight="1" android:layout_height="match_parent" />
+            <TextView android:id="@+id/widget_prev" android:layout_width="48dp"
+                android:layout_height="match_parent" />
+            <TextView android:id="@+id/widget_next" android:layout_width="48dp"
+                android:layout_height="match_parent" />
+            <TextView android:id="@+id/month_today" android:layout_width="48dp"
+                android:layout_height="match_parent" />
+            <TextView android:id="@+id/month_create" android:layout_width="48dp"
+                android:layout_height="match_parent" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_grid" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
     </LinearLayout>
-    <LinearLayout
-        android:id="@+id/widget_grid"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:visibility="gone"
-        android:orientation="vertical" />
-    <LinearLayout
-        android:id="@+id/widget_rows"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical" />
-    <ProgressBar
-        android:id="@+id/widget_progress"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:visibility="gone"
-        android:progressTint="@color/days_widget_primary" />
-</LinearLayout>
+</FrameLayout>

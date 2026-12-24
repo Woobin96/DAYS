@@ -80,7 +80,6 @@ export type UserPreferences = {
   theme: Mode;
   zone: string;
   locale: string;
-  weekStartsOn?: 0 | 1;
 };
 export type DashboardSummary = {
   featured: import("../services/dday/model").CardData | null;

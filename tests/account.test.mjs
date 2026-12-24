@@ -16,8 +16,8 @@ test("설정 복원과 요일·시각 경계", () => {
     parseSettings('{"start":"unknown","days":0,"tasks":false}'),
     { ...defaults, tasks: false },
   );
-  assert.equal(monthDays("2026-02-02", 0)[0], "2026-02-01");
-  assert.equal(monthDays("2026-02-02", 1)[0], "2026-01-26");
+  assert.equal(monthDays("2026-02-02")[0], "2026-02-01");
+  assert.deepEqual(parseSettings('{"monday":true}'), defaults);
   assert.deepEqual(
     ["00:01", "12:30", "23:59"].map((v) => formatClock(v, true)),
     ["오전 12:01", "오후 12:30", "오후 11:59"],

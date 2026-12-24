@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { AppText, Row } from "@/components";
 import { useTheme } from "@/theme";
 import { weekdays, weekdayOf, dateLabel } from "@/utils/dates";
-import { weekdayColor } from "@/services/calendar/dates";
+import { isHoliday, weekdayColor } from "@/services/calendar/dates";
 import type { Occurrence } from "@/services/calendar/types";
 import { eventDays } from "@/services/dashboard";
 import { useCalendar } from "./Store";
@@ -143,7 +143,13 @@ export function Month({
                       style={{
                         color: chosen
                           ? colors.onPrimary
-                          : colors[weekdayColor(date)],
+                          : current
+                            ? colors.primary
+                            : dim
+                              ? colors.muted
+                              : events.some(isHoliday)
+                                ? colors.error
+                                : colors[weekdayColor(date)],
                       }}
                     >
                       {Number(date.slice(-2))}

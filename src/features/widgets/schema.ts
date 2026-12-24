@@ -6,7 +6,7 @@ export type WidgetSnapshotV1 = {
   until: string;
   from: string;
   to: string;
-  monday: boolean;
+  calendarDays?: { id: string; title: string; date: string; color: string }[];
   friendZone?: string;
   googleError: boolean;
   dates: Record<
@@ -16,6 +16,7 @@ export type WidgetSnapshotV1 = {
   events: {
     id: string;
     original: string;
+    holiday?: boolean;
     startMs?: number;
     endMs?: number;
     source: string;

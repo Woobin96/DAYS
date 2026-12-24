@@ -7,7 +7,6 @@ export const destinations = {
 } as const;
 export const defaults = {
   start: "today" as keyof typeof destinations,
-  monday: true,
   hour12: false,
   days: true,
   tasks: true,
@@ -24,14 +23,7 @@ export function parseSettings(raw: string | null): Settings {
       Object.hasOwn(destinations, input.start)
     )
       value.start = input.start;
-    for (const k of [
-      "monday",
-      "hour12",
-      "days",
-      "tasks",
-      "completed",
-      "haptic",
-    ] as const)
+    for (const k of ["hour12", "days", "tasks", "completed", "haptic"] as const)
       if (typeof input?.[k] === "boolean") value[k] = input[k];
   } catch {}
   return value;

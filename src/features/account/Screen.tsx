@@ -313,18 +313,11 @@ export default function Account() {
       </Group>
       <Group title="CALENDAR">
         <Item
-          icon="calendar"
-          label="주 시작 요일"
-          value={value.monday ? "월요일" : "일요일"}
-          onPress={() => change({ monday: !value.monday })}
-        />
-        <Item
           icon="clock"
           label="시간 형식"
           value={value.hour12 ? "12시간" : "24시간"}
           onPress={() => change({ hour12: !value.hour12 })}
         />
-        <Item icon="flag" label="공휴일 표시" value="준비 중" muted />
         <Item
           icon="heart"
           label="D-Day 표시"

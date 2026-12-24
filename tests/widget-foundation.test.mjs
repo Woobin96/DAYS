@@ -33,6 +33,20 @@ test("Android 위젯 등록을 반복해도 receiver는 하나이며 다른 등�
     );
   }
   assert.deepEqual(app.receiver[0], other);
+  const month = app.receiver.find((r) =>
+    r.$["android:name"].endsWith(".MonthWidget"),
+  );
+  const actions = month["intent-filter"][0].action.map(
+    (a) => a.$["android:name"],
+  );
+  for (const event of [
+    "TIMEZONE_CHANGED",
+    "BOOT_COMPLETED",
+    "DATE_CHANGED",
+    "CONFIGURATION_CHANGED",
+  ]) {
+    assert(actions.includes("android.intent.action." + event));
+  }
   const widget = app.receiver[1];
   assert.equal(
     widget.$["android:name"],
@@ -71,7 +85,15 @@ test("Prebuild 복사본을 재생성해도 호스트 리소스 및 패키지와
   assert(source.includes('Uri.parse("' + brand.scheme + ':///")'));
   assert(!source.includes("__DAYS_"));
   await writeFile(kotlin, "stale");
+  const retired = join(dir, "res/drawable/days_widget_selection.xml");
+  await writeFile(retired, "<shape/>");
   await generate();
+  await assert.rejects(readFile(retired), { code: "ENOENT" });
+  for (const file of ["Month.kt", "MonthRenderer.kt"]) {
+    const code = await readFile(join(kotlin, "..", file), "utf8");
+    assert(code.includes("package " + brand.identifier + ".widget"));
+    assert(!code.includes("__DAYS_"));
+  }
   assert.equal(await readFile(kotlin, "utf8"), source);
   assert.equal(await readFile(host, "utf8"), "<resources/>");
   const xml = async (path) =>
@@ -124,5 +146,12 @@ test("여섯 위젯 모두 전용 샘플 레이아웃과 PNG를 선택기에 제
     );
     assert.equal(png.subarray(1, 4).toString(), "PNG");
     assert(png.readUInt32BE(16) >= 320 && png.readUInt32BE(20) >= 300);
+    if (kind === "month") {
+      const dark = await readFile(
+        new URL("drawable-night-nodpi/" + name + ".png", root),
+      );
+      assert(dark.subarray(0, 24).equals(png.subarray(0, 24)));
+      assert(!dark.equals(png));
+    }
   }
 });

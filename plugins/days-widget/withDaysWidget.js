@@ -5,7 +5,7 @@ const {
   withMainApplication,
   withDangerousMod,
 } = require("expo/config-plugins");
-const { cp, mkdir, readFile, writeFile } = require("node:fs/promises");
+const { cp, mkdir, readFile, rm, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const brand = require("../../src/constants/brand.json");
 
@@ -28,11 +28,9 @@ async function writeWidgetThemes(res) {
     );
     for (const file of [
       "drawable/background",
-      "drawable/selection",
       "layout/date",
       "layout/row",
       "layout/panel",
-      "layout/calendar_panel",
     ]) {
       const [dir, name] = file.split("/");
       const base = path.join(res, dir, "days_widget_" + name);
@@ -114,7 +112,7 @@ module.exports = function withDaysWidget(config) {
       "디데이",
       "오늘의 일정",
       "오늘의 할 일",
-      "월간 캘린더",
+      "월간 캘린더 · 4×4",
       "Overview",
     ];
     ["Day", "Today", "Task", "Month", "Overview"].forEach((type, i) => {
@@ -136,6 +134,18 @@ module.exports = function withDaysWidget(config) {
                   "android:name": "android.appwidget.action.APPWIDGET_UPDATE",
                 },
               },
+              ...(type === "Month"
+                ? [
+                    "DATE_CHANGED",
+                    "TIME_SET",
+                    "TIMEZONE_CHANGED",
+                    "CONFIGURATION_CHANGED",
+                    "BOOT_COMPLETED",
+                    "MY_PACKAGE_REPLACED",
+                  ].map((action) => ({
+                    $: { "android:name": "android.intent.action." + action },
+                  }))
+                : []),
             ],
           },
         ],
@@ -161,29 +171,27 @@ module.exports = function withDaysWidget(config) {
       );
       const dest = path.join(root, "java", ...pkg.split("."), "widget");
       await mkdir(dest, { recursive: true });
-      const template = await readFile(
-        path.join(__dirname, "DaysDateWidget.kt"),
-        "utf8",
-      );
-      await writeFile(
-        path.join(dest, "DaysDateWidget.kt"),
-        template
-          .replaceAll("__DAYS_PACKAGE__", pkg)
-          .replaceAll("__DAYS_SCHEME__", scheme),
-      );
-      const dashboard = await readFile(
-        path.join(__dirname, "Dashboard.kt"),
-        "utf8",
-      );
-      await writeFile(
-        path.join(dest, "Dashboard.kt"),
-        dashboard
-          .replaceAll("__DAYS_PACKAGE__", pkg)
-          .replaceAll("__DAYS_SCHEME__", scheme),
-      );
+      for (const name of [
+        "DaysDateWidget.kt",
+        "Dashboard.kt",
+        "Month.kt",
+        "MonthRenderer.kt",
+      ]) {
+        const template = await readFile(path.join(__dirname, name), "utf8");
+        await writeFile(
+          path.join(dest, name),
+          template
+            .replaceAll("__DAYS_PACKAGE__", pkg)
+            .replaceAll("__DAYS_SCHEME__", scheme),
+        );
+      }
       // All files under res use a days_widget_ prefix. Never replace the host res directory.
       await cp(path.join(__dirname, "res"), path.join(root, "res"), {
         recursive: true,
+      });
+      // Incremental prebuild leaves the retired selection drawable referencing a removed color.
+      await rm(path.join(root, "res/drawable/days_widget_selection.xml"), {
+        force: true,
       });
       await writeWidgetThemes(path.join(root, "res"));
       const zone = brand.zone;

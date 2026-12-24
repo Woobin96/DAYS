@@ -1,9 +1,18 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" >
-    <TextView android:id="@+id/widget_cell_0" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="13sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" android:textColor="@color/days_widget_text" android:maxLines="1" android:ellipsize="end" android:gravity="center" android:layout_weight="1" android:includeFontPadding="false"/>
-    <TextView android:id="@+id/widget_cell_1" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="13sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" android:textColor="@color/days_widget_text" android:maxLines="1" android:ellipsize="end" android:gravity="center" android:layout_weight="1" android:includeFontPadding="false"/>
-    <TextView android:id="@+id/widget_cell_2" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="13sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" android:textColor="@color/days_widget_text" android:maxLines="1" android:ellipsize="end" android:gravity="center" android:layout_weight="1" android:includeFontPadding="false"/>
-    <TextView android:id="@+id/widget_cell_3" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="13sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" android:textColor="@color/days_widget_text" android:maxLines="1" android:ellipsize="end" android:gravity="center" android:layout_weight="1" android:includeFontPadding="false"/>
-    <TextView android:id="@+id/widget_cell_4" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="13sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" android:textColor="@color/days_widget_text" android:maxLines="1" android:ellipsize="end" android:gravity="center" android:layout_weight="1" android:includeFontPadding="false"/>
-    <TextView android:id="@+id/widget_cell_5" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="13sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" android:textColor="@color/days_widget_text" android:maxLines="1" android:ellipsize="end" android:gravity="center" android:layout_weight="1" android:includeFontPadding="false"/>
-    <TextView android:id="@+id/widget_cell_6" android:layout_width="0dp" android:layout_height="match_parent" android:textSize="13sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" android:textColor="@color/days_widget_text" android:maxLines="1" android:ellipsize="end" android:gravity="center" android:layout_weight="1" android:includeFontPadding="false"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layoutDirection="ltr"
+    android:orientation="horizontal" android:layout_width="match_parent"
+    android:layout_height="0dp" android:layout_weight="1">
+    <TextView android:id="@+id/widget_cell_0" android:layout_width="0dp"
+        android:layout_height="match_parent" android:layout_weight="1" />
+    <TextView android:id="@+id/widget_cell_1" android:layout_width="0dp"
+        android:layout_height="match_parent" android:layout_weight="1" />
+    <TextView android:id="@+id/widget_cell_2" android:layout_width="0dp"
+        android:layout_height="match_parent" android:layout_weight="1" />
+    <TextView android:id="@+id/widget_cell_3" android:layout_width="0dp"
+        android:layout_height="match_parent" android:layout_weight="1" />
+    <TextView android:id="@+id/widget_cell_4" android:layout_width="0dp"
+        android:layout_height="match_parent" android:layout_weight="1" />
+    <TextView android:id="@+id/widget_cell_5" android:layout_width="0dp"
+        android:layout_height="match_parent" android:layout_weight="1" />
+    <TextView android:id="@+id/widget_cell_6" android:layout_width="0dp"
+        android:layout_height="match_parent" android:layout_weight="1" />
 </LinearLayout>

@@ -8,15 +8,15 @@ export const modes = {
   agenda: "목록",
 };
 export type Mode = keyof typeof modes;
-export function monthDays(date: string, weekStart: 0 | 1 = 1) {
+export function monthDays(date: string) {
   const first = date.slice(0, 8) + "01";
-  const start = weekOf(first, weekStart)[0];
+  const start = weekOf(first, 0)[0];
   const last = Temporal.PlainDate.from(first)
     .add({ months: 1 })
     .subtract({ days: 1 })
     .toString();
   const length =
-    Temporal.PlainDate.from(start).until(weekOf(last, weekStart)[6]).days + 1;
+    Temporal.PlainDate.from(start).until(weekOf(last, 0)[6]).days + 1;
   return Array.from({ length }, (_, i) => shiftDay(start, i));
 }
 export function advance(date: string, mode: Mode, step: number) {
@@ -45,4 +45,13 @@ export function fields(event: CalendarEvent, zone = event.zone) {
 export function weekdayColor(day: string) {
   const index = weekdayOf(day);
   return index === 6 ? "blue" : index === 0 ? "error" : "text";
+}
+
+export function isHoliday(event: CalendarEvent) {
+  return (
+    event.allDay &&
+    /(?:#|%23)holiday@group\.v\.calendar\.google\.com$/i.test(
+      event.google?.calendar ?? event.sourceId,
+    )
+  );
 }

@@ -111,11 +111,10 @@ export default function Calendar() {
   const [filter, selectSource] = useState("전체");
   const includeDays = settings.days && ["전체", "D-Day"].includes(filter),
     includeTasks = settings.tasks && ["전체", "Task"].includes(filter);
-  const weekStart = settings.monday ? 1 : 0;
   const { colors } = useTheme();
   const { zone, userId, open, range, categories, failure, retry, invalidate } =
     useCalendar();
-  const { date } = useLocalSearchParams();
+  const { date, widgetTap } = useLocalSearchParams();
   const [now, tick] = useState(() => new Date());
   const today = localClock(now, zone).date;
   const hour = friendHour(now, usePreferredZone(), localClock(now, zone).hour);
@@ -143,16 +142,19 @@ export default function Calendar() {
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
-    if (validDay(date)) pick(date);
-  }, [date]);
+    if (validDay(date)) {
+      if (widgetTap) selectSource("전체");
+      pick(date);
+    }
+  }, [date, widgetTap]);
   const days = useMemo(
     () =>
       mode === "week"
-        ? weekOf(selected, weekStart)
+        ? weekOf(selected, 0)
         : mode === "day"
           ? [selected]
-          : monthDays(selected, weekStart),
-    [mode, selected, weekStart],
+          : monthDays(selected),
+    [mode, selected],
   );
   const from = days[0],
     to = shiftDay(days[days.length - 1], 1);

@@ -6,8 +6,9 @@ import { useCalendar } from "../calendar/Store";
 import { useSettings } from "../account/Settings";
 import { useTasks, useTaskRange } from "../task/Store";
 import { useGoogle } from "../google/Store";
-import { calculate, featured } from "@/services/dday/calculate";
-import { advance, fields } from "@/services/calendar/dates";
+import { calendarEvents } from "./calendar";
+import { calculate, featured, calendarDays } from "@/services/dday/calculate";
+import { advance } from "@/services/calendar/dates";
 import { priorities } from "@/services/task/model";
 import { shiftDay, validDay } from "@/utils/dates";
 import { dark } from "@/theme/tokens";
@@ -21,7 +22,7 @@ export function WidgetHost() {
     google = useGoogle();
   const today = days.today,
     list = useTaskRange(today, shiftDay(today, 8), "date");
-  const monday = useSettings().value.monday;
+  const showDays = useSettings().value.days;
   const friendZone = usePreferredZone();
   const { range, userId, preview, zone } = cal;
   useEffect(() => {
@@ -47,28 +48,8 @@ export function WidgetHost() {
         const from = advance(today.slice(0, 8) + "01", "month", -1),
           to = advance(from, "month", 3);
         const occurrences = await range(from, to);
-        const events = occurrences
-          .filter((e) => !e.linked)
-          .map((e) => {
-            const time = fields(e, zone);
-            return {
-              id: e.id,
-              original: e.originalDay,
-              source: e.sourceId,
-              title: e.title.slice(0, 150),
-              from: time.start,
-              startMs: e.allDay ? undefined : Date.parse(e.startsAt),
-              endMs: e.allDay ? undefined : Date.parse(e.endsAt),
-              to: e.allDay
-                ? time.end
-                : time.to === "00:00"
-                  ? shiftDay(time.end, -1)
-                  : time.end,
-              time: e.allDay ? "" : time.from,
-              color: e.google?.color ?? dark[e.color ?? "primary"],
-            };
-          })
-          .sort((a, b) => a.time.localeCompare(b.time));
+        const events = calendarEvents(occurrences, zone, dark);
+        const milestones = showDays ? calendarDays(items, from, to) : {};
         const dates: WidgetSnapshotV1["dates"] = {};
         for (let i = 0; i < 8; i++) {
           const date = shiftDay(today, i);
@@ -96,7 +77,14 @@ export function WidgetHost() {
           until: shiftDay(today, 8),
           from,
           to,
-          monday,
+          calendarDays: Object.entries(milestones).flatMap(([date, marks]) =>
+            marks.map(({ item }) => ({
+              date,
+              id: item.id,
+              title: item.title,
+              color: item.background_color,
+            })),
+          ),
           friendZone,
           dates,
           events,
@@ -134,7 +122,7 @@ export function WidgetHost() {
     cal.categories.length,
     google.ready,
     google.error,
-    monday,
+    showDays,
     friendZone,
   ]);
   const p = useGlobalSearchParams(),
@@ -161,7 +149,13 @@ export function WidgetHost() {
       return;
     handled.current = p.widgetTap;
     const finish = () =>
-      router.setParams({ widgetTap: "", item: "", original: "", source: "" });
+      router.setParams({
+        widgetTap: "",
+        widgetAction: "",
+        item: "",
+        original: "",
+        source: "",
+      });
     if (typeof p.widgetOwner !== "string" || !widgets?.valid(p.widgetOwner)) {
       finish();
       return;
@@ -175,6 +169,14 @@ export function WidgetHost() {
     if (path === "/task") {
       const row = list.rows?.find((x) => x.key === p.item);
       if (row) tasks.open({ kind: "detail", row });
+    }
+    if (
+      path === "/calendar" &&
+      validDay(p.date) &&
+      p.widgetAction === "create" &&
+      !cal.dialog
+    ) {
+      cal.open({ date: p.date });
     }
     if (path === "/calendar" && validDay(p.date) && p.item) {
       const date = p.date;
@@ -199,6 +201,7 @@ export function WidgetHost() {
   }, [
     path,
     p.widgetTap,
+    p.widgetAction,
     p.item,
     p.date,
     p.original,

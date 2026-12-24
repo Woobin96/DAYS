@@ -5,5 +5,10 @@
     <color name="days_widget_muted">#646872</color>
     <color name="days_widget_sunday">#AF3838</color>
     <color name="days_widget_saturday">#245DA6</color>
-    <color name="days_widget_selection">#FDE8DA</color>
+    <color name="days_month_surface">#FCFAF7</color>
+    <color name="days_month_cell">#F2EEE9</color>
+    <color name="days_month_text">#292621</color>
+    <color name="days_month_muted">#76716B</color>
+    <color name="days_month_today">#F9E3D1</color>
+    <color name="days_month_accent">#FF9355</color>
 </resources>

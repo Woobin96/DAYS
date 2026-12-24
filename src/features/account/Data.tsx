@@ -289,7 +289,6 @@ const keys: Record<string, string> = {
   decision: "기록",
   version: "버전",
   recorded_at: "기록 시각",
-  monday: "월요일 시작",
   start: "시작 탭",
   theme: "테마",
   hour12: "12시간 형식",
