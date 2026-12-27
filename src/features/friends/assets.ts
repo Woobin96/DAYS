@@ -36,4 +36,21 @@ export const sprites = {
     static: require("../../../assets/friends/bit.png"),
     sheet: require("../../../assets/friends/bit-frames.png"),
   },
+  phoenix: {
+    static: require("../../../assets/friends/phoenix.png"),
+    sheet: require("../../../assets/friends/phoenix-frames.png"),
+  },
+  draco: {
+    static: require("../../../assets/friends/draco.png"),
+    sheet: require("../../../assets/friends/draco-frames.png"),
+  },
+  ghosty: {
+    static: require("../../../assets/friends/ghosty.png"),
+    sheet: require("../../../assets/friends/ghosty-frames.png"),
+  },
 } satisfies Record<FriendId, { static: number; sheet: number }>;
+export const masks = {
+  phoenix: require("../../../assets/friends/phoenix-locked.png"),
+  draco: require("../../../assets/friends/draco-locked.png"),
+  ghosty: require("../../../assets/friends/ghosty-locked.png"),
+};

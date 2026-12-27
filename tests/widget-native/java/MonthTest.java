@@ -95,7 +95,7 @@ public class MonthTest {
         Application app=RuntimeEnvironment.getApplication();
         WidgetStore store=new WidgetStore(app);
         store.account("sample");
-        for(String id:Arrays.asList("momo","dubu","bini","bam","pipi","peng","foxy","mung","bit")){
+        for(String id:Arrays.asList("momo","dubu","bini","bam","pipi","peng","foxy","mung","bit","phoenix","draco","ghosty")){
             store.friend("sample",id,"system");
             for(FriendPose pose:FriendPose.values()){
                 Bitmap tile=DashboardKt.friendTile(app,pose);

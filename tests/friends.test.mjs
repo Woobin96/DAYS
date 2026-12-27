@@ -139,14 +139,24 @@ function pixels(path, w, h) {
   assert.equal(raw.length, (w * 4 + 1) * h);
   return (x, y) => raw.readUInt32BE(y * (w * 4 + 1) + 1 + x * 4);
 }
-test("9 original sprites · 108 poses · 432 frames · matching native pixels", () => {
-  assert.equal(ids.length, 9);
+test("12 sprites · 144 poses · 576 frames · matching native pixels", () => {
+  assert.equal(ids.length, 12);
   assert.equal(poses.length, 12);
   const silhouettes = new Set();
   const kt = readFileSync("plugins/days-widget/Dashboard.kt", "utf8");
   assert(kt.includes(poses.join(", ")));
   for (const id of ids) {
     const still = pixels("assets/friends/" + id + ".png", 32, 32);
+    if (["phoenix", "draco", "ghosty"].includes(id)) {
+      const mask = pixels("assets/friends/" + id + "-locked.png", 32, 32);
+      const colors = new Set();
+      for (let y = 0; y < 32; y++)
+        for (let x = 0; x < 32; x++) {
+          assert.equal(!!mask(x, y), !!still(x, y));
+          if (mask(x, y)) colors.add(mask(x, y));
+        }
+      assert.equal(colors.size, 1);
+    }
     const app = pixels("assets/friends/" + id + "-frames.png", 384, 1152);
     const native = pixels(
       "plugins/days-widget/res/drawable-nodpi/days_friend_" + id + ".png",
@@ -178,5 +188,5 @@ test("9 original sprites · 108 poses · 432 frames · matching native pixels", 
       assert(frames.size > 1, id + " " + poses[row]);
     }
   }
-  assert.equal(silhouettes.size, 9);
+  assert.equal(silhouettes.size, 12);
 });

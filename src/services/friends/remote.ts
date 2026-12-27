@@ -23,3 +23,18 @@ export const remote: Remote = {
     return data;
   },
 };
+
+export async function readCollection(owner: string) {
+  const { data, error } = await supabase().rpc("days_friend_collection", {
+    p_owner: owner,
+  });
+  if (error || !data) throw Error("collection");
+  return data;
+}
+export async function markSeen(owner: string, id: string) {
+  const { data, error } = await supabase().rpc("days_friend_seen", {
+    p_owner: owner,
+    p_character: id,
+  });
+  if (error || data !== true) throw Error("seen");
+}

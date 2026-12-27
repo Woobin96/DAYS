@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
-import { Modal, Pressable, View, useWindowDimensions } from "react-native";
+import { useRouter } from "expo-router";
+import { useSession } from "../auth/Session";
+import { SecretGrid, Totals } from "./Secrets";
+import { secret, secrets } from "@/services/friends/registry";
+import { type PropsWithChildren } from "react";
+import { Pressable, View, useWindowDimensions } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import {
+  LoadingIndicator,
   AppButton,
   AppCard,
   AppScreen,
@@ -43,7 +49,7 @@ function Summary({
           variant="caption"
           style={{ color: colors.muted, letterSpacing: 1 }}
         >
-          {id.toUpperCase()} · {kind}
+          {secret(id) ? secrets[id].rarity : "BASIC"} · {kind}
         </AppText>
         <AppText variant="h2">{name ?? title}</AppText>
         <AppText>{personality}</AppText>
@@ -51,9 +57,23 @@ function Summary({
     </Row>
   );
 }
-function Selection({ cancel }: { cancel?: () => void }) {
-  const { value, saving, save, error, ready, conflict } = useFriends();
-  const [selected, pick] = useState(value.character_id);
+function Selection({
+  cancel,
+  close,
+}: {
+  cancel?: () => void;
+  close?: () => void;
+}) {
+  const router = useRouter();
+  const { value, saving, save, error, ready, conflict, canUse } = useFriends();
+  const [choice, pick] = useState<FriendId>();
+  const candidate = choice ?? value.character_id;
+  const selected = candidate && canUse(candidate) ? candidate : null;
+  async function toTasks() {
+    if (cancel) close?.();
+    else if (!(await save({ character_onboarding_completed: true }))) return;
+    router.replace("/task");
+  }
   const [keep, retain] = useState(false);
   const [celebrate, play] = useState(false);
   const { colors } = useTheme();
@@ -66,7 +86,7 @@ function Selection({ cancel }: { cancel?: () => void }) {
   const next = selected ? choose(value, selected, keep) : null;
   async function apply() {
     if (!next) return;
-    if (selected === value.character_id || (await save(next))) cancel?.();
+    if (await save(next)) cancel?.();
   }
   return (
     <View style={{ gap: 16 }}>
@@ -86,6 +106,7 @@ function Selection({ cancel }: { cancel?: () => void }) {
         </AppText>
         <Hint>당신의 일정과 함께하는 작은 친구를 만나보세요.</Hint>
       </View>
+      <Totals />
       {selected && (
         <Summary
           id={selected}
@@ -162,6 +183,17 @@ function Selection({ cancel }: { cancel?: () => void }) {
           </Row>
         ))}
       </View>
+      <SecretGrid
+        taskLabel={cancel ? "할 일 확인하기" : "건너뛰고 할 일 확인하기"}
+        selected={selected}
+        pick={(id) => {
+          pick(id);
+          retain(false);
+          play(true);
+        }}
+        size={width < 300 ? 32 : width < 360 ? 48 : 64}
+        toTasks={() => void toTasks()}
+      />
       {value.character_custom_name && selected !== value.character_id && (
         <Item
           label={"기존 이름 ‘" + value.character_custom_name + "’ 유지"}
@@ -194,22 +226,42 @@ function Selection({ cancel }: { cancel?: () => void }) {
     </View>
   );
 }
-export function Onboarding() {
-  const { onboarding, save, saving } = useFriends();
-  if (!onboarding) return null;
-  return (
-    <Modal
-      visible
-      animationType="fade"
-      onRequestClose={() => {
-        if (!saving) void save({ character_onboarding_completed: true });
-      }}
-    >
+export function Onboarding({ children }: PropsWithChildren) {
+  const { entry, retry, conflict, save, saving } = useFriends();
+  const { logout } = useSession();
+  if (entry === "loading") return <LoadingIndicator />;
+  if (entry === "retry")
+    return (
       <AppScreen full>
-        <Selection />
+        <AppText variant="h2">DAYS FRIENDS</AppText>
+        <Hint error>
+          계정의 친구 설정을 확인하지 못했어요. 연결을 확인하고 다시 시도해
+          주세요.
+        </Hint>
+        <AppButton label="다시 시도" onPress={retry} />
+        <TextAction label="로그아웃" onPress={() => void logout()} />
       </AppScreen>
-    </Modal>
-  );
+    );
+  if (entry === "choose")
+    return (
+      <AppScreen full>
+        {conflict ? (
+          <AppCard>
+            <AppText>
+              다른 기기에서 설정이 바뀌었어요. 계정 설정을 불러온 뒤 선택해
+              주세요.
+            </AppText>
+            <AppButton
+              label="계정 설정 사용"
+              onPress={saving ? undefined : () => void save({}, "server")}
+            />
+          </AppCard>
+        ) : (
+          <Selection />
+        )}
+      </AppScreen>
+    );
+  return children;
 }
 export function FriendEntry({ open }: { open: () => void }) {
   const { value, id, status, pending, conflict } = useFriends();
@@ -240,9 +292,25 @@ export function FriendEntry({ open }: { open: () => void }) {
     </Pressable>
   );
 }
-export function FriendSettings({ lock }: { lock: (v: boolean) => void }) {
-  const { value, status, saving, ready, save, conflict, error, retry } =
-    useFriends();
+export function FriendSettings({
+  lock,
+  close,
+}: {
+  lock: (v: boolean) => void;
+  close: () => void;
+}) {
+  const {
+    value,
+    status,
+    saving,
+    ready,
+    save,
+    conflict,
+    error,
+    retry,
+    collection,
+    unverified,
+  } = useFriends();
   const id = value.character_id;
   const [selecting, select] = useState(false);
   const [editing, edit] = useState(false);
@@ -255,14 +323,16 @@ export function FriendSettings({ lock }: { lock: (v: boolean) => void }) {
   }, [lock, saving]);
   useEffect(() => {
     retry();
-  }, [retry]);
+    collection.refresh();
+  }, [retry, collection.refresh]);
   useEffect(() => {
     if (conflict) {
       select(false);
       edit(false);
     }
   }, [conflict]);
-  if (selecting) return <Selection cancel={() => select(false)} />;
+  if (selecting)
+    return <Selection close={close} cancel={() => select(false)} />;
   async function rename(custom: string | null) {
     if (await save({ character_custom_name: custom })) edit(false);
   }
@@ -273,6 +343,8 @@ export function FriendSettings({ lock }: { lock: (v: boolean) => void }) {
       ) : (
         <Hint>하루를 함께하는 작은 친구를 만나보세요.</Hint>
       )}
+      <Totals />
+      {unverified && <Hint>선택한 친구의 획득 기록을 확인 중이에요.</Hint>}
       {conflict ? (
         <AppCard>
           <AppText variant="h3">다른 기기에서도 설정을 변경했어요.</AppText>

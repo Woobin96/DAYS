@@ -13,10 +13,31 @@ import type { Reaction } from "@/services/friends/state";
 import { widgets } from "../widgets/bridge";
 import { useTheme } from "@/theme";
 
+import { useCollection } from "./useCollection";
+import { available } from "@/services/friends/collection";
+import type { FriendId } from "@/services/friends/registry";
 function useStore() {
   const { userId, preview } = useCalendar();
   const settings = usePreferences(userId, preview);
-  const { value, active } = settings;
+  const { active } = settings;
+  const collection = useCollection(userId, preview, settings.offline, active);
+  const canUse = (id: FriendId) => available(collection.data, id);
+  const unverified =
+    !!settings.value.character_id && !canUse(settings.value.character_id);
+  const value = unverified
+    ? { ...settings.value, character_id: null, character_custom_name: null }
+    : settings.value;
+  const save: typeof settings.save = async (edit, resolution) => {
+    if (edit.character_id && !canUse(edit.character_id)) return false;
+    if (
+      unverified &&
+      resolution !== "server" &&
+      !edit.character_id &&
+      !edit.character_onboarding_completed
+    )
+      return false;
+    return settings.save(edit, resolution);
+  };
   const id = value.character_enabled ? value.character_id : null;
   const [reaction, show] = useState<{ pose: Reaction; taskDate?: string }>();
   const last = useRef(new Set<string>()).current;
@@ -49,10 +70,40 @@ function useStore() {
   const widgetId = value.character_widget_enabled ? id : null;
   const { mode } = useTheme();
   useEffect(() => {
-    if (settings.ready && !preview)
+    if (
+      settings.ready &&
+      !preview &&
+      settings.entry !== "loading" &&
+      settings.entry !== "retry" &&
+      (!unverified ||
+        collection.fresh ||
+        !settings.value.character_widget_enabled ||
+        !settings.value.character_enabled)
+    )
       widgets?.friend?.(userId, widgetId ?? "", mode);
-  }, [settings.ready, preview, userId, widgetId, mode]);
-  return { ...settings, id, react, reaction };
+  }, [
+    settings.ready,
+    settings.entry,
+    collection.fresh,
+    settings.value.character_widget_enabled,
+    settings.value.character_enabled,
+    unverified,
+    preview,
+    userId,
+    widgetId,
+    mode,
+  ]);
+  return {
+    ...settings,
+    value,
+    save,
+    canUse,
+    collection,
+    unverified,
+    id,
+    react,
+    reaction,
+  };
 }
 const Context = createContext<ReturnType<typeof useStore> | null>(null);
 export function useFriends() {

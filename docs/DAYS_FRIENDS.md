@@ -18,9 +18,9 @@
 
 ## 캐릭터와 원본
 
-왼쪽부터 모모, 두부, 비니, 밤이, 삐삐, 펭이, 폭시, 뭉이, 비트다. 각 행은 아래 상태 순서의 첫 프레임이다.
+왼쪽부터 모모, 두부, 비니, 밤이, 삐삐, 펭이, 폭시, 뭉이, 비트, 피닉스, 드라코, 고스티다. 각 행은 아래 상태 순서의 첫 프레임이다. 아래 개발용 원본에는 잠금 전용 실루엣과 별도로 히든 캐릭터의 모습이 포함된다.
 
-![9종과 12개 상태](friends.png)
+![12종과 12개 상태](friends.png)
 
 | ID | 캐릭터 | 색상 | 표현 |
 |---|---|---|---|
@@ -33,6 +33,9 @@
 | foxy | 폭시 · 여우 | #E87A40 | 흰 볼과 큰 꼬리 |
 | mung | 뭉이 · 슬라임 | #8FCDA6 | 탄력 있는 몸체 |
 | bit | 비트 · 로봇 | #91A9C6 | 민트색 화면과 안테나 |
+| phoenix | 피닉스 · 아기 불사조 | #EE8750 | 불꽃 깃털과 날개 · 10회 |
+| draco | 드라코 · 아기 드래곤 | #80BCA0 | 뿔과 꼬리 · 30회 |
+| ghosty | 고스티 · 꼬마 유령 | #E5DFF7 | 물결과 별빛 · 50회 |
 
 Node 24 이상에서 `node scripts/friends.mjs`로 재생성하고 `node --test tests/friends.test.mjs`로 검사한다. `src/services/friends/registry.ts`의 영구 ID와 상태 순서, `src/features/friends/assets.ts`의 정적 require, Android의 friendSheets 및 FriendPose와 SQL 허용 목록을 함께 관리한다.
 
@@ -48,7 +51,7 @@ Today의 날짜·인사 옆에서 오늘 일정과 남은 할 일을 요약한�
 
 ## Supabase 적용
 
-기존 profiles 및 활성 세션 정책 설치 후 SQL Editor에서 [202612230001_days_friends.sql](../supabase/migrations/202612230001_days_friends.sql)을 한 번 실행한다. 신규 설정은 기본값으로 시작한다. 기존 프로필 updated_at 트리거와 세션 RLS를 재사용한다. 쓰기 권한은 캐릭터 설정 열만 추가한다. character_revision은 캐릭터 설정을 수정할 때 서버 트리거가 올린다. 별도 Edge Function이나 환경변수는 필요 없다.
+기존 202612230001_days_friends.sql과 Task 구조를 전제로 [신규 SQL 적용 전후 확인 절차](SECRET_FRIENDS.md)를 따른다. 과거 SQL을 반복 실행하지 않는다. 기존 프로필 updated_at 트리거와 세션 RLS를 재사용한다. character_revision은 캐릭터 설정을 수정할 때 서버 트리거가 올린다. 별도 Edge Function이나 환경변수는 필요 없다.
 
 - 계정별 AsyncStorage 키 `days.friends.v1.{owner}`에 마지막 상태와 전송 대기 여부를 함께 기록한다. 로그인·앱 복귀·연결 복구·설정 진입 시 재확인한다. 연속 변경은 마지막 값으로 합친다.
 - 서버 값이 같으면 응답을 받지 못한 쓰기도 동기화된 것으로 확인한다. 다르면 사용자 ID와 원래 revision이 모두 일치하는 행에만 쓴다. 충돌 시 MY에서 기기 또는 서버 설정 전체 중 하나를 선택한다. 오류 시 2초부터 최대 60초까지 간격을 늘려 최대 6회 자동 재시도한다. 실패한 내용은 기기에 유지한다.

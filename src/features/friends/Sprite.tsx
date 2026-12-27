@@ -16,22 +16,22 @@ import {
 import { useFriends } from "./Store";
 import { sprites } from "./assets";
 
-function useMotion() {
-  const [reduced, set] = useState(true);
+export function useMotion() {
+  const [reduced, set] = useState<boolean>();
   useEffect(() => {
     let live = true;
     void AccessibilityInfo.isReduceMotionEnabled()
       .then((v) => {
         if (live) set(v);
       })
-      .catch(() => {});
+      .catch(() => set(true));
     const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", set);
     return () => {
       live = false;
       sub.remove();
     };
   }, []);
-  return !reduced;
+  return reduced === undefined ? undefined : !reduced;
 }
 function useFrame(pose: Pose, run: boolean) {
   const [frame, set] = useState(0);
@@ -73,21 +73,21 @@ export function Sprite({
   size?: number;
   animate?: boolean;
 }) {
-  const { value, active } = useFriends();
+  const { value, active, canUse } = useFriends();
   const motion = useMotion();
   const [failure, fail] = useState(0);
   useEffect(() => fail(0), [id]);
   const frame = useFrame(
     pose,
     active &&
-      motion &&
+      !!motion &&
       animate &&
       value.character_animation_enabled &&
       failure === 0,
   );
   const sheet = sprites[id]?.sheet;
   const fallback = failure > 0 || !sheet;
-  if (failure >= 3) return null;
+  if (failure >= 3 || !canUse(id)) return null;
   const source = fallback
     ? failure === 2
       ? sprites.momo.static

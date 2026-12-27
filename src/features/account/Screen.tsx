@@ -108,7 +108,7 @@ function Details({
   function content() {
     switch (panel) {
       case "friends":
-        return <FriendSettings lock={lock} />;
+        return <FriendSettings lock={lock} close={close} />;
       case "theme":
         return (
           <Group title="이 기기의 테마">

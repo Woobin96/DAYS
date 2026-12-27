@@ -71,3 +71,18 @@ export async function reconcile(
 }
 export const backoff = (attempt: number) =>
   Math.min(60000, 2000 * 2 ** Math.min(5, attempt));
+
+// The protected route has already verified auth and the profile. Wait for a
+// server decision before trusting a cached first-run flag on a new session.
+export function entryState(
+  preview: boolean,
+  ready: boolean,
+  checked: boolean,
+  offline: boolean,
+  state: Snapshot | null,
+) {
+  if (preview) return "home";
+  if (!ready || (!offline && !checked)) return "loading";
+  if (!state) return "retry";
+  return state.value.character_onboarding_completed ? "home" : "choose";
+}

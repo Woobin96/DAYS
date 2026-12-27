@@ -100,17 +100,27 @@ export function taskRepository(
       throw Error("read");
     return data as Master[];
   }
-  async function write(w: Write) {
+  async function write(w: Write, replay = false) {
     if (db) {
-      const { data, error } = await db.rpc("days_task_write", {
-        p_id: w.id,
-        p_revision: w.revision,
-        p_op: w.op,
-        p_day: w.day,
-        p_data: w.data,
-      });
+      const { data, error, status } = await db.rpc(
+        replay ? "days_friend_retry_task" : "days_task_write",
+        {
+          ...(replay ? { p_owner: user } : {}),
+          p_id: w.id,
+          p_revision: w.revision,
+          p_op: w.op,
+          p_day: w.day,
+          p_data: w.data,
+        },
+      );
       if (error || data === null)
-        throw Error(error?.code === "P0002" ? "stale" : "write");
+        throw Error(
+          error?.code === "P0002"
+            ? "stale"
+            : status === 0 || status === 503
+              ? "network"
+              : "write",
+        );
     } else {
       const existing = memory.find((m) => m.id === w.id);
       if ((existing?.revision ?? 0) !== w.revision) throw Error("stale");

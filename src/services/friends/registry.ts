@@ -8,7 +8,32 @@ export const friends = {
   foxy: ["폭시", "여우", "영리한 전략가", "#E87A40"],
   mung: ["뭉이", "슬라임", "말랑한 낙천주의자", "#8FCDA6"],
   bit: ["비트", "로봇", "정확한 일정 관리자", "#91A9C6"],
+  phoenix: ["피닉스", "아기 불사조", "다시 일어나는 긍정주의자", "#EE8750"],
+  draco: ["드라코", "아기 드래곤", "꾸준히 성장하는 모험가", "#80BCA0"],
+  ghosty: ["고스티", "꼬마 유령", "자유롭고 신비로운 낙천주의자", "#E5DFF7"],
 } as const;
+export const secrets = {
+  phoenix: {
+    threshold: 10,
+    rarity: "RARE",
+    message: "실패해도 다시 시작할 수 있어!",
+  },
+  draco: {
+    threshold: 30,
+    rarity: "EPIC",
+    message: "작은 목표부터 하나씩 정복하자!",
+  },
+  ghosty: {
+    threshold: 50,
+    rarity: "LEGENDARY",
+    message: "미루고 싶은 마음은 내가 데려갈게!",
+  },
+} as const;
+export type SecretId = keyof typeof secrets;
+export const secretIds = Object.keys(secrets) as SecretId[];
+export function secret(id: string): id is SecretId {
+  return Object.hasOwn(secrets, id);
+}
 export type FriendId = keyof typeof friends;
 export const ids = Object.keys(friends) as FriendId[];
 export const poses = [

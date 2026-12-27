@@ -1,7 +1,12 @@
 // Draw original pixel tiles from discrete layers. Run from the repo root with Node 24+.
 import { crc32, deflateSync } from "node:zlib";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { friends, ids, poses } from "../src/services/friends/registry.ts";
+import {
+  friends,
+  ids,
+  poses,
+  secret,
+} from "../src/services/friends/registry.ts";
 
 const ink = "3B2437",
   milk = "FFF3DC",
@@ -18,6 +23,9 @@ const shade = {
   foxy: "AB442D",
   mung: "47977B",
   bit: "536787",
+  phoenix: "D75C39",
+  draco: "52957B",
+  ghosty: "B6A8DC",
 };
 const light = {
   momo: "FFC174",
@@ -29,8 +37,13 @@ const light = {
   foxy: "FFAC61",
   mung: "C6FFE5",
   bit: "C3D7ED",
+  phoenix: "FFCF6E",
+  draco: "B1E4BF",
+  ghosty: "FFF9F3",
 };
 function tile(id, pose, f) {
+  const outline =
+    { phoenix: "A44932", draco: "395B50", ghosty: "74718C" }[id] ?? ink;
   const cells = Array.from({ length: 32 }, () => Array(32).fill(null));
   const fur = friends[id][3].slice(1),
     dark = shade[id],
@@ -81,7 +94,106 @@ function tile(id, pose, f) {
     shape(5, 15 - step, [3, 5, 6, 7, 8, 5], milk);
     rect(6, 25 - step, 6, 3, dark);
   }
-  if (id === "mung") {
+  if (id === "phoenix") {
+    const flame = pose === "MORNING" || party ? "FFAD32" : "F65C32";
+    // Bent crest, feathered wings and a little three-colour fire tail.
+    dy = Math.max(-2, dy);
+    shape(25, 16 - step, [1, 2, 3, 4, 5, 6, 7, 7, 6, 6, 5, 3], flame);
+    shape(25, 20 - step, [1, 2, 3, 4, 5, 4, 3], hi);
+    for (const x of [10, 18]) patch(x, 26, 5, 4, dark);
+    shape(
+      16,
+      6,
+      [
+        6, 12, 16, 18, 18, 20, 20, 20, 20, 20, 20, 20, 18, 18, 18, 18, 16, 16,
+        14, 12, 8, 6,
+      ],
+      fur,
+    );
+    shape(16, 16, [6, 10, 12, 12, 12, 12, 12, 12, 10, 8, 6], hi);
+    shape(16, 3, [1, 4, 6, 7, 6, 4, 2], flame);
+    patch(17, 2, 3, 4, flame);
+    rect(16, 4, 2, 4, hi);
+    rect(14, 6, 2, 2, hi);
+    for (const side of [-1, 1]) {
+      const wing = wave ? 12 + step : rest ? 6 : 9;
+      const top = wave ? 13 + step : 19;
+      shape(
+        16 + wing * side,
+        top,
+        wave ? [5, 5, 4, 5, 4, 3, 4, 3, 2] : [2, 4, 5, 5, 5, 4, 3],
+        dark,
+      );
+      shape(
+        16 + wing * side,
+        top,
+        wave ? [4, 4, 3, 4, 3, 2, 3, 2] : [2, 4, 4, 4, 3, 2],
+        hi,
+      );
+      rect(15 + wing * side, top + 1, 2, 2, milk);
+    }
+    rect(13, 9, 6, 1, hi);
+    rect(15, 10, 2, 1, hi);
+  } else if (id === "draco") {
+    const horn = "E9D89B";
+    patch(19, 24, 9, 4, dark);
+    patch(25, 19 - step, 5, 8 + step, fur);
+    shape(27, 16 - step, [2, 4, 5, 4, 3], horn);
+    for (const side of [-1, 1]) {
+      const x = 16 + side * (wave ? 12 : 10);
+      const y = wave ? 12 + step : 16;
+      shape(x, y, [2, 3, 4, 5, 6, 7, 7, 6, 5, 4], dark);
+      shape(x, y + 3, [1, 2, 3, 4, 5, 4], horn);
+    }
+    patch(8, 16, 16, 12, fur);
+    patch(11, 19, 10, 9, milk);
+    for (const y of [22, 25]) rect(12, y, 8, 1, horn);
+    for (const x of [8, 18]) patch(x, 26, 6, 4, dark);
+    shape(
+      16,
+      6,
+      [8, 14, 16, 18, 20, 20, 20, 20, 20, 20, 20, 18, 16, 14, 10],
+      fur,
+    );
+    for (const x of [8, 21]) {
+      rect(x, 4, 3, 4, horn);
+      rect(x + 1, 3, 1, 2, horn);
+      rect(x, 7, 3, 1, "E7A171");
+      rect(x + 1, 9, 2, 1, hi);
+    }
+    shape(16, 4, [1, 3, 5, 3, 1], dark);
+    patch(11, 15, 10, 4, hi);
+    paw(wave ? 5 : 7, wave ? 18 - step : 21, fur);
+    paw(wave ? 23 : 21, wave ? 18 + step : 21, fur);
+    if (rest) patch(13, 25, 10, 4, hi);
+  } else if (id === "ghosty") {
+    dy = rest ? 2 : dy - step;
+    shape(
+      16,
+      5,
+      [
+        6, 10, 14, 16, 18, 18, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+        22, 22, 22,
+      ],
+      fur,
+    );
+    shape(
+      16,
+      7,
+      [6, 10, 14, 16, 16, 18, 18, 18, 18, 18, 18, 18, 18, 16, 16, 14],
+      hi,
+    );
+    for (const x of [5, 13, 21]) {
+      const y = rest ? 22 : 22 + (x === 13 ? -step : step);
+      patch(x, y, 6, 6, dark);
+      patch(x, y, 6, 5, fur);
+    }
+    patch(3, wave ? 12 + step : 17, 6, 5, fur);
+    patch(23, wave ? 12 - step : 17, 6, 5, fur);
+    star(15, 22, "B6A8DC");
+    star(25, 7 - step, "B6A8DC");
+    rect(7, 20, 2, 3, hi);
+  } else if (id === "mung") {
     const top = 9 + (rest ? 2 : 0) + step;
     shape(16, top, [7, 11, 15, 17, 19, 19, 21, 21], fur);
     patch(5, top + 7, 22, 22 - top, fur);
@@ -197,6 +309,10 @@ function tile(id, pose, f) {
     );
   }
   const eye = id === "mung" ? 18 : id === "bini" ? 15 : 13;
+  if (secret(id) && pose === "BUSY") {
+    rect(10, 11, 3, 1, outline);
+    rect(19, 11, 3, 1, outline);
+  }
   const look = pose === "UPCOMING" ? 1 : pose === "OFFLINE" ? -1 : 0;
   for (const x of [11, 19]) {
     if (party) {
@@ -219,7 +335,7 @@ function tile(id, pose, f) {
       );
     rect(x === 11 ? 8 : 21, eye + 2, 3, 1, blush);
   }
-  if (id === "peng" || id === "pipi") {
+  if (id === "peng" || id === "pipi" || id === "phoenix") {
     rect(14, eye + 2, 4, 2, "FF9633");
     rect(15, eye + 4, 2, 1, dark);
   } else {
@@ -291,7 +407,7 @@ function tile(id, pose, f) {
       (value, x) =>
         value ||
         (cells[y - 1]?.[x] || cells[y + 1]?.[x] || row[x - 1] || row[x + 1]
-          ? ink
+          ? outline
           : null),
     ),
   );
@@ -342,6 +458,11 @@ mkdirSync(dir, { recursive: true });
 const native = "plugins/days-widget/res/drawable-nodpi";
 for (const id of ids) {
   const rows = poses.map((p) => [0, 1, 2, 3].map((f) => tile(id, p, f)));
+  if (secret(id))
+    png(
+      dir + "/" + id + "-locked.png",
+      rows[0][0].map((row) => row.map((c) => (c ? "50515A" : null))),
+    );
   png(dir + "/" + id + ".png", rows[0][0]);
   png(dir + "/" + id + "-frames.png", rows.flatMap(across), 3);
   png(

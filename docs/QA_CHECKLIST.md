@@ -2,6 +2,8 @@
 
 ## DAYS FRIENDS
 
+[Secret Friends 신규 검증과 실기기 확인 항목](SECRET_FRIENDS.md) · 아래 표는 최초 9종 버전의 검증 이력이다.
+
 [설정과 에셋 재생성](DAYS_FRIENDS.md) · 테스트 계정과 로컬 임시 DB로 검증했다.
 
 | 항목 | 결과 |

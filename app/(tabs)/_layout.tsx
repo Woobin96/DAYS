@@ -1,3 +1,4 @@
+import { RewardHost } from "@/features/friends/Secrets";
 import { FriendsProvider } from "@/features/friends/Store";
 import { Onboarding } from "@/features/friends/Settings";
 import { widgets } from "@/features/widgets/bridge";
@@ -24,8 +25,9 @@ export default function Navigation() {
     <CalendarProvider>
       <SettingsProvider>
         <FriendsProvider>
-          <TabBar />
-          <Onboarding />
+          <Onboarding>
+            <TabBar />
+          </Onboarding>
         </FriendsProvider>
       </SettingsProvider>
     </CalendarProvider>
@@ -40,6 +42,7 @@ function TabBar() {
     <DayProvider>
       <TaskProvider>
         <NoticeHost>
+          <RewardHost />
           {widgets && <WidgetHost />}
           <Tabs
             screenListeners={{ tabPress: () => pulse() }}

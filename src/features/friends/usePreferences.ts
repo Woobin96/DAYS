@@ -8,6 +8,7 @@ import {
   type Preferences,
 } from "@/services/friends/preferences";
 import {
+  entryState,
   backoff,
   restore,
   reconcile,
@@ -24,6 +25,7 @@ export function usePreferences(owner: string, preview: boolean) {
   const [record, setRecord] = useState<Snapshot | null>(null);
   const [conflict, setConflict] = useState<Snapshot>();
   const [ready, loaded] = useState(false);
+  const [checked, checkedServer] = useState(false);
   const [saving, saveBusy] = useState(false);
   const [message, report] = useState("");
   const [error, fail] = useState("");
@@ -107,7 +109,10 @@ export function usePreferences(owner: string, preview: boolean) {
     }
   }
   useEffect(() => {
-    if (offline) attempt.current = 0;
+    if (offline) {
+      attempt.current = 0;
+      checkedServer(true);
+    }
     if (!ready || !active || offline || preview || conflict) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -119,19 +124,28 @@ export function usePreferences(owner: string, preview: boolean) {
         const result = await reconcile(owner, original, remote, live);
         if (!live()) return;
         if (result.conflict) {
+          // An explicit server decision wins at entry. Keep the local draft for MY.
           setConflict(result.conflict);
+          checkedServer(true);
           return;
         }
         if (JSON.stringify(original) !== JSON.stringify(result.snapshot)) {
-          await AsyncStorage.setItem(key, JSON.stringify(result.snapshot));
+          await AsyncStorage.setItem(
+            key,
+            JSON.stringify(result.snapshot),
+          ).catch(() => {
+            fail("계정 설정은 확인했지만 이 기기에 보관하지 못했어요.");
+          });
           if (!live()) return;
           latest.current = result.snapshot;
           setRecord(result.snapshot);
         }
         attempt.current = 0;
+        checkedServer(true);
         report("계정과 동기화됨");
       } catch {
         if (!live()) return;
+        checkedServer(true);
         report(
           original?.pending
             ? "기기에 저장됨 · 계정 동기화 실패"
@@ -151,6 +165,13 @@ export function usePreferences(owner: string, preview: boolean) {
   }, [owner, key, preview, ready, offline, active, conflict, request, retry]);
 
   const value = record?.value ?? initial;
+  const entry = entryState(
+    preview,
+    ready,
+    checked,
+    offline,
+    conflict ?? record,
+  );
   const status = preview
     ? "미리보기에서만 적용됩니다."
     : offline
@@ -170,10 +191,7 @@ export function usePreferences(owner: string, preview: boolean) {
     retry,
     conflict,
     pending: !!record?.pending && !preview,
-    onboarding:
-      !preview &&
-      !!record &&
-      !value.character_onboarding_completed &&
-      !value.character_id,
+    entry,
+    onboarding: entry === "choose",
   };
 }

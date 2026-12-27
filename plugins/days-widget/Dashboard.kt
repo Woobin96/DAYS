@@ -159,6 +159,9 @@ internal val friendSheets = mapOf(
     "pipi" to R.drawable.days_friend_pipi, "peng" to R.drawable.days_friend_peng,
     "foxy" to R.drawable.days_friend_foxy, "mung" to R.drawable.days_friend_mung,
     "bit" to R.drawable.days_friend_bit,
+    "phoenix" to R.drawable.days_friend_phoenix,
+    "draco" to R.drawable.days_friend_draco,
+    "ghosty" to R.drawable.days_friend_ghosty,
 )
 internal class WidgetTheme(context: Context) {
     private val mode = prefs(context).getString("theme", "system")

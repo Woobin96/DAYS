@@ -1,3 +1,4 @@
+import { TaskGoal } from "../friends/Secrets";
 import { AppFab, fabClearance } from "@/components/AppFab";
 import { useState, useEffect, useMemo } from "react";
 import { Pressable, ScrollView, SectionList, View } from "react-native";
@@ -83,6 +84,8 @@ export default function Task() {
     open,
     create,
     pivot,
+    pending,
+    waiting,
     jump,
   } = useTasks();
   const [filter, choose] = useState("전체"),
@@ -226,6 +229,7 @@ export default function Task() {
           </>
         )}
         {stats.failed && <TaskFailure retry={stats.retry} />}
+        <TaskGoal pending={!!pending?.data?.completed_at || waiting} />
       </View>
       <ScrollView
         horizontal
