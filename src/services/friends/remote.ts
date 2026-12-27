@@ -24,11 +24,17 @@ export const remote: Remote = {
   },
 };
 
-export async function readCollection(owner: string) {
-  const { data, error } = await supabase().rpc("days_friend_collection", {
+export async function readCollection(
+  owner: string,
+  first?: string,
+  keep = false,
+) {
+  const { data, error } = await supabase().rpc("days_friend_attend", {
+    p_first: first ?? null,
+    p_keep: keep,
     p_owner: owner,
   });
-  if (error || !data) throw Error("collection");
+  if (error || !data) throw Error(error?.code ?? "empty");
   return data;
 }
 export async function markSeen(owner: string, id: string) {

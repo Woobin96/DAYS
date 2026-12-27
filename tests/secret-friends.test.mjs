@@ -35,13 +35,24 @@ test("server grant identity, count and order are mandatory, locks are closed whi
     secretIds.map((id) => secrets[id].threshold),
     [10, 30, 50],
   );
-  assert.equal(ids.filter((id) => available(undefined, id)).length, 9);
+  assert.equal(ids.filter((id) => available(undefined, id)).length, 0);
   assert.equal(progress(undefined, 10), null);
   for (const count of [0, 9, 10, 11, 29, 30, 31, 49, 50, 51, 999]) {
     const total = [10, 30, 50].filter((n) => count >= n).length;
     const awards = secretIds.slice(0, total).map((id) => ({ id, seen: false }));
-    const state = collection({ owner: "A", count, awards }, "A");
-    assert.equal(ids.filter((id) => available(state, id)).length, 9 + total);
+    const state = collection(
+      {
+        owner: "A",
+        count,
+        awards,
+        days: 0,
+        date: "2026-12-27",
+        admin: false,
+        basic: [],
+      },
+      "A",
+    );
+    assert.equal(ids.filter((id) => available(state, id)).length, total);
     assert.equal(nextFriend(state), secretIds[total]);
     for (const award of awards) {
       assert.equal(announcement(state), award.id);
@@ -64,5 +75,56 @@ test("server grant identity, count and order are mandatory, locks are closed whi
       ],
     ],
   ])
-    assert.throws(() => collection({ owner: "A", count, awards }, "A"));
+    assert.throws(() =>
+      collection(
+        {
+          owner: "A",
+          count,
+          awards,
+          days: 0,
+          date: "2026-12-27",
+          admin: false,
+          basic: [],
+        },
+        "A",
+      ),
+    );
+});
+test("attendance grants are separate from developer visibility and secret rewards", () => {
+  const base = {
+    owner: "A",
+    days: 7,
+    date: "2026-12-27",
+    count: 0,
+    awards: [],
+    admin: false,
+    basic: [
+      { id: "momo", seen: true, step: null, source: "LEGACY" },
+      { id: "bit", seen: false, step: 7, source: "ATTENDANCE" },
+    ],
+  };
+  const state = collection(base, "A");
+  assert.equal(announcement(state), "bit");
+  assert.deepEqual(
+    ids.filter((id) => available(state, id)),
+    ["momo", "bit"],
+  );
+  assert.equal(
+    ids.filter((id) => available({ ...state, admin: true }, id)).length,
+    12,
+  );
+  assert.equal(available(state, "ghosty"), false);
+  for (const change of [
+    { id: "ghosty" },
+    { id: "momo" },
+    { step: 14 },
+    { step: 6 },
+  ]) {
+    assert.throws(() =>
+      collection(
+        { ...base, basic: [base.basic[0], { ...base.basic[1], ...change }] },
+        "A",
+      ),
+    );
+  }
 });

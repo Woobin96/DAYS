@@ -193,7 +193,10 @@ function Details({
 }
 export default function Account() {
   const google = useGoogle();
-  const { gc } = useLocalSearchParams<{ gc?: string }>();
+  const { gc, friends } = useLocalSearchParams<{
+    gc?: string;
+    friends?: string;
+  }>();
   const router = useRouter();
   const {
     state: { account },
@@ -215,6 +218,12 @@ export default function Account() {
     set(which);
   }
   const close = () => open();
+  useEffect(() => {
+    if (friends === "1") {
+      open("friends");
+      router.setParams({ friends: undefined });
+    }
+  }, [friends]);
   useEffect(() => {
     if (typeof gc !== "string" || preview || google.busy) return;
     router.setParams({ gc: undefined });

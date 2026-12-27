@@ -5,6 +5,8 @@ import { AppButton, AppCard, AppScreen, AppText, Row } from "@/components";
 import { useTheme } from "@/theme";
 import {
   friends,
+  type FriendId,
+  secret,
   secretIds,
   secrets,
   type SecretId,
@@ -19,13 +21,13 @@ import { TextAction } from "../auth/Form";
 import { Hint } from "../account/Parts";
 import { useFriends } from "./Store";
 import { Sprite, useMotion } from "./Sprite";
-import { masks } from "./assets";
+import { masks, sprites } from "./assets";
 
-function Mask({ id, size }: { id: SecretId; size: number }) {
+function Mask({ id, size }: { id: FriendId; size: number }) {
   const { colors } = useTheme();
   return (
     <Image
-      source={masks[id]}
+      source={secret(id) ? masks[id] : sprites[id].static}
       accessible={false}
       fadeDuration={0}
       style={[
@@ -39,21 +41,90 @@ function Mask({ id, size }: { id: SecretId; size: number }) {
 }
 export function Totals() {
   const {
-    collection: { data, failed, refresh, preview },
+    collection: { data, failed, refresh, preview, fresh },
   } = useFriends();
   const { colors } = useTheme();
-  const count = preview ? 0 : data?.awards.length;
+  const count = data?.admin ? 3 : data?.awards.length;
+  const basic = data?.admin ? 9 : data?.basic.length;
+  const done = basic === 9;
+  const progress = data ? (done ? 7 : data.days % 7) : 0;
   return (
     <View style={{ gap: 6 }}>
       <Row style={{ flexWrap: "wrap", justifyContent: "space-between" }}>
         <AppText variant="large">
           수집한 친구{" "}
           <AppText variant="large" style={{ color: colors.primary }}>
-            {count === undefined ? "–" : 9 + count} / 12
+            {count === undefined || basic === undefined ? "–" : basic + count} /
+            12
           </AppText>
         </AppText>
-        <Hint>히든 {count ?? "–"} / 3</Hint>
+        <Hint>
+          기본 {basic ?? "–"} / 9 · 히든 {count ?? "–"} / 3
+        </Hint>
       </Row>
+      {!preview && (
+        <AppCard>
+          <View style={{ gap: 10 }}>
+            <AppText variant="h3">
+              {data ? "누적 출석 " + data.days + "일" : "출석 확인 중"}
+            </AppText>
+            <Hint>
+              {fresh && data
+                ? "오늘 출석 완료 · " + data.date + " (한국 시간)"
+                : "출석 확인 대기 중"}
+            </Hint>
+            {data && (
+              <>
+                <Row style={{ gap: 4 }}>
+                  {Array.from({ length: 7 }, (_, i) => (
+                    <View
+                      key={i}
+                      style={{
+                        flex: 1,
+                        alignItems: "center",
+                        paddingVertical: 9,
+                        borderRadius: 8,
+                        backgroundColor:
+                          i < progress ? colors.primary : colors.secondary,
+                      }}
+                    >
+                      <Feather
+                        name={
+                          i === 6 ? "gift" : i < progress ? "check" : "circle"
+                        }
+                        size={15}
+                        color={i < progress ? colors.onPrimary : colors.muted}
+                      />
+                    </View>
+                  ))}
+                </Row>
+                <AppText>
+                  {done
+                    ? "모든 기본 친구를 만났어요!"
+                    : !basic && data.days >= 7
+                      ? "첫 친구를 선택하면 기다리는 보상을 받아요."
+                      : "누적 보상 " +
+                        progress +
+                        "/7 · 다음 친구까지 " +
+                        (7 - progress) +
+                        "일"}
+                </AppText>
+                {data.basic[0]?.source === "LEGACY" && (
+                  <Hint>
+                    기존에 함께하던 친구는 계속 보유해요. 다른 기본 친구는 이제
+                    누적 출석 7일마다 무작위로 한 명씩 만나요.
+                  </Hint>
+                )}
+                {data.admin && (
+                  <Hint>
+                    개발자 이용 권한 · 실제 획득 기록과 별도로 표시돼요.
+                  </Hint>
+                )}
+              </>
+            )}
+          </View>
+        </AppCard>
+      )}
       {failed && (
         <TextAction
           label="수집 기록을 불러오지 못했어요 · 다시 시도"
@@ -242,7 +313,7 @@ export function TaskGoal({ pending }: { pending: boolean }) {
       <TextAction label="친구 수집 기록 다시 확인" onPress={refresh} />
     ) : null;
   const id = nextFriend(data);
-  if (!id) return <Hint>모든 친구를 만났어요 · 12 / 12</Hint>;
+  if (!id) return <Hint>히든 친구를 모두 만났어요 · 3 / 3</Hint>;
   const target = secrets[id].threshold;
   return (
     <View style={{ marginTop: 12, gap: 6 }}>
@@ -274,10 +345,18 @@ export function RewardHost() {
     return null;
   return <Reward key={id} id={id} defer={() => defer(true)} />;
 }
-function Reward({ id, defer }: { id: SecretId; defer: () => void }) {
+function Reward({ id, defer }: { id: FriendId; defer: () => void }) {
   const { collection, value, save, saving } = useFriends();
   const { colors } = useTheme();
-  const { rarity, message, threshold } = secrets[id];
+  const basic = !secret(id);
+  const { rarity, message, threshold } = secret(id)
+    ? secrets[id]
+    : {
+        rarity: "출석 완료 · BASIC",
+        message: friends[id][2],
+        threshold: collection.data?.basic.find((a) => a.id === id)?.step,
+      };
+  const [phase, setPhase] = useState(0);
   const [name, kind, , tint] = friends[id];
   const motion = useMotion();
   const [reveal, show] = useState(false);
@@ -291,9 +370,14 @@ function Reward({ id, defer }: { id: SecretId; defer: () => void }) {
       show(true);
       return;
     }
-    const timer = setTimeout(() => show(true), 550);
-    return () => clearTimeout(timer);
-  }, [animate, reveal]);
+    const timers = [setTimeout(() => show(true), basic ? 1550 : 550)];
+    if (basic)
+      timers.push(
+        setTimeout(() => setPhase(1), 500),
+        setTimeout(() => setPhase(2), 950),
+      );
+    return () => timers.forEach(clearTimeout);
+  }, [animate, reveal, basic]);
   async function finish(equip: boolean) {
     if (lock.current || saving) return;
     lock.current = true;
@@ -330,6 +414,12 @@ function Reward({ id, defer }: { id: SecretId; defer: () => void }) {
               NEW FRIEND!
             </AppText>
             <AppText variant="large">{rarity}</AppText>
+            {basic && reveal && (
+              <Hint>
+                새로운 친구가 찾아왔어요! · 기본{" "}
+                {collection.data?.admin ? 9 : collection.data?.basic.length}/9
+              </Hint>
+            )}
             <View
               style={{
                 width: 184,
@@ -342,6 +432,12 @@ function Reward({ id, defer }: { id: SecretId; defer: () => void }) {
             >
               {reveal ? (
                 <Sprite id={id} pose="COMPLETE" size={144} />
+              ) : basic && phase < 2 ? (
+                <Feather
+                  name={phase ? "package" : "gift"}
+                  color={colors.primary}
+                  size={phase ? 92 : 76}
+                />
               ) : (
                 <Mask id={id} size={144} />
               )}
@@ -352,7 +448,10 @@ function Reward({ id, defer }: { id: SecretId; defer: () => void }) {
                   {name}
                 </AppText>
                 <Hint>
-                  {kind} · 할 일 {threshold}개 완료
+                  {kind} ·{" "}
+                  {basic
+                    ? "누적 출석 " + threshold + "일"
+                    : "할 일 " + threshold + "개 완료"}
                 </Hint>
                 <AppText variant="large" style={{ textAlign: "center" }}>
                   {message}
@@ -375,7 +474,7 @@ function Reward({ id, defer }: { id: SecretId; defer: () => void }) {
                 onPress={busy || saving ? undefined : () => void finish(true)}
               />
               <TextAction
-                label="나중에"
+                label={basic ? "나중에 선택하기" : "나중에"}
                 muted
                 onPress={busy || saving ? undefined : () => void finish(false)}
               />

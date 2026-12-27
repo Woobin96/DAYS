@@ -1,3 +1,4 @@
+import { Pressable as AttendanceLink } from "react-native";
 import { useFriends } from "../friends/Store";
 import { usePreferredZone } from "../notifications/Host";
 import { Companion } from "../friends/Sprite";
@@ -30,7 +31,7 @@ function Dashboard() {
   const router = useRouter();
   const tasks = useTasks();
   const { create, cards } = useDays();
-  const { id, react, offline } = useFriends();
+  const { id, react, offline, collection } = useFriends();
   const [requested, request] = useState(false);
   const started = useRef(false);
   const {
@@ -129,6 +130,21 @@ function Dashboard() {
           </View>
           {pose && <Companion route="/" size={64} pose={pose} touch />}
         </View>
+        {!collection.preview && (
+          <AttendanceLink
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={() =>
+              router.navigate({ pathname: "/my", params: { friends: "1" } })
+            }
+          >
+            <AppText style={{ color: colors.primary }}>
+              {collection.fresh && collection.data
+                ? "오늘 출석 완료 · 누적 " + collection.data.days + "일  ›"
+                : "출석 확인 대기 중  ›"}
+            </AppText>
+          </AttendanceLink>
+        )}
         <Week
           week={week}
           selected={selected}

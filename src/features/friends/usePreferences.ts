@@ -21,7 +21,7 @@ export function usePreferences(owner: string, preview: boolean) {
   const net = useNetworkState();
   const offline =
     net.isConnected === false || net.isInternetReachable === false;
-  const [active, setActive] = useState(AppState.currentState !== "background");
+  const [active, setActive] = useState(AppState.currentState === "active");
   const [record, setRecord] = useState<Snapshot | null>(null);
   const [conflict, setConflict] = useState<Snapshot>();
   const [ready, loaded] = useState(false);

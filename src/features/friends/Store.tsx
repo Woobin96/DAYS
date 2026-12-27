@@ -14,6 +14,8 @@ import { widgets } from "../widgets/bridge";
 import { useTheme } from "@/theme";
 
 import { useCollection } from "./useCollection";
+import { secret } from "@/services/friends/registry";
+import { readCollection } from "@/services/friends/remote";
 import { available } from "@/services/friends/collection";
 import type { FriendId } from "@/services/friends/registry";
 function useStore() {
@@ -21,7 +23,20 @@ function useStore() {
   const settings = usePreferences(userId, preview);
   const { active } = settings;
   const collection = useCollection(userId, preview, settings.offline, active);
-  const canUse = (id: FriendId) => available(collection.data, id);
+  const canUse = (id: FriendId) =>
+    preview ? !secret(id) : available(collection.data, id);
+  const first = collection.data?.basic.length === 0 && !collection.data.admin;
+  async function start(id: FriendId, keep: boolean) {
+    try {
+      await readCollection(userId, id, keep);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      collection.refresh();
+      settings.retry();
+    }
+  }
   const unverified =
     !!settings.value.character_id && !canUse(settings.value.character_id);
   const value = unverified
@@ -98,6 +113,8 @@ function useStore() {
     value,
     save,
     canUse,
+    first,
+    start,
     collection,
     unverified,
     id,
@@ -112,6 +129,10 @@ export function useFriends() {
   return value;
 }
 export function FriendsProvider({ children }: PropsWithChildren) {
+  const { userId } = useCalendar();
+  return <Owner key={userId}>{children}</Owner>;
+}
+function Owner({ children }: PropsWithChildren) {
   const store = useStore();
   return <Context.Provider value={store}>{children}</Context.Provider>;
 }

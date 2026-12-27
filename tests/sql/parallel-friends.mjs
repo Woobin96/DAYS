@@ -69,6 +69,7 @@ try {
     "202612160002_tasks",
     "202612230001_days_friends",
     "202612240001_secret_friends",
+    "202612270001_friend_attendance",
   ])
     await admin.query(
       readFileSync(
@@ -94,6 +95,38 @@ try {
       );
       return c;
     }),
+  );
+  const starts = await Promise.allSettled(
+    workers.map((c, i) =>
+      c.query("select days_friend_attend($1,$2)", [
+        id,
+        ["momo", "dubu", "pipi", "foxy", "bit", "bini"][i],
+      ]),
+    ),
+  );
+  assert.equal(starts.filter((r) => r.status === "fulfilled").length, 1);
+  await admin.query(
+    "insert into friend_attendance(user_id,attendance_date) select $1,(now() at time zone 'Asia/Seoul')::date-i from generate_series(1,13)i",
+    [id],
+  );
+  const entries = await Promise.all(
+    workers.map(async (c, i) => {
+      await c.query(
+        i % 2
+          ? "set time zone 'America/New_York'"
+          : "set time zone 'Asia/Seoul'",
+      );
+      return (await c.query("select days_friend_attend($1) record", [id]))
+        .rows[0].record;
+    }),
+  );
+  for (const value of entries) {
+    assert.equal(value.days, 14);
+    assert.equal(value.basic.length, 3);
+    assert.deepEqual(value.basic, entries[0].basic);
+  }
+  console.log(
+    "PASS six concurrent selections and identical attendance rewards",
   );
   const done = (i, w) =>
     workers[w].query("update task_items set completed_at=now() where id=$1", [

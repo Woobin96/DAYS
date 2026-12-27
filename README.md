@@ -2,6 +2,12 @@
 
 나의 모든 순간을 기록하다.
 
+## 개발 브랜치 · DAYS FRIENDS 출석 수집
+
+처음 고른 기본 친구 한 명과 시작합니다. 한국 시간으로 누적 출석 7일마다 아직 만나지 못한 기본 친구 한 명이 찾아옵니다. 56일에 기본 9종을 모두 모을 수 있고 히든 친구는 이전과 같이 할 일 완료 10·30·50회에 만납니다.
+
+[적용 순서와 SQL, 화면, QA 기록](docs/attendance/README.md)을 먼저 확인하세요. 아래에 공개된 0.1.6 GNB APK에는 출석 기능이 포함되지 않습니다.
+
 ## 0.1.6 · 플로팅 탭 바
 
 **[Android ARM64 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.6-gnb/DAYS-0.1.6-arm64.apk)** · [테스트 릴리스와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.6-gnb)

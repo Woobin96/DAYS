@@ -65,10 +65,28 @@ function Selection({
   close?: () => void;
 }) {
   const router = useRouter();
-  const { value, saving, save, error, ready, conflict, canUse } = useFriends();
+  const {
+    value,
+    saving,
+    save,
+    error,
+    ready,
+    conflict,
+    canUse,
+    first,
+    start,
+    collection,
+    offline,
+    pending,
+  } = useFriends();
   const [choice, pick] = useState<FriendId>();
+  const [working, run] = useState(false);
+  const [notice, notify] = useState("");
   const candidate = choice ?? value.character_id;
-  const selected = candidate && canUse(candidate) ? candidate : null;
+  const selected =
+    candidate && (canUse(candidate) || (first && !secret(candidate)))
+      ? candidate
+      : null;
   async function toTasks() {
     if (cancel) close?.();
     else if (!(await save({ character_onboarding_completed: true }))) return;
@@ -85,7 +103,19 @@ function Selection({
   }, [celebrate, selected]);
   const next = selected ? choose(value, selected, keep) : null;
   async function apply() {
-    if (!next) return;
+    if (!next || working || !selected) return;
+    if (first && !secret(selected)) {
+      if (!collection.fresh || offline || pending) {
+        notify("계정 동기화 후 첫 친구를 선택해 주세요.");
+        return;
+      }
+      run(true);
+      if (await start(selected, keep)) cancel?.();
+      else
+        notify("첫 친구를 저장하지 못했어요. 수집 기록을 다시 확인해 주세요.");
+      run(false);
+      return;
+    }
     if (await save(next)) cancel?.();
   }
   return (
@@ -107,6 +137,12 @@ function Selection({
         <Hint>당신의 일정과 함께하는 작은 친구를 만나보세요.</Hint>
       </View>
       <Totals />
+      {first && (
+        <Hint>
+          처음 선택한 한 명만 보유해요. 나머지 친구는 출석으로 만나요.
+        </Hint>
+      )}
+      {notice && <Hint>{notice}</Hint>}
       {selected && (
         <Summary
           id={selected}
@@ -118,16 +154,39 @@ function Selection({
         {[0, 3, 6].map((start) => (
           <Row key={start} style={{ gap: 8, alignItems: "stretch" }}>
             {ids.slice(start, start + 3).map((id) => {
+              const owned = canUse(id);
+              const locked = !first && !owned;
+              const status =
+                !collection.data && !collection.preview
+                  ? "확인 중"
+                  : locked
+                    ? "미획득"
+                    : !owned
+                      ? "첫 친구 후보"
+                      : value.character_id === id
+                        ? "함께하는 중"
+                        : "보유";
               const chosen = id === selected;
               const [name, kind, personality] = friends[id];
               return (
                 <Pressable
                   key={id}
-                  accessibilityRole="radio"
+                  accessibilityRole={locked ? "button" : "radio"}
                   accessibilityState={{ checked: chosen, disabled: saving }}
-                  accessibilityLabel={name + " · " + kind + " · " + personality}
+                  accessibilityLabel={
+                    name + " · " + kind + " · " + personality + " · " + status
+                  }
                   disabled={saving}
                   onPress={() => {
+                    if (locked) {
+                      notify(
+                        collection.data
+                          ? "누적 출석 7일마다 아직 만나지 못한 기본 친구 중 한 명을 랜덤으로 만날 수 있어요."
+                          : "수집 기록을 확인해 주세요.",
+                      );
+                      return;
+                    }
+                    notify("");
                     pick(id);
                     retain(false);
                     play(true);
@@ -168,6 +227,12 @@ function Selection({
                       ? personality.replace(/ (\S+)$/, "\n$1")
                       : personality}
                   </AppText>
+                  <AppText variant="caption">
+                    {kind} · {status}
+                  </AppText>
+                  {locked && (
+                    <Feather name="lock" size={14} color={colors.muted} />
+                  )}
                   {chosen && (
                     <View style={{ position: "absolute", right: 5, top: 5 }}>
                       <Feather
@@ -208,7 +273,7 @@ function Selection({
       <AppButton
         label={saving ? "저장 중…" : cancel ? "변경 완료" : "선택 완료"}
         onPress={
-          selected && ready && !saving && !conflict
+          selected && !working && ready && !saving && !conflict
             ? () => void apply()
             : undefined
         }
@@ -217,7 +282,7 @@ function Selection({
         muted
         label={cancel ? "취소" : "건너뛰기"}
         onPress={
-          saving
+          saving || working
             ? undefined
             : (cancel ??
               (() => void save({ character_onboarding_completed: true })))

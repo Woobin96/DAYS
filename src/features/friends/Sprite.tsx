@@ -1,3 +1,4 @@
+import { secret } from "@/services/friends/registry";
 import { useEffect, useState } from "react";
 import {
   AccessibilityInfo,
@@ -87,7 +88,7 @@ export function Sprite({
   );
   const sheet = sprites[id]?.sheet;
   const fallback = failure > 0 || !sheet;
-  if (failure >= 3 || !canUse(id)) return null;
+  if (failure >= 3 || (secret(id) && !canUse(id))) return null;
   const source = fallback
     ? failure === 2
       ? sprites.momo.static
