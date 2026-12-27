@@ -33,6 +33,10 @@
 
 ## 검증 기록
 
+- PASS · [Android ARM64 릴리스 APK](https://github.com/Woobin96/DAYS/releases/download/v0.1.6-gnb/DAYS-0.1.6-arm64.apk) · 소스 4c96dfc, com.woobin96.days, 버전 0.1.6(7), 38,564,666바이트. 로컬 Expo Prebuild와 Gradle assembleRelease, Expo Android/iOS/Web 내보내기를 통과했다. iOS 네이티브 빌드는 NOT TESTED.
+- PASS · apksigner v2 서명이 GitHub 0.1.5와 동일하다. zipalign 16KB 검사와 Hermes 번들 내 탭 식별자 및 공개 설정 확인을 마쳤다. GitHub 파일과 로컬 APK의 SHA-256은 `463c9fdff0d5fe90d3434186681eb712826d8b981db34b83f7e006ba22e027ff`로 일치한다.
+- PASS · 모의 계정에서 기본 9종 선택, 이름 변경·취소, 오프라인 설정 저장과 재연결, 설정 충돌 선택 및 표시 전환을 확인했다.
+
 - PASS · TypeScript, 변경 파일 대상 ESLint, 단위 테스트 83개. 신규 테스트는 안전 영역, 키보드 전후 여백, 폭·폰트 배율 변화와 터치 크기를 다룬다.
 - PASS · Chrome 320×620에서 다섯 탭의 마지막 항목과 빈 상태, FAB 위치를 캡처해 확인했다. Today와 Calendar 사이에서 브라우저 뒤로 가기와 앞으로 가기 후 URL, 선택된 탭, 배경 위치도 대조했다.
 - PASS · 모의 계정에서 온보딩 재시도, 히든 친구 3종 순차 획득과 장착, 새로고침 후 획득 화면 중복 방지와 이름 변경을 확인했다. 오프라인으로 완료한 10번째 할 일은 재연결 후에만 보상을 표시했다.

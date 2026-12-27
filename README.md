@@ -4,6 +4,10 @@
 
 ## 0.1.6 · 플로팅 탭 바
 
+**[Android ARM64 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.6-gnb/DAYS-0.1.6-arm64.apk)** · [테스트 릴리스와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.6-gnb)
+
+GitHub 배포본 0.1.5와 동일한 서명으로 빌드했습니다. 실기기 설치는 미검증입니다. 과거 EAS 0.1.1과는 서명이 다르므로 설치 충돌 시 앱을 삭제하거나 데이터를 초기화하지 마세요.
+
 Today, Calendar, D-Day, Task, MY를 화면 아래에 떠 있는 캡슐에서 전환합니다. [라이트·다크 화면과 기기별 확인 방법](docs/FLOATING_GNB.md)을 참고하세요.
 
 ## DAYS FRIENDS · 하루를 함께하는 작은 친구
