@@ -1,3 +1,4 @@
+import { useTabInset } from "@/navigation/TabLayout";
 import { Companion } from "../friends/Sprite";
 import { AppFab, fabClearance } from "@/components/AppFab";
 import { useMemo, useRef, useState, useEffect } from "react";
@@ -130,6 +131,7 @@ function SortRow({
   );
 }
 export default function Dday() {
+  const inset = useTabInset();
   const { colors } = useTheme();
   const {
     items,
@@ -411,7 +413,7 @@ export default function Dday() {
           contentContainerStyle={{
             padding: 16,
             paddingTop: 12,
-            paddingBottom: showFab ? fabClearance : 16,
+            paddingBottom: inset + (showFab ? fabClearance : 16),
           }}
           keyExtractor={(c) => c.item.id}
           renderItem={({ item, index }) =>

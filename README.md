@@ -2,11 +2,15 @@
 
 나의 모든 순간을 기록하다.
 
+## 0.1.6 · 플로팅 탭 바
+
+Today, Calendar, D-Day, Task, MY를 화면 아래에 떠 있는 캡슐에서 전환합니다. [라이트·다크 화면과 기기별 확인 방법](docs/FLOATING_GNB.md)을 참고하세요.
+
 ## DAYS FRIENDS · 하루를 함께하는 작은 친구
 
 기본 친구 9종과 할 일을 10·30·50회 완료하면 만나는 히든 친구 3종이 있습니다. MY → DAYS FRIENDS에서 수집 현황, 이름, 애니메이션과 위젯 표시를 관리합니다. 기존 친구 설정 SQL을 수동 적용했다면 [신규 SQL 적용 전후 확인 절차](docs/SECRET_FRIENDS.md)를 먼저 확인하세요. [에셋과 동기화 정책](docs/DAYS_FRIENDS.md) · [검증 기록](docs/QA_CHECKLIST.md#days-friends)
 
-개발 브랜치의 [위젯 6종 디자인 변경과 점검 항목](docs/WIDGET_UI_QA.md)은 아래 0.1.5 APK 배포 이후 작업입니다. [월간 위젯의 라이트·다크 미리보기와 검증 결과](docs/MONTH_WIDGET.md)를 확인하세요. 일요일 시작, 연속 일정 바, 날짜별 전체 일정 열기는 다음 네이티브 빌드부터 사용할 수 있습니다.
+0.1.6에는 [위젯 6종 디자인 개선](docs/WIDGET_UI_QA.md)과 [월간 위젯의 일요일 시작, 연속 일정 바, 날짜별 전체 일정 열기](docs/MONTH_WIDGET.md)가 포함됩니다. 캐릭터 기능을 처음 배포하는 환경에서는 [기존 서버 설정](docs/SECRET_FRIENDS.md)을 확인하세요.
 
 ## Android 홈 화면 위젯 5종 · 0.1.5
 

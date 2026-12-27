@@ -52,3 +52,24 @@ export const swatches = [
   "#F28B82",
 ] as const;
 export const inkColors = { dark: "#101116", light: "#FFFFFF" };
+// Slightly darker light-mode inks keep the small tab labels legible.
+export const capsuleColors = {
+  light: {
+    surface: light.surface,
+    border: "#E9E3DC",
+    pill: "#FFE9DA",
+    active: "#AA4818",
+    inactive: "#6F6964",
+    ripple: "#D9773926",
+    shadow: "0px 4px 14px rgba(0,0,0,0.10)",
+  },
+  dark: {
+    surface: "#24262C",
+    border: "#35373D",
+    pill: "#493125",
+    active: dark.primary,
+    inactive: "#A6A6AA",
+    ripple: "#FF935526",
+    shadow: "0px 4px 12px rgba(0,0,0,0.20)",
+  },
+} as const;

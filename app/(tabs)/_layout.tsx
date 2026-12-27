@@ -4,13 +4,13 @@ import { Onboarding } from "@/features/friends/Settings";
 import { widgets } from "@/features/widgets/bridge";
 import { WidgetHost } from "@/features/widgets/Host";
 import { NoticeHost } from "@/features/notifications/Host";
-import { SettingsProvider, useSettings } from "@/features/account/Settings";
+import { SettingsProvider } from "@/features/account/Settings";
 import { TaskProvider } from "@/features/task/Store";
 import { DayProvider } from "@/features/dday/Store";
 import { Tabs } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useWindowDimensions } from "react-native";
+import { FloatingTabs } from "@/navigation/FloatingTabs";
+import { TabLayout } from "@/navigation/TabLayout";
 import { useTheme } from "@/theme";
 import { CalendarProvider } from "@/features/calendar/Store";
 const tabs = [
@@ -26,7 +26,9 @@ export default function Navigation() {
       <SettingsProvider>
         <FriendsProvider>
           <Onboarding>
-            <TabBar />
+            <TabLayout>
+              <TabBar />
+            </TabLayout>
           </Onboarding>
         </FriendsProvider>
       </SettingsProvider>
@@ -34,10 +36,7 @@ export default function Navigation() {
   );
 }
 function TabBar() {
-  const { pulse } = useSettings();
-  const { colors, fonts } = useTheme();
-  const { bottom } = useSafeAreaInsets();
-  const { fontScale, width } = useWindowDimensions();
+  const { colors } = useTheme();
   return (
     <DayProvider>
       <TaskProvider>
@@ -45,26 +44,11 @@ function TabBar() {
           <RewardHost />
           {widgets && <WidgetHost />}
           <Tabs
-            screenListeners={{ tabPress: () => pulse() }}
+            tabBar={(props) => <FloatingTabs {...props} />}
             screenOptions={{
               headerShown: false,
               animation: "none",
-              tabBarLabelPosition: "below-icon",
-              tabBarActiveTintColor: colors.primary,
-              tabBarInactiveTintColor: colors.muted,
               sceneStyle: { backgroundColor: colors.background },
-              tabBarStyle: {
-                backgroundColor: colors.surface,
-                borderTopColor: colors.border,
-                height: 64 + bottom + Math.max(0, fontScale - 1) * 16,
-                paddingTop: 6,
-                paddingBottom: bottom + 6,
-                paddingHorizontal: Math.max(0, (width - 620) / 2),
-              },
-              tabBarLabelStyle: {
-                fontSize: width < 360 ? 10 : 12,
-                fontFamily: fonts ? "Medium" : undefined,
-              },
             }}
           >
             {tabs.map(([name, title, icon]) => (
@@ -73,11 +57,12 @@ function TabBar() {
                 name={name}
                 options={{
                   title,
-                  tabBarIcon: ({ focused }) => (
+                  tabBarIcon: ({ color, size }) => (
                     <Feather
                       name={icon}
-                      size={22}
-                      color={focused ? colors.primary : colors.muted}
+                      size={size}
+                      color={typeof color === "string" ? color : colors.muted}
+                      allowFontScaling={false}
                     />
                   ),
                 }}

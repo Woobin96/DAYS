@@ -1,3 +1,4 @@
+import { useTabInset } from "@/navigation/TabLayout";
 import { TaskGoal } from "../friends/Secrets";
 import { AppFab, fabClearance } from "@/components/AppFab";
 import { useState, useEffect, useMemo } from "react";
@@ -71,6 +72,7 @@ function Empty({ add }: { add: () => void }) {
   );
 }
 export default function Task() {
+  const inset = useTabInset();
   const { colors } = useTheme();
   const {
     today,
@@ -318,7 +320,7 @@ export default function Task() {
           contentContainerStyle={{
             padding: 18,
             paddingTop: 12,
-            paddingBottom: empty ? 32 : fabClearance,
+            paddingBottom: inset + (empty ? 32 : fabClearance),
           }}
           renderSectionHeader={({ section }) => (
             <Pressable

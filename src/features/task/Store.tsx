@@ -1,3 +1,4 @@
+import { useTabInset } from "@/navigation/TabLayout";
 import { useFriends } from "../friends/Store";
 import {
   createContext,
@@ -12,7 +13,7 @@ import {
 } from "react";
 import { AppState, View, Pressable } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { fabClearance } from "@/components/AppFab";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppText, Row } from "@/components";
 import { useTheme } from "@/theme";
@@ -415,9 +416,9 @@ export function useTodayTasks(date: string) {
   );
 }
 function Feedback() {
+  const inset = useTabInset();
   const { notice, undo, tell } = useTasks();
   const { colors } = useTheme();
-  const { bottom } = useSafeAreaInsets();
   if (!notice) return null;
   return (
     <View
@@ -425,7 +426,7 @@ function Feedback() {
         position: "absolute",
         left: 12,
         right: 12,
-        bottom: bottom + 76,
+        bottom: inset + fabClearance,
         maxWidth: 560,
         alignSelf: "center",
         marginHorizontal: "auto",

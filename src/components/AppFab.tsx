@@ -1,11 +1,11 @@
+import { useTabInset } from "@/navigation/TabLayout";
 import Feather from "@expo/vector-icons/Feather";
 import { Pressable } from "react-native";
 import { useTheme } from "@/theme";
 
 const size = 56;
 const maxBottom = 12;
-// The tab bar already owns the bottom inset. Only the scroll content needs
-// enough travel to bring the last row above the button.
+// Additional scroll travel above the navigation inset.
 export const fabClearance = size + maxBottom + 16;
 
 export function AppFab({
@@ -24,6 +24,7 @@ export function AppFab({
   expanded?: boolean;
 }) {
   const { colors } = useTheme();
+  const inset = useTabInset();
   return (
     <Pressable
       accessibilityRole="button"
@@ -33,7 +34,7 @@ export function AppFab({
       style={({ pressed }) => ({
         position: "absolute",
         right,
-        bottom,
+        bottom: inset + bottom,
         width: size,
         height: size,
         borderRadius: size / 2,

@@ -1,3 +1,4 @@
+import { useTabInset } from "@/navigation/TabLayout";
 import { Companion } from "../friends/Sprite";
 import { friendHour, resolvePose } from "@/services/friends/state";
 import { usePreferredZone } from "../notifications/Host";
@@ -106,6 +107,7 @@ function EventLine({ event }: { event: Occurrence }) {
   );
 }
 export default function Calendar() {
+  const inset = useTabInset();
   const { value: settings } = useSettings();
   const google = useGoogle();
   const [filter, selectSource] = useState("전체");
@@ -407,7 +409,10 @@ export default function Calendar() {
       >
         <FlatList
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 16, paddingBottom: fabClearance }}
+          contentContainerStyle={{
+            padding: 16,
+            paddingBottom: inset + fabClearance,
+          }}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}
           data={byDay[selected]}
