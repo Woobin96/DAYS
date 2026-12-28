@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1254 1254">
+<rect width="1254" height="1254" fill="#121418"/>
+<g transform="translate(627 627) scale(1) translate(-627 -627)">
+<g transform="rotate(0 627 627)">
+<path fill="#FF9355" fill-rule="evenodd" d="M602 248H761C826 248 849 315 782 360L647 448C603 478 611 557 535 598C500 618 477 610 447 569C403 509 401 475 435 421L510 295Q545 248 602 248Z"/>
+</g>
+<g transform="rotate(90 627 627)">
+<path fill="#FF9355" fill-rule="evenodd" d="M602 248H761C826 248 849 315 782 360L647 448C603 478 611 557 535 598C500 618 477 610 447 569C403 509 401 475 435 421L510 295Q545 248 602 248Z"/>
+</g>
+<g transform="rotate(180 627 627)">
+<path fill="#FF9355" fill-rule="evenodd" d="M602 248H761C826 248 849 315 782 360L647 448C603 478 611 557 535 598C500 618 477 610 447 569C403 509 401 475 435 421L510 295Q545 248 602 248Z"/>
+</g>
+<g transform="rotate(270 627 627)">
+<path fill="#FAF6ED" fill-rule="evenodd" d="M602 248H761C826 248 849 315 782 360L647 448C603 478 611 557 535 598C500 618 477 610 447 569C403 509 401 475 435 421L510 295Q545 248 602 248Z"/>
+</g>
+</g>
+</svg>
