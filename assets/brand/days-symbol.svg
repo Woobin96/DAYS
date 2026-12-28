@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs><mask id="cuts" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+    <rect width="120" height="120" fill="white"/>
+    <path
+    d="M46 40 H64 A20 20 0 0 1 64 80 H46 Z"
+    fill="black"
+  /><path
+    d="M31 55 H85 V64 H31 Z"
+    fill="black"
+  />
+  </mask></defs>
+  <g transform="translate(60 60) scale(1.38) translate(-66 -59)">
+    <g mask="url(#cuts)"><path
+    d="M31 25 H66 A35 35 0 0 1 66 95 H31 Z"
+    fill="#FF9355"
+  /></g>
+    <circle
+    cx="86"
+    cy="30"
+    r="7"
+    fill="#FFF5EB"
+  />
+  </g></svg>

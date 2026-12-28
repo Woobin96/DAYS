@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/BrandMark";
 import { PublicDocuments } from "../account/Documents";
 import { View, Image, Pressable } from "react-native";
 import { useRouter } from "expo-router";
@@ -30,10 +31,7 @@ export default function Login() {
       >
         <View style={{ gap: 4, marginBottom: 8 }}>
           <Row style={{ gap: 8 }}>
-            <Image
-              source={require("../../../assets/icon.png")}
-              style={{ width: 44, height: 44, borderRadius: 12 }}
-            />
+            <BrandMark size={44} light={colors === light} />
             <AppText variant="display" style={{ letterSpacing: -1 }}>
               {brand.name}
               <AppText variant="display" style={{ color: colors.primary }}>

@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/BrandMark";
 import {
   createContext,
   useContext,
@@ -5,7 +6,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { useColorScheme, Image, View, Text } from "react-native";
+import { useColorScheme, View, Text } from "react-native";
 import brand from "@/constants/brand.json";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFonts } from "expo-font";
@@ -64,10 +65,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
           justifyContent: "center",
         }}
       >
-        <Image
-          source={require("../../assets/mark.png")}
-          style={{ width: 96, height: 96 }}
-        />
+        <BrandMark size={96} />
         <Text style={{ color: dark.text, fontSize: 32, fontWeight: "700" }}>
           {brand.name}
         </Text>

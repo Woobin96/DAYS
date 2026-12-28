@@ -1,3 +1,5 @@
+import { BrandMark } from "@/components/BrandMark";
+import { light } from "@/theme/tokens";
 import { widgets } from "../widgets/bridge";
 import { clearDevice, routeDevice } from "@/services/notifications/device";
 import { clearProof } from "@/services/google/client";
@@ -12,7 +14,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { AppState, Platform, View, Image } from "react-native";
+import { AppState, Platform, View } from "react-native";
 import { AppButton, AppScreen, AppText, LoadingIndicator } from "@/components";
 import { configured, supabase } from "@/services/auth/client";
 import { currentAccount, type Account } from "@/services/auth/actions";
@@ -50,10 +52,7 @@ function Brand() {
   const { colors } = useTheme();
   return (
     <View style={{ alignItems: "center", gap: 4 }}>
-      <Image
-        source={require("../../../assets/icon.png")}
-        style={{ width: 64, height: 64, borderRadius: 16 }}
-      />
+      <BrandMark size={64} light={colors === light} />
       <AppText variant="display" style={{ letterSpacing: -1 }}>
         {brand.name}
         <AppText variant="display" style={{ color: colors.primary }}>

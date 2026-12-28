@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1254 1254">
-<rect width="1254" height="1254" fill="#121418"/>
-<g transform="translate(627 627) scale(1) translate(-627 -627)">
-<path fill="#FF9355" fill-rule="evenodd" d="M704 246A388 388 0 1 0 990 490L928 548A312 312 0 1 1 644 315Z M630 391C366 358 237 740 506 856C601 899 716 872 765 805C512 937 335 598 576 460Z M645 520C511 506 468 681 587 746C689 802 811 715 814 587L749 635C698 771 520 634 601 569Z"/>
-<circle cx="888" cy="408" r="75" fill="#FAF6ED"/>
-</g>
-</svg>
