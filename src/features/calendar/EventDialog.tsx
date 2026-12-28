@@ -1,4 +1,4 @@
-import { useRule } from "../notifications/RuleEditor";
+import { changed } from "../notifications/RuleEditor";
 import { useGoogle } from "../google/Store";
 import { useSession } from "../auth/Session";
 import {
@@ -182,12 +182,6 @@ export function EventDialog({ selection }: { selection: Selection }) {
 
   const single = step !== "duplicate" && repeat && scope === "one";
   const duplicate = step === "duplicate";
-  const reminder = useRule(
-    googleWrite ? "google" : "calendar",
-    duplicate ? "" : event?.externalEventId || event?.master.id || "",
-    googleWrite ? dest : "",
-    event?.reminderMinutes,
-  );
   function edit(option: Scope, copy = false) {
     if (!event) return;
     if (remote && !copy) {
@@ -209,6 +203,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
       Object.assign(v, rule);
       if (option === "one" || copy) v.freq = "NONE";
     }
+    if (copy) v.reminder = "";
     set(v);
     fail("");
     go(copy ? "duplicate" : "edit");
@@ -216,10 +211,6 @@ export function EventDialog({ selection }: { selection: Selection }) {
   async function submit(remove = false) {
     if (lock.current) return;
     fail("");
-    if (!remove && reminder.error) {
-      fail(reminder.error);
-      return;
-    }
     let value: CalendarEvent | null = null;
     if (!remove) {
       try {
@@ -281,7 +272,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
             else if (target.rule && !value.rule) value.rule = "";
           }
         }
-        const sent = await google.event({
+        await google.event({
           action: remove ? "delete" : editing ? "patch" : "insert",
           requestId: id,
           calendar: dest,
@@ -289,7 +280,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
           etag: target?.externalRevision,
           value,
         });
-        if (!remove) await reminder.save(sent.id || event?.externalEventId);
+        changed.forEach((refresh) => refresh());
         open(undefined);
         return;
       }
@@ -300,7 +291,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
         day: event?.originalDay ?? date,
         value,
       });
-      if (!remove) await reminder.save(original?.id ?? id);
+      changed.forEach((refresh) => refresh());
     } catch (e) {
       if (googleWrite) {
         await handle(e);
@@ -338,7 +329,6 @@ export function EventDialog({ selection }: { selection: Selection }) {
         {step === "detail" && event ? (
           <>
             <Details event={event} />
-            {remote && reminder.ui}
             {remote && (
               <AppText>
                 {frozen
@@ -650,7 +640,6 @@ export function EventDialog({ selection }: { selection: Selection }) {
                   )}
                 </>
               )}
-              {reminder.ui}
             </View>
 
             <AppButton

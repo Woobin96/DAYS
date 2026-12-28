@@ -12,7 +12,8 @@ const config: ExpoConfig = {
   android: {
     package: brand.identifier,
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
-    versionCode: 7,
+    versionCode: 8,
+    permissions: ["android.permission.POST_NOTIFICATIONS"],
     adaptiveIcon: {
       foregroundImage: "./assets/mark.png",
       backgroundColor: brand.midnight,
@@ -22,6 +23,7 @@ const config: ExpoConfig = {
   extra: { eas: { projectId: "f4527688-a1c8-4332-a06c-94213f265b3a" } },
   plugins: [
     "./plugins/days-widget/withDaysWidget",
+    "./plugins/withNoticeHistory",
     ["expo-notifications", { icon: "./assets/mark.png", color: "#FF9355" }],
     "expo-router",
     "expo-font",
