@@ -13,6 +13,9 @@ registerHooks({
     return next(name, ctx);
   },
 });
+let together = false,
+  unlinked = false,
+  pairReads = 0;
 let run,
   sourceReads = 0,
   job,
@@ -66,7 +69,23 @@ globalThis.fetch = async (input, init) => {
     }
     case "days_notice_targets":
       return json(single ? device : [device]);
+    case "days_together_sources":
+      if (!together || (++pairReads === 3 && unlinked)) return json([]);
+      return json([
+        {
+          kind: "calendar",
+          source: "activity",
+          calendar_id: "our:fixture",
+          offsets: [0],
+          item: {
+            title: "커플 일정 등록",
+            together: "OUR DAYS",
+            instant: new Date(now - 5000).toISOString(),
+          },
+        },
+      ]);
     case "days_notice_sources":
+      if (together) return json([]);
       sourceReads++;
       return json([
         {
@@ -142,3 +161,20 @@ await tick();
 assert.equal(job.status, "failed");
 assert.equal(invalid, true);
 console.log("PASS mock receipt accepted and invalid route deactivated");
+
+job = receipt = null;
+together = unlinked = true;
+privacy = false;
+await tick();
+assert.equal(job.result, "pair_changed");
+assert.equal(packets.length, 2);
+job = null;
+unlinked = false;
+await tick();
+assert.equal(packets[2].title, "커플 일정 등록");
+assert.equal(packets[2].body, "OUR DAYS");
+await tick();
+assert.equal(packets.length, 3);
+console.log(
+  "PASS mock shared notification, disconnect before send and duplicate",
+);

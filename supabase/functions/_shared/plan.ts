@@ -138,16 +138,23 @@ export function plan(
               .join(""),
         detail: p.hide_content
           ? "알림이 있습니다."
-          : kind === "calendar" || kind === "google"
-            ? eventBody(start, day, p.zone, dispatchAt ?? ms)
-            : [
-                label,
-                ["urgent", "high"].includes(item.priority) ? "중요" : "",
-                day,
-              ]
-                .filter(Boolean)
-                .join(" · "),
+          : m.together
+            ? m.together
+            : kind === "calendar" || kind === "google"
+              ? eventBody(start, day, p.zone, dispatchAt ?? ms)
+              : [
+                  label,
+                  ["urgent", "high"].includes(item.priority) ? "중요" : "",
+                  day,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
       });
+    }
+    if (calendar_id?.startsWith("our:") && m.instant) {
+      const instant = Date.parse(m.instant);
+      emit(instant, zoned(instant, p.zone).toPlainDate().toString());
+      continue;
     }
     if (r.custom_day)
       emit(

@@ -114,51 +114,54 @@ module.exports = function withDaysWidget(config) {
       "오늘의 할 일",
       "월간 캘린더 · 4×4",
       "Overview",
+      "OUR DAYS",
     ];
-    ["Day", "Today", "Task", "Month", "Overview"].forEach((type, i) => {
-      const component = pkg + ".widget." + type + "Widget";
-      app.receiver = app.receiver.filter(
-        (r) => r.$["android:name"] !== component,
-      );
-      app.receiver.push({
-        $: {
-          "android:name": component,
-          "android:exported": "false",
-          "android:label": "DAYS · " + labels[i],
-        },
-        "intent-filter": [
-          {
-            action: [
-              {
-                $: {
-                  "android:name": "android.appwidget.action.APPWIDGET_UPDATE",
+    ["Day", "Today", "Task", "Month", "Overview", "Together"].forEach(
+      (type, i) => {
+        const component = pkg + ".widget." + type + "Widget";
+        app.receiver = app.receiver.filter(
+          (r) => r.$["android:name"] !== component,
+        );
+        app.receiver.push({
+          $: {
+            "android:name": component,
+            "android:exported": "false",
+            "android:label": "DAYS · " + labels[i],
+          },
+          "intent-filter": [
+            {
+              action: [
+                {
+                  $: {
+                    "android:name": "android.appwidget.action.APPWIDGET_UPDATE",
+                  },
                 },
-              },
-              ...(type === "Month"
-                ? [
-                    "DATE_CHANGED",
-                    "TIME_SET",
-                    "TIMEZONE_CHANGED",
-                    "CONFIGURATION_CHANGED",
-                    "BOOT_COMPLETED",
-                    "MY_PACKAGE_REPLACED",
-                  ].map((action) => ({
-                    $: { "android:name": "android.intent.action." + action },
-                  }))
-                : []),
-            ],
-          },
-        ],
-        "meta-data": [
-          {
-            $: {
-              "android:name": "android.appwidget.provider",
-              "android:resource": "@xml/days_widget_" + type.toLowerCase(),
+                ...(type === "Month" || type === "Together"
+                  ? [
+                      "DATE_CHANGED",
+                      "TIME_SET",
+                      "TIMEZONE_CHANGED",
+                      "CONFIGURATION_CHANGED",
+                      "BOOT_COMPLETED",
+                      "MY_PACKAGE_REPLACED",
+                    ].map((action) => ({
+                      $: { "android:name": "android.intent.action." + action },
+                    }))
+                  : []),
+              ],
             },
-          },
-        ],
-      });
-    });
+          ],
+          "meta-data": [
+            {
+              $: {
+                "android:name": "android.appwidget.provider",
+                "android:resource": "@xml/days_widget_" + type.toLowerCase(),
+              },
+            },
+          ],
+        });
+      },
+    );
     return mod;
   });
 
@@ -176,6 +179,7 @@ module.exports = function withDaysWidget(config) {
         "Dashboard.kt",
         "Month.kt",
         "MonthRenderer.kt",
+        "TogetherWidget.kt",
       ]) {
         const template = await readFile(path.join(__dirname, name), "utf8");
         await writeFile(

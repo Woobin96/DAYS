@@ -3,7 +3,7 @@ import type { CalendarEvent, Accent } from "../../types/domain";
 import type { CalendarRepository, Series } from "./types";
 import { defaults } from "./types";
 
-type Row = {
+export type Row = {
   id: string;
   user_id: string;
   revision: number;
@@ -28,7 +28,7 @@ type Row = {
   cancelled: boolean;
   exceptions: Row[];
 };
-function decode(row: Row): CalendarEvent {
+export function decode(row: Row): CalendarEvent {
   return {
     id: row.id,
     userId: row.user_id,
@@ -50,7 +50,7 @@ function decode(row: Row): CalendarEvent {
     updatedAt: row.updated_at,
   };
 }
-function encode(item: CalendarEvent) {
+export function encode(item: CalendarEvent) {
   return {
     title: item.title,
     description: item.description,

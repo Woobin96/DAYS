@@ -4,6 +4,7 @@ export type Exception = { day: string; value: CalendarEvent | null };
 export type Series = CalendarEvent & { exceptions: Exception[] };
 export type Occurrence = CalendarEvent & {
   master: CalendarEvent;
+  shared?: { pair: string; editor: string; anniversary?: boolean };
   originalDay: string;
   categoryName: string;
   sourceName: string;

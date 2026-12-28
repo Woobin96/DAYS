@@ -93,6 +93,7 @@ function Gate() {
         <Stack.Protected guard={allowed}>
           <Stack.Screen name="(tabs)" />
         </Stack.Protected>
+        <Stack.Screen name="invite" />
         <Stack.Screen name="auth/callback" />
         <Stack.Screen name="auth/recovery" />
       </Stack>

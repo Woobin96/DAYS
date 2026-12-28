@@ -1,3 +1,4 @@
+import { Manage } from "../together/Manage";
 import { FriendEntry, FriendSettings } from "../friends/Settings";
 import { NoticeSettings } from "../notifications/Host";
 import { useGoogle } from "../google/Store";
@@ -348,6 +349,7 @@ export default function Account() {
         />
       </Group>
       <Group title="CONNECTION">
+        {account && <Manage />}
         <Item
           icon="link"
           label="Google Calendar"

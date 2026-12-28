@@ -216,6 +216,7 @@ export function Month({
                             numberOfLines={1}
                             style={{ color }}
                           >
+                            {e.shared ? "우리 · " : ""}
                             {e.title}
                           </AppText>
                         </View>

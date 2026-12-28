@@ -72,6 +72,21 @@ async function result(job: any, response: any, receipt = false) {
     })
     .eq("id", job.id);
 }
+async function sharedSources(uid: string) {
+  try {
+    const { data, error } = await db.rpc("days_together_sources", {
+      owner_id: uid,
+    });
+    if (error) {
+      diagnostic("together", error.code);
+      return [];
+    }
+    return Array.isArray(data) ? data : [];
+  } catch {
+    diagnostic("together", "unavailable");
+    return [];
+  }
+}
 async function dispatch(
   user_id: string,
   p: Preferences,
@@ -132,6 +147,23 @@ async function dispatch(
       })
       .eq("id", job.id);
     return;
+  }
+  if (n.calendar_id.startsWith("our:")) {
+    const currentRows = await sharedSources(user_id);
+    const at = Date.parse(n.scheduled_at);
+    if (
+      !plan(currentRows, p, at, at + 1).some(
+        (v) =>
+          v.calendar_id === n.calendar_id &&
+          v.source === n.source &&
+          v.title === n.title,
+      )
+    ) {
+      await jobs()
+        .update({ status: "failed", result: "pair_changed" })
+        .eq("id", job.id);
+      return;
+    }
   }
   // Never retry an ambiguous network outcome. A ticket only indicates queueing.
   try {
@@ -274,7 +306,13 @@ Deno.serve(async (req) => {
             owner_id: uid,
           });
           if (error) throw error;
-          const due = plan(rows, p, now - 600000, now + 1, now);
+          const due = plan(
+            [...rows, ...(await sharedSources(uid))],
+            p,
+            now - 600000,
+            now + 1,
+            now,
+          );
           if (!due.length) continue;
           const { data: devices, error: bad } = await db
             .rpc("days_notice_targets")
@@ -291,7 +329,9 @@ Deno.serve(async (req) => {
                 .select()
                 .eq("user_id", uid)
                 .single(),
-              db.rpc("days_notice_sources", { owner_id: uid }),
+              candidate.calendar_id.startsWith("our:")
+                ? sharedSources(uid).then((data) => ({ data, error: null }))
+                : db.rpc("days_notice_sources", { owner_id: uid }),
             ]);
             if (prefError || sourceError) throw prefError || sourceError;
             const row = snapshot.find(

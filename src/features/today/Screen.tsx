@@ -1,3 +1,6 @@
+import { useCalendar } from "../calendar/Store";
+import { Modes, OurDays } from "../together/Home";
+import { useTogether } from "../together/Store";
 import { Pressable as AttendanceLink } from "react-native";
 import { useFriends } from "../friends/Store";
 import { usePreferredZone } from "../notifications/Host";
@@ -24,12 +27,15 @@ import { Heading, SectionData, Schedule } from "./Sections";
 
 export default function Today() {
   const { state } = useSession();
+  const { pair, our } = useTogether();
+  if (our && pair) return <OurDays key={pair.id} />;
   return <Dashboard key={state.account?.id ?? "preview"} />;
 }
 function Dashboard() {
   const { colors } = useTheme();
   const router = useRouter();
   const tasks = useTasks();
+  const calendarStore = useCalendar();
   const { create, cards } = useDays();
   const { id, react, offline, collection } = useFriends();
   const [requested, request] = useState(false);
@@ -94,6 +100,7 @@ function Dashboard() {
       floating={
         <QuickAdd
           routes={{
+            "event/new": () => calendarStore.open({ date: today }),
             "dday/new": create,
             "task/new": () => tasks.create(selected),
           }}
@@ -112,6 +119,7 @@ function Dashboard() {
       refreshing={refreshing}
     >
       <Header />
+      <Modes />
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={{ flex: 1, gap: 4 }}>

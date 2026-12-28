@@ -1,5 +1,6 @@
 import { NativeModules, Platform } from "react-native";
 type Bridge = {
+  together?(owner: string, json: string): void;
   valid(tag: string): boolean;
   account(id: string): void;
   friend?(owner: string, id: string, mode: string): void;

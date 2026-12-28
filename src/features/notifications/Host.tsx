@@ -1,3 +1,4 @@
+import { useTogether } from "../together/Store";
 import {
   createContext,
   useContext,
@@ -60,6 +61,7 @@ import {
 type Entry = Notice & { id: string; read_at: string | null };
 const filters = ["전체", "Calendar", "D-Day", "Task"];
 function useNotices() {
+  const { pair, switchMode } = useTogether();
   const cal = useCalendar(),
     tasks = useTasks(),
     dd = useDays(),
@@ -285,6 +287,14 @@ function useNotices() {
       if (!n || !live) throw Error();
       if (id) void read(id);
       const day = n.day;
+      if (n.calendar_id?.startsWith("our:")) {
+        if (pair && "our:" + pair.id === n.calendar_id) {
+          switchMode(true);
+          display(false);
+          router.navigate("/");
+        }
+        return;
+      }
       if (n.kind === "dday") {
         const item = dd.items?.find((x) => x.id === n.source);
         if (!item) throw Error();
@@ -347,7 +357,15 @@ function useNotices() {
     return () => {
       live = false;
     };
-  }, [pending, dd.items, dd.failed, cal.range, cal.categories, tasks.page]);
+  }, [
+    pending,
+    dd.items,
+    dd.failed,
+    cal.range,
+    cal.categories,
+    tasks.page,
+    pair,
+  ]);
   return {
     prefs,
     deliveryError,
@@ -358,7 +376,11 @@ function useNotices() {
     save,
     count,
     loading,
-    rows,
+    rows: rows.filter(
+      (n) =>
+        !n.calendar_id?.startsWith("our:") ||
+        n.calendar_id === "our:" + pair?.id,
+    ),
     more,
     filter,
     visible,

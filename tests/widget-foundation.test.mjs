@@ -21,8 +21,15 @@ test("Android 위젯 등록을 반복해도 receiver는 하나이며 다른 등�
   const app = { $: { "android:name": ".MainApplication" }, receiver: [other] };
   const modResults = { manifest: { application: [app] } };
   for (let i = 0; i < 2; i++) await manifest({ modRequest: {}, modResults });
-  assert.equal(app.receiver.length, 7);
-  for (const kind of ["Day", "Today", "Task", "Month", "Overview"]) {
+  assert.equal(app.receiver.length, 8);
+  for (const kind of [
+    "Day",
+    "Today",
+    "Task",
+    "Month",
+    "Overview",
+    "Together",
+  ]) {
     assert(
       app.receiver.some(
         (r) =>
@@ -126,9 +133,17 @@ test("잘못된 패키지 경로 및 스킴은 파일을 쓰기 전에 거부한
     assert.throws(() => withWidget({ android: { package: pkg }, scheme }));
   }
 });
-test("여섯 위젯 모두 전용 샘플 레이아웃과 PNG를 선택기에 제공한다", async () => {
+test("일곱 위젯 모두 전용 샘플 레이아웃과 PNG를 선택기에 제공한다", async () => {
   const root = new URL("../plugins/days-widget/res/", import.meta.url);
-  for (const kind of ["info", "day", "today", "task", "month", "overview"]) {
+  for (const kind of [
+    "info",
+    "day",
+    "today",
+    "task",
+    "month",
+    "overview",
+    "together",
+  ]) {
     const name = "days_widget_preview_" + kind;
     const xml = await readFile(
       new URL("xml/days_widget_" + kind + ".xml", root),

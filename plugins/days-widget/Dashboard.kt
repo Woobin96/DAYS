@@ -76,6 +76,9 @@ class WidgetBridge(private val c: ReactApplicationContext) : ReactContextBaseJav
     }
 
     @ReactMethod
+    fun together(owner: String, json: String) { TogetherWidget.publish(c, owner, json) }
+
+    @ReactMethod
     fun publish(id: String, json: String) {
         store.publish(id, json)
     }
@@ -110,6 +113,7 @@ class WidgetStore(private val c: Context) {
                 .putString("owner", id)
                 .putString("tag", UUID.randomUUID().toString())
                 .commit()
+            TogetherWidget.publish(c,id,"")
             redraw(c)
         }
         return true

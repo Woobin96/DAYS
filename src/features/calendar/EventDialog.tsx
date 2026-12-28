@@ -1,3 +1,7 @@
+import { useTogether } from "../together/Store";
+import { encode } from "@/services/calendar/repository";
+import { PickerField } from "./PickerField";
+import { adjust } from "@/services/calendar/adjust";
 import { changed } from "../notifications/RuleEditor";
 import { useGoogle } from "../google/Store";
 import { useSession } from "../auth/Session";
@@ -54,12 +58,17 @@ const scopes: Record<Scope, string> = {
 };
 export function EventDialog({ selection }: { selection: Selection }) {
   const { event, date, hour } = selection;
-  const { categories, zone, userId, open, write, preview } = useCalendar();
+  const { pair, run } = useTogether();
+
+  const [confirm, ask] = useState(false);
+  const { categories, zone, userId, open, write, preview, invalidate } =
+    useCalendar();
   const { colors } = useTheme();
   const google = useGoogle(),
     { drafts } = useSession();
   const saved = drafts.get("calendarForm") as
     | {
+        sharedPair?: string;
         step: Step;
         scope: Scope;
         form: Draft;
@@ -69,6 +78,10 @@ export function EventDialog({ selection }: { selection: Selection }) {
         days: string[];
       }
     | undefined;
+  const [sharedPair, setSharedPair] = useState(
+    saved ? saved.sharedPair : (event?.shared?.pair ?? selection.couple),
+  );
+  const shared = !!sharedPair;
   const writers = google.state.calendars.filter(writable);
   const destinations = Object.fromEntries(
     writers.map((c) => [c.calendar_id, c.name]),
@@ -85,7 +98,9 @@ export function EventDialog({ selection }: { selection: Selection }) {
       saved?.dest ??
       (event
         ? (event.google?.calendar ?? "local")
-        : (google.state.connection?.default_calendar ?? "local")),
+        : pair || shared
+          ? "local"
+          : (google.state.connection?.default_calendar ?? "local")),
   );
   const [target, aim] = useState<Occurrence | undefined>(
       saved?.target ?? event,
@@ -93,14 +108,26 @@ export function EventDialog({ selection }: { selection: Selection }) {
     [latest, compare] = useState<Occurrence>();
   const [days, setDays] = useState<string[]>(saved?.days ?? []);
   useEffect(() => {
-    drafts.set("calendarForm", { step, scope, form, id, dest, target, days });
-  }, [step, scope, form, id, dest, target, days, drafts]);
+    drafts.set("calendarForm", {
+      sharedPair,
+      step,
+      scope,
+      form,
+      id,
+      dest,
+      target,
+      days,
+    });
+  }, [step, scope, form, id, dest, target, days, drafts, sharedPair]);
   const remote = !!event?.google;
+  const linked =
+    !!event && google.state.links.some((l) => l.local_id === event.master.id);
   const frozen =
-    remote &&
-    (event?.google?.readOnly ||
-      !writers.some((c) => c.calendar_id === event?.sourceId));
-  const googleWrite = dest !== "local";
+    !!event?.shared?.anniversary ||
+    (remote &&
+      (event?.google?.readOnly ||
+        !writers.some((c) => c.calendar_id === event?.sourceId)));
+  const googleWrite = !shared && dest !== "local";
   const options = remote ? { one: scopes.one, all: scopes.all } : scopes;
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
@@ -108,7 +135,13 @@ export function EventDialog({ selection }: { selection: Selection }) {
   const close = () => {
     if (!lock.current) open(undefined);
   };
-  const patch = (v: Partial<Draft>) => set((old) => ({ ...old, ...v }));
+  const manual = useRef(false);
+  function patch(v: Partial<Draft>) {
+    if (v.end || v.to) manual.current = true;
+    ask(false);
+    const keep = manual.current;
+    set((old) => adjust(old, v, keep));
+  }
   const repeat = !!(event?.master.rule || event?.google?.series);
   async function detail(remoteId: string) {
     const c = google.state.calendars.find(
@@ -189,6 +222,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
       return;
     }
     if (copy) {
+      setSharedPair(undefined);
       saveTo("local");
       aim(undefined);
     }
@@ -208,7 +242,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
     fail("");
     go(copy ? "duplicate" : "edit");
   }
-  async function submit(remove = false) {
+  async function submit(remove = false, confirmed = false) {
     if (lock.current) return;
     fail("");
     let value: CalendarEvent | null = null;
@@ -219,6 +253,12 @@ export function EventDialog({ selection }: { selection: Selection }) {
         fail(e instanceof Error ? e.message : "입력값을 확인해 주세요.");
         return;
       }
+    }
+    const transfer =
+      event && !duplicate && !remove && !!event.shared !== shared;
+    if (transfer && !confirmed) {
+      ask(true);
+      return;
     }
     lock.current = true;
     wait(true);
@@ -284,6 +324,22 @@ export function EventDialog({ selection }: { selection: Selection }) {
         open(undefined);
         return;
       }
+      if (shared || (!duplicate && event?.shared)) {
+        if (!pair || remote || (sharedPair && sharedPair !== pair.id))
+          throw Error("커플 연결을 확인해 주세요.");
+        await run("event", {
+          id: original?.id ?? id,
+          revision: original?.revision ?? 0,
+          scope: original ? scope : "all",
+          day: event?.originalDay ?? date,
+          value: value ? encode(value) : null,
+          transfer: transfer ? (shared ? "share" : "private") : undefined,
+        });
+        if (transfer) invalidate();
+        changed.forEach((refresh) => refresh());
+        open(undefined);
+        return;
+      }
       await write({
         id: original?.id ?? id,
         revision: original?.revision ?? 0,
@@ -295,6 +351,10 @@ export function EventDialog({ selection }: { selection: Selection }) {
     } catch (e) {
       if (googleWrite) {
         await handle(e);
+        return;
+      }
+      if (e instanceof Error && (shared || event?.shared)) {
+        fail(e.message);
         return;
       }
       fail(
@@ -337,6 +397,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
               </AppText>
             )}
             {!remote &&
+              !event.shared &&
               !!writers.length &&
               (google.state.links.some(
                 (l) => l.local_id === event.master.id,
@@ -401,7 +462,9 @@ export function EventDialog({ selection }: { selection: Selection }) {
             <SectionHeader>
               {remote
                 ? "Google 원본 일정을 삭제할까요?"
-                : "이 일정을 삭제할까요?"}
+                : event?.shared
+                  ? "두 사람의 캘린더에서 삭제할까요?"
+                  : "이 일정을 삭제할까요?"}
             </SectionHeader>
             {remote && (
               <AppText>
@@ -445,7 +508,32 @@ export function EventDialog({ selection }: { selection: Selection }) {
         ) : (
           <>
             <View pointerEvents={busy ? "none" : "auto"} style={{ gap: 16 }}>
-              {(!event || duplicate) && !!writers.length && (
+              {pair &&
+                !remote &&
+                (!linked || duplicate) &&
+                (!event ||
+                  duplicate ||
+                  ((!repeat || scope === "all") &&
+                    (!event.shared || event.master.userId === userId))) && (
+                  <>
+                    <SectionHeader>일정 유형</SectionHeader>
+                    <Choices
+                      items={{ local: "개인 일정", shared: "커플 일정" }}
+                      value={shared ? "shared" : "local"}
+                      select={(v) => {
+                        setSharedPair(v === "shared" ? pair.id : undefined);
+                        saveTo("local");
+                        ask(false);
+                      }}
+                    />
+                  </>
+                )}
+              <AppText variant="caption" style={{ color: colors.muted }}>
+                {shared
+                  ? "두 사람에게 표시됩니다. 각자의 MY 알림 설정을 따릅니다."
+                  : "기본 알림 시간은 MY → 알림 설정에서 변경할 수 있습니다."}
+              </AppText>
+              {!shared && (!event || duplicate) && !!writers.length && (
                 <>
                   <SectionHeader>저장 위치</SectionHeader>
                   <Choices
@@ -484,43 +572,45 @@ export function EventDialog({ selection }: { selection: Selection }) {
                 />
               </Row>
               <Row>
-                <Field
+                <PickerField
+                  zone={form.zone}
                   label="시작 날짜"
                   value={form.start}
                   update={(start) => patch({ start })}
-                  placeholder="YYYY-MM-DD"
                 />
                 {!form.allDay && (
-                  <Field
+                  <PickerField
+                    zone={form.zone}
+                    time
                     label="시작 시간"
                     value={form.from}
                     update={(from) => patch({ from })}
-                    placeholder="HH:MM"
                   />
                 )}
               </Row>
               <Row>
-                <Field
+                <PickerField
+                  zone={form.zone}
                   label="종료 날짜"
                   value={form.end}
                   update={(end) => patch({ end })}
-                  placeholder="YYYY-MM-DD"
                 />
                 {!form.allDay && (
-                  <Field
+                  <PickerField
+                    zone={form.zone}
+                    time
                     label="종료 시간"
                     value={form.to}
                     update={(to) => patch({ to })}
-                    placeholder="HH:MM"
                   />
                 )}
               </Row>
               <AppText variant="caption" style={{ color: colors.muted }}>
                 {form.allDay
                   ? "마지막 날을 포함해 입력하세요."
-                  : form.zone + " · YYYY-MM-DD · 24시간제 HH:MM"}
+                  : form.zone + " · 24시간제"}
               </AppText>
-              {!googleWrite && (
+              {!googleWrite && !shared && (
                 <>
                   <SectionHeader>카테고리</SectionHeader>
                   <Choices
@@ -622,11 +712,11 @@ export function EventDialog({ selection }: { selection: Selection }) {
                         }
                       />
                       {form.ending === "날짜" && (
-                        <Field
+                        <PickerField
+                          zone={form.zone}
                           label="반복 종료일"
                           value={form.until}
                           update={(until) => patch({ until })}
-                          placeholder="YYYY-MM-DD"
                         />
                       )}
                       {form.ending === "횟수" && (
@@ -642,10 +732,26 @@ export function EventDialog({ selection }: { selection: Selection }) {
               )}
             </View>
 
-            <AppButton
-              label={busy ? "저장 중…" : "저장"}
-              onPress={busy || latest ? undefined : () => void submit()}
-            />
+            {confirm ? (
+              <AppCard>
+                <AppText>
+                  {shared
+                    ? "장소와 메모를 포함해 상대방에게 공개하고 개인 일정에서 이동합니다."
+                    : "상대방의 캘린더에서 사라지고 나만 볼 수 있습니다."}{" "}
+                  기존 개별 알림은 이전되지 않습니다.
+                </AppText>
+                <AppButton
+                  label="전환 확인"
+                  onPress={busy ? undefined : () => void submit(false, true)}
+                />
+                <AppButton label="취소" onPress={() => ask(false)} />
+              </AppCard>
+            ) : (
+              <AppButton
+                label={busy ? "저장 중…" : "저장"}
+                onPress={busy || latest ? undefined : () => void submit()}
+              />
+            )}
           </>
         )}
         {!!error && <ErrorState message={error} />}
@@ -686,6 +792,15 @@ function Details({ event }: { event: NonNullable<Selection["event"]> }) {
   const rule = readRule(event.master.rule, event.master.zone);
   return (
     <AppCard>
+      <AppText style={{ color: colors.primary }}>
+        {event.shared
+          ? event.shared.anniversary
+            ? "커플 기념일 · OUR DAYS에서 관리"
+            : "커플 일정 · 마지막 수정 " + event.shared.editor
+          : event.google
+            ? "Google Calendar 일정"
+            : "개인 일정"}
+      </AppText>
       <AppText variant="h2">{event.title}</AppText>
       <AppText>
         {event.allDay

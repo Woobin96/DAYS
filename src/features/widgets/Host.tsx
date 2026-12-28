@@ -1,3 +1,4 @@
+import { useTogether } from "../together/Store";
 import { usePreferredZone } from "../notifications/Host";
 import type { WidgetSnapshotV1 } from "./schema";
 import { useEffect, useRef, useEffectEvent } from "react";
@@ -16,6 +17,7 @@ import { widgets } from "./bridge";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 
 export function WidgetHost() {
+  const { ready, pair, switchMode } = useTogether();
   const cal = useCalendar(),
     days = useDays(),
     tasks = useTasks(),
@@ -147,6 +149,7 @@ export function WidgetHost() {
       (path === "/calendar" && !cal.categories.length)
     )
       return;
+    if (p.widgetAction === "our" && !ready) return;
     handled.current = p.widgetTap;
     const finish = () =>
       router.setParams({
@@ -160,6 +163,7 @@ export function WidgetHost() {
       finish();
       return;
     }
+    if (p.widgetAction === "our" && pair) switchMode(true);
     const tag = p.widgetOwner;
     const live = () => widgets?.valid(tag) && handled.current === p.widgetTap;
     if (path === "/dday") {
@@ -202,6 +206,7 @@ export function WidgetHost() {
     path,
     p.widgetTap,
     p.widgetAction,
+    ready,
     p.item,
     p.date,
     p.original,

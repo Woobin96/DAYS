@@ -1,3 +1,5 @@
+import { useTogether } from "../together/Store";
+import { togetherEvents } from "@/services/together/model";
 import { useTabInset } from "@/navigation/TabLayout";
 import { Companion } from "../friends/Sprite";
 import { friendHour, resolvePose } from "@/services/friends/state";
@@ -81,9 +83,14 @@ function EventLine({ event }: { event: Occurrence }) {
         }}
       />
       <View style={{ flex: 1, gap: 4 }}>
-        <AppText variant="large">{event.title}</AppText>
+        <AppText variant="large">
+          {event.shared ? "우리 · " : ""}
+          {event.title}
+        </AppText>
         <AppText>
-          {start === end ? timing : start + " ~ " + end + " · " + timing}
+          {start === end
+            ? start + " · " + timing
+            : start + " ~ " + end + " · " + timing}
         </AppText>
         <AppText variant="caption" style={{ color: colors.muted }}>
           {[
@@ -110,7 +117,9 @@ export default function Calendar() {
   const inset = useTabInset();
   const { value: settings } = useSettings();
   const google = useGoogle();
-  const [filter, selectSource] = useState("전체");
+  const { pair } = useTogether();
+  const [source, selectSource] = useState("전체");
+  const filter = source === "커플" && !pair ? "전체" : source;
   const includeDays = settings.days && ["전체", "D-Day"].includes(filter),
     includeTasks = settings.tasks && ["전체", "Task"].includes(filter);
   const { colors } = useTheme();
@@ -121,6 +130,18 @@ export default function Calendar() {
   const today = localClock(now, zone).date;
   const hour = friendHour(now, usePreferredZone(), localClock(now, zone).hour);
   const [selected, pick] = useState(validDay(date) ? date : today);
+  const filterKey = "days.sources." + userId;
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(filterKey)
+      .then((v) => {
+        if (active && v) selectSource(v);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [filterKey]);
   const [mode, setMode] = useState<Mode>("month");
   const [jump, showJump] = useState(false);
   const [month, inputMonth] = useState("");
@@ -158,8 +179,11 @@ export default function Calendar() {
           : monthDays(selected),
     [mode, selected],
   );
-  const from = days[0],
-    to = shiftDay(days[days.length - 1], 1);
+  const from = mode === "agenda" ? selected.slice(0, 8) + "01" : days[0],
+    to =
+      mode === "agenda"
+        ? advance(from, "month", 1)
+        : shiftDay(days[days.length - 1], 1);
   useEffect(() => {
     if (!categories.length) return;
     let active = true;
@@ -180,7 +204,15 @@ export default function Calendar() {
       active = false;
     };
   }, [range, from, to, categories]);
-  const filtered = useMemo(() => sourceFilter(items, filter), [items, filter]);
+  const filtered = useMemo(
+    () => [
+      ...sourceFilter(items, filter),
+      ...(pair && ["전체", "커플"].includes(filter)
+        ? togetherEvents(pair, from, to, zone, true)
+        : []),
+    ],
+    [items, filter, pair, from, to, zone],
+  );
   const byDay = useMemo(
     () =>
       Object.fromEntries(
@@ -283,13 +315,23 @@ export default function Calendar() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 4, flexGrow: 1 }}
       >
-        {["전체", "DAYS", "Google Calendar", "D-Day", "Task"].map((x) => (
+        {[
+          "전체",
+          "DAYS",
+          ...(pair ? ["커플"] : []),
+          "Google Calendar",
+          "D-Day",
+          "Task",
+        ].map((x) => (
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ selected: filter === x }}
-            accessibilityLabel={x}
+            accessibilityLabel={x === "DAYS" ? "개인" : x}
             key={x}
-            onPress={() => selectSource(x)}
+            onPress={() => {
+              selectSource(x);
+              void AsyncStorage.setItem(filterKey, x).catch(() => {});
+            }}
             style={{
               minHeight: 48,
               minWidth: 48,
@@ -312,19 +354,25 @@ export default function Calendar() {
                   color: x === filter ? colors.background : colors.muted,
                 }}
               >
-                {x}
+                {x === "DAYS" ? "개인" : x}
               </AppText>
             </View>
           </Pressable>
         ))}
       </ScrollView>
       <SyncStatus showDisconnected={filter === "Google Calendar"} />
-      <Swipe move={move}>
-        <Month {...grid} />
-      </Swipe>
+      {mode !== "agenda" && (
+        <Swipe move={move}>
+          <Month {...grid} />
+        </Swipe>
+      )}
       <Row>
         <View style={{ flex: 1 }}>
-          <SectionHeader>{dateLabel(selected)} 일정</SectionHeader>
+          <SectionHeader>
+            {mode === "agenda"
+              ? selected.slice(0, 7) + " 일정"
+              : dateLabel(selected) + " 일정"}
+          </SectionHeader>
         </View>
         {!loading &&
           !error &&
@@ -415,7 +463,13 @@ export default function Calendar() {
           }}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}
-          data={byDay[selected]}
+          data={
+            mode === "agenda"
+              ? [...filtered].sort((a, b) =>
+                  a.startsAt.localeCompare(b.startsAt),
+                )
+              : byDay[selected]
+          }
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => <EventLine event={item} />}
           ListEmptyComponent={

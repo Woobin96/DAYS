@@ -1,3 +1,4 @@
+import { TogetherProvider, useTogether } from "../together/Store";
 import { GoogleProvider, useGoogle } from "../google/Store";
 import { merge } from "@/services/google/model";
 import {
@@ -22,7 +23,12 @@ import type { EventCategory } from "@/types/domain";
 import brand from "@/constants/brand.json";
 import { EventDialog } from "./EventDialog";
 
-export type Selection = { date: string; hour?: number; event?: Occurrence };
+export type Selection = {
+  date: string;
+  hour?: number;
+  couple?: string;
+  event?: Occurrence;
+};
 function useStore(userId: string, preview: boolean) {
   const zone = brand.zone;
   const {
@@ -139,10 +145,21 @@ function Scope({
   preview,
 }: PropsWithChildren<{ userId: string; preview: boolean }>) {
   const store = useStore(userId, preview);
+  const { pair, ready } = useTogether();
+  const { drafts } = useSession();
+  const shared =
+    store.dialog?.event?.shared?.pair ??
+    store.dialog?.couple ??
+    (drafts.get("calendarForm") as { sharedPair?: string } | undefined)
+      ?.sharedPair;
+  const visible = !shared || shared === pair?.id;
+  useEffect(() => {
+    if (ready && !visible) store.open(undefined);
+  }, [ready, visible, store]);
   return (
     <Store.Provider value={store}>
       {children}
-      {store.dialog && <EventDialog selection={store.dialog} />}
+      {visible && store.dialog && <EventDialog selection={store.dialog} />}
     </Store.Provider>
   );
 }
@@ -151,9 +168,11 @@ export function CalendarProvider({ children }: PropsWithChildren) {
   const id = state.account?.id ?? (__DEV__ && preview ? "preview" : null);
   return id ? (
     <GoogleProvider key={id} user={id} preview={preview}>
-      <Scope userId={id} preview={preview}>
-        {children}
-      </Scope>
+      <TogetherProvider user={id} preview={preview}>
+        <Scope userId={id} preview={preview}>
+          {children}
+        </Scope>
+      </TogetherProvider>
     </GoogleProvider>
   ) : null;
 }
