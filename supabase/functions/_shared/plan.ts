@@ -1,7 +1,8 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { occurs } from "./occurs.ts";
 export const defaults = {
-  enabled: false,
+  enabled: true,
+  hide_content: false,
   calendar: true,
   dday: true,
   task: true,
@@ -9,6 +10,8 @@ export const defaults = {
   vibration: true,
   badge: true,
   repeating: true,
+  timed_minutes: 10,
+  google: true,
   default_clock: "09:00",
   quiet: false,
   starts: "22:00",
@@ -47,13 +50,45 @@ export function quiet(p: Preferences, clock: string) {
 }
 // Inputs are returned by days_notice_sources, never from the push request body.
 export type Source = Rule & { item: any };
-export function plan(rows: Source[], p: Preferences, from: number, to: number) {
+function eventBody(
+  start: number | undefined,
+  day: string,
+  zone: string,
+  now: number,
+) {
+  if (start === undefined) {
+    const today = zoned(now, zone).toPlainDate().toString();
+    return today === day
+      ? "오늘 예정된 종일 일정이에요."
+      : day + " 종일 일정이에요.";
+  }
+  const t = zoned(start, zone);
+  const clock =
+    (t.hour < 12 ? "오전 " : "오후 ") +
+    (t.hour % 12 || 12) +
+    ":" +
+    String(t.minute).padStart(2, "0");
+  const left = Math.ceil((start - now) / 60000);
+  return left > 0
+    ? clock + " · " + left + "분 후 시작해요."
+    : left === 0
+      ? "지금 시작할 시간이에요."
+      : clock + " · 이미 시작한 일정이에요.";
+}
+export function plan(
+  rows: Source[],
+  p: Preferences,
+  from: number,
+  to: number,
+  dispatchAt?: number,
+) {
   const out = new Map<string, Notice>();
   if (!p.enabled) return [];
   for (const r of rows) {
     const { kind, source, calendar_id, item: m } = r;
     if (
       !m ||
+      (kind === "google" && p.google === false) ||
       !p[kind === "google" ? "calendar" : kind] ||
       (p.repeating === false &&
         (m.recurrence_rule ||
@@ -72,7 +107,7 @@ export function plan(rows: Source[], p: Preferences, from: number, to: number) {
       google: "Google Calendar",
       task: "Task",
     }[kind];
-    function emit(ms: number, day: string, item = m) {
+    function emit(ms: number, day: string, item = m, start?: number) {
       if (
         !Number.isFinite(ms) ||
         ms < from ||
@@ -92,14 +127,26 @@ export function plan(rows: Source[], p: Preferences, from: number, to: number) {
         calendar_id,
         day,
         scheduled_at,
-        title: item.title || item.summary || "(제목 없음)",
-        detail: [
-          label,
-          ["urgent", "high"].includes(item.priority) ? "중요" : "",
-          day,
-        ]
-          .filter(Boolean)
-          .join(" · "),
+        title: p.hide_content
+          ? "DAYS"
+          : Array.from(
+              String(item.title || item.summary || m.title || "")
+                .replace(/[\r\n\t]+/g, " ")
+                .trim() || "(제목 없음)",
+            )
+              .slice(0, 160)
+              .join(""),
+        detail: p.hide_content
+          ? "알림이 있습니다."
+          : kind === "calendar" || kind === "google"
+            ? eventBody(start, day, p.zone, dispatchAt ?? ms)
+            : [
+                label,
+                ["urgent", "high"].includes(item.priority) ? "중요" : "",
+                day,
+              ]
+                .filter(Boolean)
+                .join(" · "),
       });
     }
     if (r.custom_day)
@@ -145,17 +192,23 @@ export function plan(rows: Source[], p: Preferences, from: number, to: number) {
         emit(
           ms - delta,
           m.start.date || zoned(ms, p.zone).toPlainDate().toString(),
+          m,
+          m.start.date ? undefined : ms,
         );
         continue;
       }
       const task = kind === "task";
       function schedule(v: any, day: string) {
         const ms = task
-          ? wall(v.due_date, v.due_time || r.clock, v.timezone)
+          ? wall(
+              v.due_date,
+              v.due_time || r.clock,
+              v.due_time ? v.timezone || zone : p.zone,
+            )
           : v.all_day
-            ? wall(v.start_date, r.clock, v.timezone)
+            ? wall(v.start_date, r.clock, p.zone)
             : Date.parse(v.start_at);
-        emit(ms - delta, day, v);
+        emit(ms - delta, day, v, v.all_day ? undefined : ms);
       }
       if (task && !m.due_date) continue;
       const start = task
@@ -213,7 +266,11 @@ export function plan(rows: Source[], p: Preferences, from: number, to: number) {
           : m.all_day
             ? r.clock
             : zoned(Date.parse(m.start_at), zone).toPlainTime().toString();
-        const ms = wall(day, clock, zone);
+        const ms = wall(
+          day,
+          clock,
+          (task ? !m.due_time : m.all_day) ? p.zone : zone,
+        );
         if (
           fields.UNTIL?.endsWith("Z") &&
           ms >
@@ -225,7 +282,7 @@ export function plan(rows: Source[], p: Preferences, from: number, to: number) {
             )
         )
           continue;
-        emit(ms - delta, day);
+        emit(ms - delta, day, m, m.all_day ? undefined : ms);
       }
     }
   }

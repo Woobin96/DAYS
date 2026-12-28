@@ -1,3 +1,5 @@
+import { useTabInset } from "@/navigation/TabLayout";
+import { TaskGoal } from "../friends/Secrets";
 import { AppFab, fabClearance } from "@/components/AppFab";
 import { useState, useEffect, useMemo } from "react";
 import { Pressable, ScrollView, SectionList, View } from "react-native";
@@ -14,6 +16,7 @@ import {
 } from "@/components";
 import { useTheme } from "@/theme";
 import { filters, groups, sorts } from "@/services/task/model";
+import { TaskFriend } from "../friends/TaskFriend";
 import { filterRows, group } from "@/services/task/logic";
 import { shiftDay } from "@/utils/dates";
 import { useTasks, useTaskRange, useTodayTasks } from "./Store";
@@ -69,6 +72,7 @@ function Empty({ add }: { add: () => void }) {
   );
 }
 export default function Task() {
+  const inset = useTabInset();
   const { colors } = useTheme();
   const {
     today,
@@ -82,6 +86,8 @@ export default function Task() {
     open,
     create,
     pivot,
+    pending,
+    waiting,
     jump,
   } = useTasks();
   const [filter, choose] = useState("전체"),
@@ -212,7 +218,12 @@ export default function Task() {
         }}
       >
         {stats.rows ? (
-          <Progress rows={stats.rows} day={today} />
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Progress rows={stats.rows} day={today} />
+            </View>
+            <TaskFriend rows={stats.rows} day={today} more={!!stats.more} />
+          </Row>
         ) : stats.failed ? null : (
           <>
             <AppSkeleton />
@@ -220,6 +231,7 @@ export default function Task() {
           </>
         )}
         {stats.failed && <TaskFailure retry={stats.retry} />}
+        <TaskGoal pending={!!pending?.data?.completed_at || waiting} />
       </View>
       <ScrollView
         horizontal
@@ -308,7 +320,7 @@ export default function Task() {
           contentContainerStyle={{
             padding: 18,
             paddingTop: 12,
-            paddingBottom: empty ? 32 : fabClearance,
+            paddingBottom: inset + (empty ? 32 : fabClearance),
           }}
           renderSectionHeader={({ section }) => (
             <Pressable

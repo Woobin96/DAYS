@@ -1,43 +1,48 @@
+<img src="assets/brand/days-logo.svg" width="84" alt="DAY SPLIT" />
+
 # DAYS · 데이즈
 
 나의 모든 순간을 기록하다.
 
-## Android 설치
+일정, 디데이, 할 일과 Google Calendar를 한곳에서 관리하는 한국어 캘린더 앱입니다.
 
-**[DAYS 0.1.3 APK 다운로드](https://github.com/Woobin96/DAYS/releases/download/v0.1.3-phase08/DAYS-0.1.3-phase08-arm64.apk)** · [릴리스 정보와 SHA-256](https://github.com/Woobin96/DAYS/releases/tag/v0.1.3-phase08)
+## Android 다운로드 · 0.1.8
 
-Android 7.0 이상 ARM64용입니다. 이 저장소의 0.1.1 및 0.1.2 APK 위에 업데이트할 수 있습니다. 별도 EAS 빌드는 서명 키가 달라 덮어쓸 수 없습니다. EAS로 설치했다면 같은 EAS 프로젝트에서 빌드한 업데이트를 사용하세요.
+**[DAYS 0.1.8 APK 다운로드 (ARM64 · 36.8 MiB)](https://github.com/Woobin96/DAYS/releases/download/v0.1.8/DAYS-0.1.8-day-split-arm64.apk)**
 
-MY → 앱 버전에서 0.1.3을 확인하세요. 디데이를 삭제하면 연결된 Google 일정도 삭제됐는지 확인합니다. 대기 안내가 남으면 D-Day 탭에서 **Google 동기화 다시 시도**를 누르세요.
+[릴리스 노트](https://github.com/Woobin96/DAYS/releases/tag/v0.1.8) · [이전 버전](https://github.com/Woobin96/DAYS/releases) · [DAY SPLIT 화면과 검증 기록](docs/day-split/README.md)
 
-MY → 알림 설정 → 전체 알림을 켜고 기기 권한을 허용하세요. **기기 테스트 알림**으로 알림창을 확인합니다. **이 기기에서 서버 푸시 사용**을 켜면 서버 푸시 테스트도 가능합니다. 접수와 실제 수신은 구분됩니다.
+기존 GitHub 0.1.6과 같은 키로 서명했습니다. APK를 열고 **업데이트**를 선택한 뒤 MY에서 버전이 0.1.8인지 확인하세요. 이전 EAS 설치본과 서명이 달라 설치가 거부되면 앱을 삭제하거나 데이터를 초기화하지 말고 같은 서명의 업데이트를 사용하세요.
 
-[Phase 08 소스](https://github.com/Woobin96/DAYS/tree/phase08-notifications) · [알림 설정과 검증 방법](https://github.com/Woobin96/DAYS/blob/phase08-notifications/docs/NOTIFICATION_SETUP.md)
+<details>
+<summary>파일 무결성 확인</summary>
 
-## D-Day → Google Calendar
+- 패키지 `com.woobin96.days` · 버전 코드 9 · ARM64
+- SHA-256 `91ed2b6c24bd330ff0c0771c71a3010224edc032b4fc3b358e3f98403201d9b8`
 
-[추가 SQL과 배포 방법](docs/GOOGLE_CALENDAR_SETUP.md#dday-sync)을 적용한 뒤 MY에서 쓰기 가능한 Google 캘린더를 선택합니다. 이전 디데이는 수정 화면에서 저장하면 연결됩니다.
+</details>
 
-## Phase 08 · 알림 및 리마인더
+## 0.1.8에 포함된 기능
 
-[설치·배포·실기기 검증](docs/NOTIFICATION_SETUP.md) · [예약과 중복 방지](docs/NOTIFICATION_ARCHITECTURE.md)
+- **DAY SPLIT** · 런처, 스플래시, 로그인, 알림과 웹에 새 브랜드 심볼을 적용했습니다.
+- **[플로팅 탭 바](docs/FLOATING_GNB.md)** · Today, Calendar, D-Day, Task, MY를 전환합니다.
+- **[DAYS FRIENDS](docs/DAYS_FRIENDS.md)** · 처음 고른 친구와 시작해 누적 출석 7일마다 기본 친구를 만납니다. 기본 9종 외에 할 일 완료 10·30·50회에 [히든 친구 3종](docs/SECRET_FRIENDS.md)을 만날 수 있습니다.
+- **[알림 V2](docs/notification-v2/README.md)** · 새 일정에 기본 알림 시간이 적용됩니다. 잠금 화면에 제목을 표시하고 싶지 않다면 MY → 알림 설정 → 알림 내용 숨기기를 켜세요. 웹에서는 앱 내 알림을 지원합니다.
+- **[Android 위젯 6종](docs/WIDGET_INTEGRATION.md)** · 홈 화면을 길게 눌러 오늘 날짜, 디데이, 오늘의 일정, 할 일, [월간 캘린더](docs/MONTH_WIDGET.md), Overview를 추가하세요. 할 일은 위젯에서 연 앱 상세 화면에서 완료할 수 있습니다.
+- **[Google Calendar 연동](docs/GOOGLE_CALENDAR.md)** · MY에서 쓰기 가능한 캘린더를 선택하면 디데이도 종일 일정으로 동기화할 수 있습니다. 대기 안내가 남으면 D-Day 탭에서 Google 동기화 다시 시도를 누르세요.
 
-Today의 종 아이콘에서 알림을 확인하고 MY → 알림 설정에서 사용을 시작합니다. 웹은 앱 내 알림만 지원합니다. 운영 서버의 설정과 테스트 경로를 배포했습니다. 실제 기기 수신은 별도 확인이 필요합니다.
+## 서버 운영 및 개발 환경
 
-개인 일정, 디데이, 할 일, Google Calendar를 한곳에서 관리하기 위한 한국어 앱입니다. Phase 00의 화면과 테마, Phase 01 인증에 Phase 02 Today, Phase 03 일정 저장, Phase 04 디데이, Phase 05 할 일, Phase 06 MY와 Phase 07 Google Calendar를 연결했습니다. 실제 서비스 적용과 실계정 검증은 남아 있습니다.
+APK 사용자에게는 SQL 실행이 필요하지 않습니다. 별도 Supabase 환경을 운영한다면 기존 적용 이력을 먼저 확인하세요. 이미 적용한 마이그레이션은 다시 실행하지 마세요.
 
-## Phase 07 적용
-
-[Google Calendar 설정과 신규 SQL 확인](docs/GOOGLE_CALENDAR_SETUP.md) → [동기화 설계와 제한](docs/GOOGLE_CALENDAR.md) → [검증 기록](docs/QA_CHECKLIST.md)
-
-기존 로그인과 별도인 Calendar 전용 Google Cloud 프로젝트를 사용합니다. Phase 06까지 적용된 DB는 확인 후 202612160004_google_calendar.sql만 한 번 적용하고 두 신규 함수와 변경된 delete-account를 배포합니다. 서버 비밀 값을 앱에 넣지 마세요. expo-network 추가로 설치 앱을 다시 빌드해야 합니다.
+[Google Calendar 및 디데이](docs/GOOGLE_CALENDAR_SETUP.md) · [알림 기본 설정](docs/NOTIFICATION_SETUP.md) · [친구 출석](docs/attendance/README.md) · [알림 V2 배포 순서](docs/notification-v2/README.md) · [위젯과 네이티브 빌드](docs/NATIVE_BUILD_GUIDE.md)
 
 ## 설치와 실행
 
 Node.js 24 LTS와 npm 11을 권장합니다. [Supabase·Google 설정 안내](docs/AUTH_SETUP.md)에 따라 **package.json 옆의 .env.local**에 `EXPO_PUBLIC_SUPABASE_URL`과 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 지정하세요. 인증에는 프로필 SQL이 필요하며 일정 저장에는 그 다음에 캘린더 SQL을 적용합니다. 기존 DB에서는 먼저 적용 여부를 확인하세요.
 
 ```sh
-git clone --branch phase08-notifications https://github.com/Woobin96/DAYS.git
+git clone --branch main https://github.com/Woobin96/DAYS.git
 cd DAYS
 npm ci
 npm run start
@@ -96,4 +101,4 @@ Phase 05까지 반영한 프로젝트에서 [사전 확인과 배포 순서](doc
 - `src/types`, `src/services`, `src/storage`는 모델, 서비스 계약, 저장 경계입니다. `assets`에 로고와 Pretendard 및 라이선스가 있습니다.
 - `tests`는 단위 테스트, `docs`는 설계와 QA 기록입니다. `app/auth`에 콜백, `src/services/auth`에 SDK 연동, `supabase/migrations`에 프로필과 RLS 정의가 있습니다. [인증 구조](docs/AUTH_ARCHITECTURE.md)
 
-[개발 계획](docs/DEVELOPMENT_PLAN.md)에 따라 Google 동기화와 푸시·위젯은 후속 단계에서 별도로 구현합니다.
+[개발 계획](docs/DEVELOPMENT_PLAN.md)에서 단계별 범위를 확인할 수 있습니다.

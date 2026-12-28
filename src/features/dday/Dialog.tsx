@@ -26,6 +26,7 @@ import { dayTarget } from "@/services/google/model";
 import { useDays } from "./Store";
 import { Editor } from "./Editor";
 
+import { useFriends } from "../friends/Store";
 function Timeline({ d, today }: { d: DayItem; today: string }) {
   const { colors } = useTheme();
   const marks = timeline(d, today);
@@ -85,6 +86,7 @@ function Timeline({ d, today }: { d: DayItem; today: string }) {
 
 export function DayDialog({ original }: { original: DayItem }) {
   const { today, open, save, remove, items } = useDays();
+  const { react } = useFriends();
   const { current, drafts } = useDayDraft();
   const prior = current?.original === original ? current : undefined;
   const [draft, set] = useState(prior?.draft ?? original);
@@ -199,7 +201,9 @@ export function DayDialog({ original }: { original: DayItem }) {
           !edit,
         );
       if (!deleting) await reminder.save(d.id);
+      if (!deleting && !original.revision) react("DDAY", d.id);
     } catch (e) {
+      react("ERROR");
       const reason = (e as Error).message;
       fail(
         deleting

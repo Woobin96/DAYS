@@ -1,3 +1,5 @@
+import { useTabInset } from "@/navigation/TabLayout";
+import { Companion } from "../friends/Sprite";
 import { AppFab, fabClearance } from "@/components/AppFab";
 import { useMemo, useRef, useState, useEffect } from "react";
 import {
@@ -129,6 +131,7 @@ function SortRow({
   );
 }
 export default function Dday() {
+  const inset = useTabInset();
   const { colors } = useTheme();
   const {
     items,
@@ -241,11 +244,23 @@ export default function Dday() {
             </>
           )}
         </Row>
-        <AppText style={{ color: colors.muted }}>
-          {editing
-            ? "고정한 카드는 위쪽에서 순서를 바꿀 수 있어요."
-            : "소중한 순간을 기억하세요."}
-        </AppText>
+        <Row>
+          <AppText style={{ color: colors.muted, flex: 1 }}>
+            {editing
+              ? "고정한 카드는 위쪽에서 순서를 바꿀 수 있어요."
+              : "소중한 순간을 기억하세요."}
+          </AppText>
+          <Companion
+            route="/dday"
+            pose={
+              cards.some((c) => c.today)
+                ? "DDAY"
+                : items?.length === 0
+                  ? "EMPTY"
+                  : "IDLE"
+            }
+          />
+        </Row>
       </View>
       {search && (
         <AppTextInput
@@ -398,7 +413,7 @@ export default function Dday() {
           contentContainerStyle={{
             padding: 16,
             paddingTop: 12,
-            paddingBottom: showFab ? fabClearance : 16,
+            paddingBottom: inset + (showFab ? fabClearance : 16),
           }}
           keyExtractor={(c) => c.item.id}
           renderItem={({ item, index }) =>

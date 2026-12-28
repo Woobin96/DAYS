@@ -23,7 +23,7 @@ test("calendar ordering, deduplication and exclusive time window", () => {
     at({ ...row, offsets: [10, 0, 10] }).map((x) => x.scheduled_at),
     ["2026-12-17T00:50:00.000Z", "2026-12-17T01:00:00.000Z"],
   );
-  assert.equal(at(row, defaults).length, 0);
+  assert.equal(at(row, { ...defaults, enabled: false }).length, 0);
   assert.equal(at(row, { ...p, calendar: false }).length, 0);
   assert.equal(at(row, p, event.start_at).length, 1);
   assert.equal(at({ ...row, changed: "2026-12-17T01:01Z" }).length, 0);
@@ -159,4 +159,109 @@ test("기본 시각으로 만든 종일 규칙과 별도 시간, 야간 방해 �
     at({ ...allDay, clock: "07:00" }, settings)[0].scheduled_at,
     "2026-12-16T22:00:00.000Z",
   );
+});
+test("서울 당일 09시 기본값, Google 끄기 및 명시적 알림 없음", () => {
+  const prefs = { ...p, default_clock: "09:00" };
+  const all = {
+    ...row,
+    clock: prefs.default_clock,
+    offsets: [0],
+    kind: "google",
+    item: { start: { date: "2026-12-17" } },
+  };
+  assert.deepEqual(
+    at(all, prefs).map((n) => n.scheduled_at),
+    ["2026-12-17T00:00:00.000Z"],
+  );
+  assert.deepEqual(at(all, { ...prefs, google: false }), []);
+  assert.deepEqual(at({ ...all, offsets: [] }, prefs), []);
+  assert.deepEqual(at({ ...all, changed: "2026-12-17T00:01:00Z" }, prefs), []);
+  const local = {
+    ...all,
+    kind: "calendar",
+    item: {
+      all_day: true,
+      start_date: "2026-12-17",
+      timezone: "America/New_York",
+    },
+  };
+  assert.equal(at(local, prefs)[0].scheduled_at, "2026-12-17T00:00:00.000Z");
+});
+import { shouldAsk, delivery } from "../src/services/notifications/policy.ts";
+test("first prompt: Android 13 SDK denied ambiguity, old installs, iOS and web", () => {
+  assert.equal(shouldAsk("android", 33, "denied", true, false, false), true);
+  assert.equal(shouldAsk("android", 34, "denied", true, false, true), false);
+  assert.equal(shouldAsk("android", 32, "undetermined", true, false), false);
+  for (const platform of ["android", "ios"]) {
+    assert.equal(shouldAsk(platform, 35, "undetermined", true, false), true);
+    assert.equal(shouldAsk(platform, 35, "undetermined", true, true), false);
+    assert.equal(shouldAsk(platform, 35, "undetermined", false, false), false);
+    assert.equal(shouldAsk(platform, 35, "granted", true, false), false);
+  }
+  assert.equal(shouldAsk("ios", 18, "denied", true, false), false);
+  assert.equal(shouldAsk("web", 35, "undetermined", true, false), false);
+  assert.equal(delivery(true, "limited", false), "push");
+  assert.equal(delivery(true, "granted", true), "local");
+  assert.equal(delivery(true, "denied", false), "off");
+  assert.equal(delivery(false, "granted", false), "off");
+});
+test("dispatch uses actual time, current title, settings and privacy", () => {
+  const start = Date.parse(event.start_at);
+  const source = { ...row, item: { ...event, title: "팀 주간 회의 ✨" } };
+  const send = (prefs, when) =>
+    plan([source], prefs, start - 600000, start + 1, when);
+  assert.equal(defaults.enabled, true);
+  assert.equal(
+    send(p, start - 600000)[0].detail,
+    "오전 10:00 · 10분 후 시작해요.",
+  );
+  assert.equal(
+    send(p, start - 486000)[0].detail,
+    "오전 10:00 · 9분 후 시작해요.",
+  );
+  assert.equal(send(p, start)[1].detail, "지금 시작할 시간이에요.");
+  assert.equal(send(p, start)[1].title, "팀 주간 회의 ✨");
+  source.item.title = "변경된 제목";
+  assert.equal(send(p, start)[0].title, "변경된 제목");
+  assert.equal(send({ ...p, hide_content: true }, start)[0].title, "DAYS");
+  assert.equal(
+    send({ ...p, zone: "UTC" }, start - 600000)[0].detail,
+    "오전 1:00 · 10분 후 시작해요.",
+  );
+  assert.equal(at({ ...source, offsets: [] }).length, 0);
+  assert.equal(
+    at({ ...source, item: { ...source.item, cancelled: true } }).length,
+    0,
+  );
+  assert.equal(
+    at({
+      ...source,
+      offsets: [10],
+      changed: new Date(start - 300000).toISOString(),
+    }).length,
+    0,
+  );
+});
+test("multi-day and Google payloads have one start, no cancelled rows", () => {
+  for (const r of [
+    {
+      ...row,
+      item: {
+        all_day: true,
+        start_date: "2026-12-17",
+        end_date: "2026-12-21",
+        title: "건강검진",
+      },
+    },
+    {
+      ...row,
+      kind: "google",
+      item: { summary: "건강검진", start: { date: "2026-12-17" } },
+    },
+  ]) {
+    const result = at({ ...r, offsets: [0] });
+    assert.equal(result.length, 1);
+    assert.equal(result[0].title, "건강검진");
+    assert.equal(result[0].detail, "오늘 예정된 종일 일정이에요.");
+  }
 });

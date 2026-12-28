@@ -18,6 +18,7 @@ export function useRule(
     state: { account },
   } = useSession();
   const touched = useRef(false);
+  const [inherited, inherit] = useState(false);
   const [value, set] = useState<Rule>(),
     [dirty, mark] = useState(false),
     [minutes, input] = useState("");
@@ -33,6 +34,7 @@ export function useRule(
       annual: false,
     };
     touched.current = false;
+    inherit(legacy == null);
     set(init);
     mark(false);
     if (account)
@@ -51,7 +53,8 @@ export function useRule(
             .eq("user_id", account.id)
             .maybeSingle(),
         ]);
-        if (live && !touched.current)
+        if (live && !touched.current) {
+          inherit(!rule && legacy == null);
           set({
             ...init,
             ...rule,
@@ -60,6 +63,7 @@ export function useRule(
               5,
             ),
           });
+        }
       })().catch(() => {});
     return () => {
       live = false;
@@ -91,6 +95,7 @@ export function useRule(
   if (!account || !value) return { save, error, ui: null };
   function patch(v: Partial<Rule>) {
     touched.current = true;
+    inherit(false);
     mark(true);
     set((old) => old && { ...old, ...v });
   }
@@ -121,12 +126,14 @@ export function useRule(
               : kind === "task"
                 ? "중요도와 마감 시간을 기준으로 알립니다. 반복 시 전체에 적용됩니다."
                 : "여러 시점 선택 가능 · 반복 일정 전체에 적용됩니다."}{" "}
-          MY에서 전체 알림을 켜 주세요.
+          {inherited
+            ? "MY 기본 알림을 따릅니다."
+            : "개별 알림 설정을 사용합니다."}
         </AppText>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <AppChip
             label="알림 없음"
-            selected={!offsets.length && !value.custom_day}
+            selected={!inherited && !offsets.length && !value.custom_day}
             onPress={() => patch({ offsets: [], custom_day: null })}
           />
           {[...new Set([...options.map((n) => n * factor), ...offsets])].map(

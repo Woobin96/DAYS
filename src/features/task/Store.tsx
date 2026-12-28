@@ -1,8 +1,11 @@
+import { useTabInset } from "@/navigation/TabLayout";
+import { useFriends } from "../friends/Store";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -10,7 +13,7 @@ import {
 } from "react";
 import { AppState, View, Pressable } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { fabClearance } from "@/components/AppFab";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppText, Row } from "@/components";
 import { useTheme } from "@/theme";
@@ -36,6 +39,7 @@ export type Panel =
   | { kind: "lists" };
 type Notice = { text: string; undo?: Write; retry?: () => void };
 function useStore() {
+  const { react, collection, offline, active } = useFriends();
   const { userId, preview, zone } = useCalendar();
   const { drafts } = useSession();
   const repo = useMemo(
@@ -139,13 +143,68 @@ function useStore() {
   function create(date: string | null = null, list?: string) {
     open({ kind: "new", id: randomUUID(), date, list });
   }
-  async function write(w: Write) {
+  // Same-session retries only. Task contents never enter unencrypted device storage.
+  const queueKey = "pendingCompletion." + userId;
+  const [queue, updateQueue] = useState<Write[]>(
+    () => (drafts.get(queueKey) as Write[]) ?? [],
+  );
+  function replaceQueue(items: Write[]) {
+    drafts.set(queueKey, items);
+    updateQueue(items);
+  }
+  const [attempt, retryQueue] = useState(0);
+  const replay = useEffectEvent(async () => {
+    const first = queue[0];
+    if (!first || lock.current || offline || !active) return;
+    try {
+      await write(first, true);
+      // Distinct occurrences share their series revision. Only advance it
+      // after our own successful write, never after a stale response.
+      replaceQueue(
+        queue
+          .slice(1)
+          .map((item) =>
+            first.day &&
+            item.day &&
+            item.id === first.id &&
+            item.revision === first.revision
+              ? { ...item, revision: item.revision + 1 }
+              : item,
+          ),
+      );
+      retryQueue(0);
+      tell({ text: "대기 중인 완료를 반영했어요." });
+    } catch (e) {
+      if (e instanceof Error && e.message === "network") {
+        retryQueue((n) => n + 1);
+        return;
+      }
+      replaceQueue(queue.slice(1));
+      retryQueue(0);
+      refresh();
+      collection.refresh();
+      tell({
+        text: "대기한 할 일이 변경됐거나 저장되지 않았어요. 최신 상태를 확인해 주세요.",
+        retry: refresh,
+      });
+    }
+  });
+  useEffect(() => {
+    if (!queue.length || pending || offline || !active || preview) return;
+    const timer = setTimeout(
+      () => void replay(),
+      Math.min(30000, 600 * 2 ** Math.min(attempt, 6)),
+    );
+    return () => clearTimeout(timer);
+  }, [queue, pending, offline, active, attempt, preview]);
+  async function write(w: Write, retry = false) {
     if (lock.current) throw Error("busy");
     lock.current = true;
     setPending(w);
     tell(undefined);
     try {
-      await repo.write(w);
+      await repo.write(w, retry);
+      if (w.data?.completed_at) collection.refresh();
       changes.forEach((callback) => callback(w));
       refresh();
       if (w.op === "save" && w.data?.recurrence_rule && w.data.due_date) {
@@ -164,6 +223,10 @@ function useStore() {
   }
   async function toggle(row: TaskRow, all?: boolean) {
     if (lock.current) return;
+    if (queue.some((w) => w.id === row.master.id && w.day === row.day)) {
+      tell({ text: "이미 완료 확인을 기다리는 할 일이에요." });
+      return;
+    }
     if (
       !row.completed_at &&
       all === undefined &&
@@ -182,12 +245,28 @@ function useStore() {
     const w = change(row, data);
     try {
       await write(w);
+      if (data.completed_at)
+        react("HAPPY", row.key + ":" + w.revision, row.due_date ?? undefined);
+      else react();
       if (panel) open();
       tell({
         text: data.completed_at ? "할 일을 완료했어요." : "완료를 취소했어요.",
         undo: { ...change(row, row), revision: w.revision + 1 },
       });
-    } catch {
+    } catch (e) {
+      if (
+        !preview &&
+        data.completed_at &&
+        e instanceof Error &&
+        e.message === "network"
+      ) {
+        if (!queue.some((x) => x.id === w.id && x.day === w.day))
+          replaceQueue([...queue, w]);
+        if (panel) open();
+        tell({ text: "완료 확인 대기 중 · 연결이 복구되면 다시 시도해요." });
+        return;
+      }
+      react("ERROR");
       throw Error("toggle");
     }
   }
@@ -199,6 +278,7 @@ function useStore() {
   async function undo(w: Write) {
     try {
       await write(w);
+      react();
       tell({ text: "이전 상태로 되돌렸어요." });
     } catch {
       tell({
@@ -220,6 +300,7 @@ function useStore() {
     refresh,
     repo,
     pending,
+    waiting: queue.length > 0,
     panel,
     open,
     create,
@@ -335,9 +416,9 @@ export function useTodayTasks(date: string) {
   );
 }
 function Feedback() {
+  const inset = useTabInset();
   const { notice, undo, tell } = useTasks();
   const { colors } = useTheme();
-  const { bottom } = useSafeAreaInsets();
   if (!notice) return null;
   return (
     <View
@@ -345,7 +426,7 @@ function Feedback() {
         position: "absolute",
         left: 12,
         right: 12,
-        bottom: bottom + 76,
+        bottom: inset + fabClearance,
         maxWidth: 560,
         alignSelf: "center",
         marginHorizontal: "auto",

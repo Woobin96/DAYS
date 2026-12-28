@@ -1,3 +1,4 @@
+import { useTabInset } from "@/navigation/TabLayout";
 import { fabClearance } from "./AppFab";
 import {
   View,
@@ -54,6 +55,7 @@ export function AppScreen({
   refreshing?: boolean;
   floating?: ReactNode;
 }) {
+  const inset = useTabInset();
   const { colors } = useTheme();
   return (
     <SafeAreaView
@@ -83,7 +85,7 @@ export function AppScreen({
             maxWidth: 620,
             alignSelf: "center",
             padding: 24,
-            paddingBottom: floating ? fabClearance : 48,
+            paddingBottom: full ? 48 : inset + (floating ? fabClearance : 24),
             gap: 24,
             flexGrow: 1,
           }}
@@ -97,7 +99,7 @@ export function AppScreen({
           style={{
             position: "absolute",
             bottom: 0,
-            height: fabClearance,
+            height: inset + fabClearance,
             width: "100%",
             maxWidth: 620,
             alignSelf: "center",

@@ -1,5 +1,9 @@
 # 구조와 경계
 
+## DAYS FRIENDS
+
+계정 단위 CalendarProvider와 SettingsProvider 안에서 FriendsProvider가 설정과 일시 반응을 관리한다. 서비스 계층의 registry, state, preferences, sync와 remote가 고정 ID, 상태 판단, 검증, 충돌 해결 및 서버 접근을 분리한다. 현재 세션의 위젯 브리지는 친구 ID와 테마를 기존 일정 스냅샷과 독립적으로 갱신한다. [원본 재생성 및 동기화 정책](DAYS_FRIENDS.md)
+
 루트의 SafeAreaProvider와 ThemeProvider가 폰트와 로컬 설정을 준비한다. 로딩 중 로고를 표시하며 폰트 실패 시 시스템 글꼴로 진행한다. SessionProvider의 세션 확인 후 Stack.Protected가 인증 화면과 탭을 전환한다. 미설정 개발 빌드에서는 별도 Preview를 허용한다. app/(tabs)/index.tsx가 /를 단독 소유한다.
 
 화면은 features에서 구성하고 라우트 파일은 화면을 다시 내보낸다. 공통 UI는 components에 둔다. 설정은 brand.json과 package.json의 버전을 app.config.ts가 읽는다. AsyncStorage에는 테마와 계정별 캘린더·디데이 보기 설정을 기록한다. 세션은 storage/session.ts가 네이티브 SecureStore와 Web localStorage로 분리한다. /auth/callback과 /auth/recovery는 전용 인증 경로다. [인증 설계](AUTH_ARCHITECTURE.md)
@@ -45,3 +49,7 @@ Calendar는 /calendar?date=YYYY-MM-DD를 검증하고 선택된 월과 날짜를
 ## Phase 07
 
 [Google Calendar 설계](GOOGLE_CALENDAR.md)에 따라 로그인과 별도 OAuth를 사용한다. GoogleProvider가 사용자별로 조회를 조정하고 Calendar와 Today는 같은 발생일을 사용한다. Google 요청과 계정 정리는 인증된 서버 함수에서만 수행한다. [배포 안내](GOOGLE_CALENDAR_SETUP.md)에서 DB와 서버 의존성을 확인한다.
+
+## Phase 09-01 · 홈 화면 위젯
+
+[Android 위젯 구조](WIDGET_ARCHITECTURE.md)와 [재생성 및 빌드](NATIVE_BUILD_GUIDE.md)를 따른다. Expo Config Plugin이 Kotlin AppWidgetProvider와 RemoteViews 리소스를 Android에 생성한다. 이번에는 런처에서 날짜를 표시하고 인증이 보호하는 앱 루트만 연다. 향후 계정별 스냅샷 브리지는 기존 데이터와 표시 규칙을 재사용한다.

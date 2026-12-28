@@ -31,22 +31,38 @@ async function expo(path: string, body: unknown) {
     };
   return (await r.json()).data;
 }
+// Emit only normalized categories. Provider messages and recipients can contain tokens.
+function diagnostic(stage: string, code: unknown) {
+  const value =
+    typeof code === "string" &&
+    /^(DeviceNotRegistered|MessageRateExceeded|InvalidCredentials|MismatchSenderId|MessageTooBig|HTTP[0-9]{3}|[0-9A-Z]{5}|network|incomplete)$/.test(
+      code,
+    )
+      ? code
+      : "unknown";
+  console.warn(
+    JSON.stringify({ component: "notifications", stage, code: value }),
+  );
+}
 const jobs = () => db.from("notification_jobs");
 async function result(job: any, response: any, receipt = false) {
   const error = response?.details?.error || "unknown";
   const status =
-    response?.status === "ok"
+    response?.status === "ok" && (receipt || typeof response.id === "string")
       ? receipt
         ? "accepted"
         : "ticket"
       : error === "MessageRateExceeded" && job.attempts < 3
         ? "retry"
         : "failed";
+  if (status === "failed" || status === "retry")
+    diagnostic(receipt ? "receipt" : "ticket", error);
   if (error === "DeviceNotRegistered")
     await db
       .from("notification_devices")
       .update({ active: false })
-      .eq("id", job.device);
+      .eq("id", job.device)
+      .lte("registered_at", job.updated);
   await jobs()
     .update({
       status,
@@ -96,13 +112,41 @@ async function dispatch(
     .select()
     .single();
   if (!job) return;
+  const { data: current, error: routeError } = await db
+    .rpc("days_notice_targets")
+    .eq("user_id", user_id)
+    .eq("id", device)
+    .maybeSingle();
+  if (
+    routeError ||
+    !current ||
+    typeof current !== "object" ||
+    !("token" in current) ||
+    current.token !== token
+  ) {
+    await jobs()
+      .update({
+        status: "retry",
+        result: "route_changed",
+        updated: new Date().toISOString(),
+      })
+      .eq("id", job.id);
+    return;
+  }
   // Never retry an ambiguous network outcome. A ticket only indicates queueing.
   try {
     const data = await expo("send", {
       to: token,
-      title: "DAYS",
-      body: "새로운 알림이 있어요.",
-      data: { user_id, history, url: "days://notification?history=" + history },
+      title: n.title,
+      body: n.detail,
+      data: {
+        user_id,
+        history,
+        kind: n.kind,
+        source: n.source.length <= 128 ? n.source : undefined,
+        day: n.day,
+        url: "days://notification?history=" + history,
+      },
       channelId: channel(p),
       sound: p.sound ? "default" : null,
       ...(p.badge ? { badge: 1 } : {}),
@@ -165,12 +209,14 @@ async function testPush(req: Request) {
     const ticket = Array.isArray(data) ? data[0] : data;
     if (ticket?.status === "ok" && ticket.id)
       return Response.json({ queued: true });
+    diagnostic("test-ticket", ticket?.details?.error);
     if (ticket?.details?.error === "DeviceNotRegistered")
       await db
         .from("notification_devices")
         .update({ active: false })
         .eq("id", target.id);
   } catch {
+    diagnostic("test-send", "network");
     /* Unknown outcome. Never submit the same test twice. */
   }
   return Response.json({ error: "delivery" }, { status: 502 });
@@ -206,6 +252,7 @@ Deno.serve(async (req) => {
           if (receipts[j.ticket] || now - Date.parse(j.updated) > 86400000)
             await result(j, receipts[j.ticket], true);
       } catch {
+        diagnostic("receipt-query", "network");
         errors++;
       }
     await jobs()
@@ -227,20 +274,74 @@ Deno.serve(async (req) => {
             owner_id: uid,
           });
           if (error) throw error;
-          const due = plan(rows, p, now - 600000, now + 1);
+          const due = plan(rows, p, now - 600000, now + 1, now);
           if (!due.length) continue;
           const { data: devices, error: bad } = await db
             .rpc("days_notice_targets")
             .eq("user_id", uid);
           if (bad) throw bad;
-          for (const n of due) {
+          for (const candidate of due) {
+            // Re-read only due accounts before claiming a delivery. Never send a stale edit or cancelled occurrence.
+            const [
+              { data: latest, error: prefError },
+              { data: snapshot, error: sourceError },
+            ] = await Promise.all([
+              db
+                .from("notification_preferences")
+                .select()
+                .eq("user_id", uid)
+                .single(),
+              db.rpc("days_notice_sources", { owner_id: uid }),
+            ]);
+            if (prefError || sourceError) throw prefError || sourceError;
+            const row = snapshot.find(
+              (r: Notice) =>
+                r.source === candidate.source &&
+                r.kind === candidate.kind &&
+                r.calendar_id === candidate.calendar_id,
+            );
+            if (!row || !latest.enabled) continue;
+            const at = Date.parse(candidate.scheduled_at);
+            const sentAt = Date.now();
+            if (sentAt - at > 600000) continue;
+            const n = plan([row], latest, at, at + 1, sentAt).find(
+              (v) => v.day === candidate.day,
+            );
+            if (!n) continue;
+            const single =
+              (n.kind === "calendar" || n.kind === "google") &&
+              row.offsets.length === 1 &&
+              !row.custom_day;
+            const occurrence = single
+              ? n.kind === "google" || !row.item.recurrence_rule
+                ? "single"
+                : n.day
+              : null;
+            if (occurrence) {
+              const { data: old, error: lookup } = await db
+                .from("notification_history")
+                .select("scheduled_at")
+                .match({
+                  user_id: uid,
+                  kind: n.kind,
+                  source: n.source,
+                  calendar_id: n.calendar_id,
+                  day: n.day,
+                })
+                .is("occurrence_key", null)
+                .limit(1);
+              if (lookup) throw lookup;
+              if (old.length && Date.parse(old[0].scheduled_at) !== at)
+                continue;
+            }
             const { error } = await db.from("notification_history").upsert(
-              { ...n, user_id: uid },
+              { ...n, user_id: uid, occurrence_key: occurrence },
               {
                 onConflict: "user_id,kind,source,calendar_id,scheduled_at",
                 ignoreDuplicates: true,
               },
             );
+            if (error?.code === "23505" && occurrence) continue;
             if (error) throw error;
             if (!devices.length) continue;
             const { data: h } = await db
@@ -257,14 +358,16 @@ Deno.serve(async (req) => {
             if (h && !h.read_at)
               for (const d of devices)
                 if (Date.parse(d.registered_at) <= Date.parse(n.scheduled_at))
-                  await dispatch(uid, p, n, d.id, d.token, h.id);
+                  await dispatch(uid, latest, n, d.id, d.token, h.id);
           }
-        } catch {
+        } catch (e) {
+          diagnostic("schedule", (e as { code?: string })?.code);
           errors++;
         }
       if (users.length < 100) break;
     }
-  } catch {
+  } catch (e) {
+    diagnostic("cron", (e as { code?: string })?.code);
     errors++;
   }
   return Response.json({ errors }, { status: errors ? 500 : 200 });

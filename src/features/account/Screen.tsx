@@ -1,3 +1,4 @@
+import { FriendEntry, FriendSettings } from "../friends/Settings";
 import { NoticeSettings } from "../notifications/Host";
 import { useGoogle } from "../google/Store";
 import { GooglePanel } from "../google/Panel";
@@ -31,6 +32,7 @@ import { Removal } from "./Removal";
 
 const labels = { system: "시스템", light: "라이트", dark: "다크" };
 const titles = {
+  friends: "DAYS FRIENDS",
   profile: "프로필 편집",
   theme: "테마 설정",
   start: "앱 시작 화면",
@@ -105,6 +107,8 @@ function Details({
   const { state } = useSession();
   function content() {
     switch (panel) {
+      case "friends":
+        return <FriendSettings lock={lock} close={close} />;
       case "theme":
         return (
           <Group title="이 기기의 테마">
@@ -189,7 +193,10 @@ function Details({
 }
 export default function Account() {
   const google = useGoogle();
-  const { gc } = useLocalSearchParams<{ gc?: string }>();
+  const { gc, friends } = useLocalSearchParams<{
+    gc?: string;
+    friends?: string;
+  }>();
   const router = useRouter();
   const {
     state: { account },
@@ -211,6 +218,12 @@ export default function Account() {
     set(which);
   }
   const close = () => open();
+  useEffect(() => {
+    if (friends === "1") {
+      open("friends");
+      router.setParams({ friends: undefined });
+    }
+  }, [friends]);
   useEffect(() => {
     if (typeof gc !== "string" || preview || google.busy) return;
     router.setParams({ gc: undefined });
@@ -271,6 +284,7 @@ export default function Account() {
           주세요.
         </Hint>
       )}
+      <FriendEntry open={() => open("friends")} />
       <Group title="APP SETTINGS">
         <Item
           icon="moon"
@@ -308,18 +322,11 @@ export default function Account() {
       </Group>
       <Group title="CALENDAR">
         <Item
-          icon="calendar"
-          label="주 시작 요일"
-          value={value.monday ? "월요일" : "일요일"}
-          onPress={() => change({ monday: !value.monday })}
-        />
-        <Item
           icon="clock"
           label="시간 형식"
           value={value.hour12 ? "12시간" : "24시간"}
           onPress={() => change({ hour12: !value.hour12 })}
         />
-        <Item icon="flag" label="공휴일 표시" value="준비 중" muted />
         <Item
           icon="heart"
           label="D-Day 표시"

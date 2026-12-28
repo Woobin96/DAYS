@@ -1,3 +1,7 @@
+import { useTabInset } from "@/navigation/TabLayout";
+import { Companion } from "../friends/Sprite";
+import { friendHour, resolvePose } from "@/services/friends/state";
+import { usePreferredZone } from "../notifications/Host";
 import { AppFab, fabClearance } from "@/components/AppFab";
 import { sourceFilter } from "@/services/google/model";
 import { useGoogle } from "../google/Store";
@@ -41,7 +45,7 @@ import {
   type Mode,
 } from "@/services/calendar/dates";
 import type { Occurrence } from "@/services/calendar/types";
-import { getEventsForDate, eventDays } from "@/services/dashboard";
+import { getEventsForDate } from "@/services/dashboard";
 import { useCalendar } from "./Store";
 import { Month, Swipe } from "./Month";
 
@@ -103,18 +107,19 @@ function EventLine({ event }: { event: Occurrence }) {
   );
 }
 export default function Calendar() {
+  const inset = useTabInset();
   const { value: settings } = useSettings();
   const google = useGoogle();
   const [filter, selectSource] = useState("전체");
   const includeDays = settings.days && ["전체", "D-Day"].includes(filter),
     includeTasks = settings.tasks && ["전체", "Task"].includes(filter);
-  const weekStart = settings.monday ? 1 : 0;
   const { colors } = useTheme();
   const { zone, userId, open, range, categories, failure, retry, invalidate } =
     useCalendar();
-  const { date } = useLocalSearchParams();
+  const { date, widgetTap } = useLocalSearchParams();
   const [now, tick] = useState(() => new Date());
   const today = localClock(now, zone).date;
+  const hour = friendHour(now, usePreferredZone(), localClock(now, zone).hour);
   const [selected, pick] = useState(validDay(date) ? date : today);
   const [mode, setMode] = useState<Mode>("month");
   const [jump, showJump] = useState(false);
@@ -139,16 +144,19 @@ export default function Calendar() {
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
-    if (validDay(date)) pick(date);
-  }, [date]);
+    if (validDay(date)) {
+      if (widgetTap) selectSource("전체");
+      pick(date);
+    }
+  }, [date, widgetTap]);
   const days = useMemo(
     () =>
       mode === "week"
-        ? weekOf(selected, weekStart)
+        ? weekOf(selected, 0)
         : mode === "day"
           ? [selected]
-          : monthDays(selected, weekStart),
-    [mode, selected, weekStart],
+          : monthDays(selected),
+    [mode, selected],
   );
   const from = days[0],
     to = shiftDay(days[days.length - 1], 1);
@@ -314,7 +322,32 @@ export default function Calendar() {
       <Swipe move={move}>
         <Month {...grid} />
       </Swipe>
-      <SectionHeader>{dateLabel(selected)} 일정</SectionHeader>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <SectionHeader>{dateLabel(selected)} 일정</SectionHeader>
+        </View>
+        {!loading &&
+          !error &&
+          !failure &&
+          (selected === today || !byDay[selected]?.length) && (
+            <Companion
+              route="/calendar"
+              pose={
+                selected === today
+                  ? (resolvePose({
+                      hour,
+                      now: now.getTime(),
+                      events: byDay[selected] ?? [],
+                      remaining: visibleTasks?.filter(
+                        (t) => t.due_date === today && !t.completed_at,
+                      ).length,
+                      dday: !!special[selected],
+                    }) ?? "IDLE")
+                  : "EMPTY"
+              }
+            />
+          )}
+      </Row>
       {includeDays && dd.failed && (
         <AppButton label="디데이 불러오기 실패 · 다시 시도" onPress={dd.load} />
       )}
@@ -376,7 +409,10 @@ export default function Calendar() {
       >
         <FlatList
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 16, paddingBottom: fabClearance }}
+          contentContainerStyle={{
+            padding: 16,
+            paddingBottom: inset + fabClearance,
+          }}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}
           data={byDay[selected]}

@@ -1,3 +1,6 @@
+import { BrandMark } from "@/components/BrandMark";
+import { light } from "@/theme/tokens";
+import { widgets } from "../widgets/bridge";
 import { clearDevice, routeDevice } from "@/services/notifications/device";
 import { clearProof } from "@/services/google/client";
 import { clearImages, clearViews } from "@/storage/account";
@@ -11,7 +14,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { AppState, Platform, View, Image } from "react-native";
+import { AppState, Platform, View } from "react-native";
 import { AppButton, AppScreen, AppText, LoadingIndicator } from "@/components";
 import { configured, supabase } from "@/services/auth/client";
 import { currentAccount, type Account } from "@/services/auth/actions";
@@ -49,10 +52,7 @@ function Brand() {
   const { colors } = useTheme();
   return (
     <View style={{ alignItems: "center", gap: 4 }}>
-      <Image
-        source={require("../../../assets/icon.png")}
-        style={{ width: 64, height: 64, borderRadius: 16 }}
-      />
+      <BrandMark size={64} light={colors === light} />
       <AppText variant="display" style={{ letterSpacing: -1 }}>
         {brand.name}
         <AppText variant="display" style={{ color: colors.primary }}>
@@ -72,6 +72,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const activeId = useRef<string | null>(null);
   const signingOut = useRef(false);
   const clear = useCallback((notice?: string) => {
+    widgets?.account("");
     generation.current++;
     drafts.current = new Map();
     void clearDevice().catch(() => {});
@@ -107,6 +108,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         if (activeId.current) void clearImages().catch(() => {});
         drafts.current = new Map();
       }
+      widgets?.account(account.id);
       activeId.current = account.id;
       setVerifyEmail("");
       showPreview(false);
@@ -170,6 +172,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         if (restoring) return;
         generation.current++;
         if (activeId.current && activeId.current !== session?.user.id) {
+          widgets?.account("");
           set({ status: "REFRESHING" });
         }
         check();
