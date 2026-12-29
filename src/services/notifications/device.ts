@@ -1,3 +1,4 @@
+import { storage } from "@/storage/session";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { shouldAsk, delivery } from "./policy";
 import { Platform, NativeModules, AppState } from "react-native";
@@ -23,13 +24,37 @@ export function serialize(fn: () => Promise<void>) {
   tail = next.catch(() => {});
   return next;
 }
+let presentation: Preferences | undefined;
+export const probeKey = (uid: string) => "days.probe." + uid;
+// Do not wait for token registration, feed fetch or reconciliation to install the handler.
+os?.setNotificationHandler({
+  handleNotification: async (n) => {
+    const allowed =
+      !!active &&
+      presentation?.enabled !== false &&
+      n.request.content.data?.user_id === active;
+    return {
+      shouldShowBanner: allowed,
+      shouldShowList: allowed,
+      shouldPlaySound: allowed && !!presentation?.sound,
+      shouldSetBadge: allowed && !!presentation?.badge,
+    };
+  },
+});
 export function activate(uid: string) {
-  if (uid !== active) lastRegistration = "";
+  if (uid !== active) {
+    lastRegistration = "";
+    presentation = undefined;
+    evidence = undefined;
+    if (active && os)
+      void Promise.resolve(storage.removeItem(probeKey(active))).catch(
+        () => {},
+      );
+  }
   active = uid;
 }
 export function clearDevice() {
-  active = "";
-  lastRegistration = "";
+  activate("");
   return serialize(async () => {
     if (os) {
       await os.cancelAllScheduledNotificationsAsync();
@@ -62,12 +87,49 @@ export async function selectDelivery(uid: string, remote: boolean) {
   lastRegistration = "";
 }
 
+export function assertActive(uid: string) {
+  if (!uid || active !== uid) throw Error("session");
+}
+export async function isLocal(uid: string) {
+  return (await AsyncStorage.getItem(optKey(uid))) === "local";
+}
+async function bounded<T>(request: Promise<T>, code: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      request,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(Error(code)), 12000);
+      }),
+    ]);
+  } catch {
+    throw Error(code);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+export async function installationToken() {
+  if (!os) throw Error("platform");
+  const projectId =
+    Constants.easConfig?.projectId ||
+    Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId) throw Error("project");
+  const devicePushToken = await bounded(os.getDevicePushTokenAsync(), "native");
+  return (
+    await bounded(
+      os.getExpoPushTokenAsync({ projectId, devicePushToken }),
+      "expo",
+    )
+  ).data;
+}
+
 export async function syncDelivery(
   uid: string,
   p: Preferences,
   status: string,
 ) {
-  const local = (await AsyncStorage.getItem(optKey(uid))) === "local";
+  if (active === uid) presentation = p;
+  const local = await isLocal(uid);
   const mode = delivery(p.enabled, status, local);
   if (!os || active !== uid) return false;
   await serialize(async () => {
@@ -76,14 +138,12 @@ export async function syncDelivery(
     if (lastRegistration === key) return;
     let token: string | null = null;
     if (mode === "push") {
-      const projectId =
-        Constants.easConfig?.projectId ||
-        Constants.expoConfig?.extra?.eas?.projectId;
-      if (!projectId) throw Error("project");
-      token = (await os.getExpoPushTokenAsync({ projectId })).data;
+      await ensureChannel(p);
+      token = await installationToken();
     }
-    if (active !== uid) return;
+    assertActive(uid);
     if (mode !== "local") await os.cancelAllScheduledNotificationsAsync();
+    assertActive(uid);
     const { data, error } = await supabase().rpc("days_notice_route", {
       p_owner: uid,
       p_token: token,
@@ -98,16 +158,19 @@ export function invalidateRegistration() {
 }
 let prompting: Promise<string> | undefined;
 export function permission(p: Preferences = defaults, ask = false) {
-  if (prompting) return prompting;
+  if (prompting)
+    return prompting.then(async (status) => {
+      await ensureChannel(p);
+      return status;
+    });
   if (!ask) return inspect(p, false);
   prompting = inspect(p, true).finally(() => {
     prompting = undefined;
   });
   return prompting;
 }
-async function inspect(p: Preferences, ask: boolean) {
-  if (!os) return "web";
-  if (Platform.OS === "android")
+export async function ensureChannel(p: Preferences) {
+  if (os && Platform.OS === "android" && Number(Platform.Version) >= 26)
     await os.setNotificationChannelAsync(channel(p), {
       name:
         "DAYS · " +
@@ -121,6 +184,10 @@ async function inspect(p: Preferences, ask: boolean) {
       enableVibrate: p.vibration,
       showBadge: p.badge,
     });
+}
+async function inspect(p: Preferences, ask: boolean) {
+  if (!os) return "web";
+  await ensureChannel(p);
   let status = await os.getPermissionsAsync();
   const key = "days.notice.prompt.v2";
   const asked = ask && (await AsyncStorage.getItem(key)) === "yes";
@@ -151,6 +218,37 @@ async function inspect(p: Preferences, ask: boolean) {
   }
   return status.canAskAgain ? status.status : "denied";
 }
+let evidence:
+  | { uid: string; id: string; stage: "received" | "opened" }
+  | undefined;
+export async function observeTest(uid: string, id: string) {
+  assertActive(uid);
+  if (
+    evidence?.uid === uid &&
+    evidence.id === id &&
+    evidence.stage === "opened"
+  )
+    return "opened";
+  const shown = await os
+    ?.getPresentedNotificationsAsync()
+    .catch(() => undefined);
+  if (
+    shown?.some(
+      ({
+        request: {
+          content: { data, title, body },
+        },
+      }) =>
+        data?.user_id
+          ? data.user_id === uid && data.test === "remote" && data.probe === id
+          : // FCM can construct the tray entry without Expo's marshalled request.
+            title === "DAYS" && body === "서버 푸시 테스트 · " + id.slice(0, 8),
+    )
+  )
+    return "shown";
+  if (evidence?.uid === uid && evidence.id === id) return evidence.stage;
+  return shown ? "unknown" : "unavailable";
+}
 export function listen(
   open: (data: Record<string, unknown>) => void,
   refresh: () => void,
@@ -161,10 +259,22 @@ export function listen(
     if (!active) return;
     os.clearLastNotificationResponse();
     if (!data || data.user_id !== active) return;
+    if (data.test === "remote" && typeof data.probe === "string")
+      evidence = { uid: active, id: data.probe, stage: "opened" };
     if (!data.test) open(data);
   };
   const sub = os.addNotificationResponseReceivedListener(respond);
-  const incoming = os.addNotificationReceivedListener(refresh);
+  const incoming = os.addNotificationReceivedListener((n) => {
+    const data = n.request.content.data;
+    if (
+      active &&
+      data?.user_id === active &&
+      data.test === "remote" &&
+      typeof data.probe === "string"
+    )
+      evidence = { uid: active, id: data.probe, stage: "received" };
+    refresh();
+  });
   const rotation = os.addPushTokenListener(() => {
     invalidateRegistration();
     refresh();
@@ -184,20 +294,6 @@ export async function reconcile(
   badge: number,
 ) {
   if (!os || user_id !== active) return;
-  os.setNotificationHandler({
-    handleNotification: async (n) => {
-      const allowed =
-        p.enabled &&
-        active === user_id &&
-        n.request.content.data?.user_id === user_id;
-      return {
-        shouldShowBanner: allowed,
-        shouldShowList: allowed,
-        shouldPlaySound: allowed && p.sound,
-        shouldSetBadge: allowed && p.badge,
-      };
-    },
-  });
   const next = new Map(
     rows
       .filter((n) => Date.parse(n.scheduled_at) > Date.now() + 500)
@@ -212,9 +308,11 @@ export async function reconcile(
     if (typeof key === "string" && next.delete(key)) continue;
     await os.cancelScheduledNotificationAsync(old.identifier);
   }
-  await os
-    .setBadgeCountAsync(p.enabled && p.badge ? badge : 0)
-    .catch(() => false);
+  // Expo Android BadgeHelper calls NotificationManager.cancelAll() on zero.
+  // Routine feed refresh must not dismiss the user's system notifications.
+  const count = p.enabled && p.badge ? badge : 0;
+  if (active === user_id && (Platform.OS !== "android" || count > 0))
+    await os.setBadgeCountAsync(count).catch(() => false);
   for (const [key, n] of next) {
     if (user_id !== active) return;
     await os.scheduleNotificationAsync({

@@ -1,3 +1,4 @@
+import { PushDiagnosis } from "./PushDiagnosis";
 import { useRoutine } from "../routine/Store";
 import { useTogether } from "../together/Store";
 import {
@@ -375,6 +376,7 @@ function useNotices() {
     pair,
   ]);
   return {
+    uid,
     prefs,
     deliveryError,
     saveError,
@@ -655,6 +657,7 @@ export function NoticeSettings() {
             label="기기 설정 열기"
             onPress={() => void Linking.openSettings().catch(() => {})}
           />
+          <PushDiagnosis key={n.uid} uid={n.uid} p={p} refresh={n.refresh} />
           {!n.remote &&
             !n.deliveryError &&
             n.status === "granted" &&

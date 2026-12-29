@@ -113,7 +113,7 @@ async function dispatch(
         30000 * 2 ** (prior.attempts - 1))
   )
     return;
-  const { data: job } = await (
+  const { data: job, error: claimError } = await (
     prior
       ? jobs()
           .update({
@@ -132,7 +132,11 @@ async function dispatch(
   )
     .select()
     .single();
-  if (!job) return;
+  if (!job) {
+    if (claimError?.code !== "23505")
+      diagnostic("claim", claimError?.code ?? "incomplete");
+    return;
+  }
   const { data: current, error: routeError } = await db
     .rpc("days_notice_targets")
     .eq("user_id", user_id)
@@ -189,6 +193,7 @@ async function dispatch(
         day: n.day,
         url: "days://notification?history=" + history,
       },
+      priority: "high",
       channelId: channel(p),
       sound: p.sound ? "default" : null,
       ...(p.badge ? { badge: 1 } : {}),
@@ -199,76 +204,186 @@ async function dispatch(
     await result(job, null);
   }
 }
-// A test can only address the active device of the verified caller.
-// Neither the payload nor the destination is supplied by the app.
-async function testPush(req: Request) {
+// Sign a short-lived receipt lookup for this session, without a new table.
+// An arbitrary Expo ticket must never be sufficient to query a receipt.
+async function receiptProof(
+  scope: string[],
+  ticket: string,
+  signature?: string,
+) {
+  const enc = new TextEncoder();
+  const secret = Deno.env.get("NOTIFICATION_CRON_SECRET");
+  if (!secret) throw Error("setup");
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"],
+  );
+  const input = enc.encode(JSON.stringify(["days-test-v1", ...scope, ticket]));
+  if (signature !== undefined) {
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(signature)) return false;
+    return crypto.subtle.verify(
+      "HMAC",
+      key,
+      Uint8Array.from(atob(signature), (c) => c.charCodeAt(0)),
+      input,
+    );
+  }
+  return btoa(
+    String.fromCharCode(
+      ...new Uint8Array(await crypto.subtle.sign("HMAC", key, input)),
+    ),
+  );
+}
+function providerError(response: any) {
+  const code = response?.details?.error;
+  return [
+    "DeviceNotRegistered",
+    "InvalidCredentials",
+    "MismatchSenderId",
+    "MessageRateExceeded",
+    "HTTP401",
+    "HTTP403",
+  ].includes(code)
+    ? code
+    : "delivery";
+}
+const reply = (data: unknown) =>
+  Response.json(data, { headers: { "Cache-Control": "no-store" } });
+async function testPush(req: Request, action: string) {
   let owner;
   try {
     owner = await identity(req);
   } catch {
-    return Response.json({ error: "session" }, { status: 401 });
+    return reply({ error: "session" });
   }
   const { uid, sid } = owner;
+  const body = await req.json().catch(() => null);
+  if (body?.owner !== uid || typeof body?.digest !== "string")
+    return reply({ error: "session" });
   const { data: p, error } = await db
     .from("notification_preferences")
     .select("*")
     .eq("user_id", uid)
     .maybeSingle();
-  if (error || !p?.enabled)
-    return Response.json({ error: "disabled" }, { status: 403 });
-  const { data: device } = await db
+  if (error) return reply({ error: "setup" });
+  if (!p?.enabled) return reply({ error: "disabled" });
+  const { data: device, error: lookup } = await db
     .from("notification_devices")
-    .select("id")
+    .select("id,last_test_at")
     .match({ user_id: uid, session_id: sid, active: true })
     .maybeSingle();
-  if (!device) return Response.json({ error: "device" }, { status: 403 });
-  const { data: target } = await db
+  if (lookup) return reply({ error: "setup" });
+  if (!device) return reply({ error: "device" });
+  const { data: target, error: route } = await db
     .rpc("days_notice_targets")
     .eq("user_id", uid)
     .eq("id", device.id)
-    .maybeSingle<{ id: string; token: string }>();
-  if (!target) return Response.json({ error: "device" }, { status: 403 });
-  const cutoff = new Date(Date.now() - 60000).toISOString();
-  const claim = await db
-    .from("notification_devices")
-    .update({ last_test_at: new Date().toISOString() })
-    .match({ id: device.id, active: true, user_id: uid, session_id: sid })
-    .or("last_test_at.is.null,last_test_at.lt." + cutoff)
-    .select("id")
-    .maybeSingle();
-  if (claim.error) return Response.json({ error: "setup" }, { status: 503 });
-  if (!claim.data) return Response.json({ error: "limit" }, { status: 429 });
-  try {
-    const data = await expo("send", {
-      to: target.token,
-      title: "DAYS",
-      body: "서버 푸시 테스트 알림입니다.",
-      data: { user_id: uid, test: "remote" },
-      channelId: channel(p),
-      sound: p.sound ? "default" : null,
-      ttl: 60,
-    });
-    const ticket = Array.isArray(data) ? data[0] : data;
-    if (ticket?.status === "ok" && ticket.id)
-      return Response.json({ queued: true });
-    diagnostic("test-ticket", ticket?.details?.error);
-    if (ticket?.details?.error === "DeviceNotRegistered")
+    .maybeSingle<{ id: string; token: string; registered_at: string }>();
+  if (route) return reply({ error: "setup" });
+  if (!target) return reply({ error: "device" });
+  const digest = Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(target.token),
+      ),
+    ),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
+  if (digest !== body.digest) return reply({ error: "mismatch" });
+  const channelId = channel(p);
+  if (action === "check") return reply({ channelId });
+  const id = action === "test" ? crypto.randomUUID() : body.id;
+  if (typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id))
+    return reply({ error: "invalid" });
+  const scope = [uid, sid, device.id, target.registered_at, digest, id];
+  if (action === "receipt") {
+    const { ticket, proof, expires } = body;
+    if (
+      typeof ticket !== "string" ||
+      ticket.length > 128 ||
+      typeof proof !== "string" ||
+      !Number.isSafeInteger(expires) ||
+      expires <= Date.now() ||
+      !(await receiptProof([...scope, String(expires)], ticket, proof))
+    )
+      return reply({ error: "expired" });
+    const table = await expo("getReceipts", { ids: [ticket] });
+    if (!table || table.status === "error") return reply({ error: "lookup" });
+    const item = table[ticket];
+    if (!item) return reply({ receipt: "pending" });
+    if (item.status === "ok") return reply({ receipt: "accepted" });
+    if (
+      item.details?.error === "DeviceNotRegistered" &&
+      Date.parse(device.last_test_at) === expires - 86400000
+    )
       await db
         .from("notification_devices")
         .update({ active: false })
-        .eq("id", target.id);
-  } catch {
-    diagnostic("test-send", "network");
-    /* Unknown outcome. Never submit the same test twice. */
+        .match({
+          id: device.id,
+          user_id: uid,
+          session_id: sid,
+          active: true,
+          last_test_at: device.last_test_at,
+        })
+        .lte("registered_at", device.last_test_at);
+    return reply({ receipt: "failed", error: providerError(item) });
   }
-  return Response.json({ error: "delivery" }, { status: 502 });
+  if (body.channelId !== channelId) return reply({ error: "channel" });
+  if (!Deno.env.get("NOTIFICATION_CRON_SECRET"))
+    return reply({ error: "setup" });
+  const claimedAt = new Date().toISOString();
+  const cutoff = new Date(Date.now() - 60000).toISOString();
+  const claim = await db
+    .from("notification_devices")
+    .update({ last_test_at: claimedAt })
+    .match({ id: device.id, active: true, user_id: uid, session_id: sid })
+    .eq("registered_at", target.registered_at)
+    .or("last_test_at.is.null,last_test_at.lt." + cutoff)
+    .select("id")
+    .maybeSingle();
+  if (claim.error) return reply({ error: "setup" });
+  if (!claim.data) return reply({ error: "limit" });
+  const data = await expo("send", {
+    to: target.token,
+    title: "DAYS",
+    body: "서버 푸시 테스트 · " + id.slice(0, 8),
+    data: { user_id: uid, test: "remote", probe: id },
+    channelId,
+    priority: "high",
+    sound: p.sound ? "default" : null,
+    ttl: 300,
+  });
+  const result = Array.isArray(data) ? data[0] : data;
+  if (result?.status !== "ok" || typeof result.id !== "string") {
+    if (result?.details?.error === "DeviceNotRegistered")
+      await db
+        .from("notification_devices")
+        .update({ active: false })
+        .match({ id: device.id, user_id: uid, session_id: sid, active: true })
+        .eq("last_test_at", claimedAt)
+        .lte("registered_at", claimedAt);
+    return reply({ error: providerError(result) });
+  }
+  const expires = Date.parse(claimedAt) + 86400000;
+  const proof = await receiptProof([...scope, String(expires)], result.id);
+  return reply({ queued: true, id, ticket: result.id, proof, expires });
 }
 Deno.serve(async (req) => {
-  if (
-    req.method === "POST" &&
-    new URL(req.url).pathname.endsWith("/notifications/test")
-  )
-    return testPush(req);
+  const action = new URL(req.url).pathname.match(
+    /\/notifications\/(test|receipt|check)$/,
+  )?.[1];
+  if (req.method === "POST" && action) {
+    try {
+      return await testPush(req, action);
+    } catch {
+      return reply({ error: action === "test" ? "uncertain" : "network" });
+    }
+  }
   const key = Deno.env.get("NOTIFICATION_CRON_SECRET");
   if (
     req.method !== "POST" ||

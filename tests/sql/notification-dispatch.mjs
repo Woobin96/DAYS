@@ -24,6 +24,7 @@ let run,
   privacy = false,
   cancel = false;
 const packets = [];
+let claimed = null;
 let invalid = false,
   receipt;
 const now = Date.now();
@@ -35,6 +36,7 @@ const device = {
 };
 const config = {
   SUPABASE_URL: "https://mock.invalid",
+  SUPABASE_ANON_KEY: "fixture",
   SUPABASE_SERVICE_ROLE_KEY: "fixture",
   NOTIFICATION_CRON_SECRET: "test",
 };
@@ -57,6 +59,10 @@ globalThis.fetch = async (input, init) => {
   }
   assert.equal(url.hostname, "mock.invalid");
   switch (name) {
+    case "user":
+      return json({ id: "user" });
+    case "profiles":
+      return json({ id: "user" });
     case "notification_preferences": {
       const prefs = {
         user_id: "user",
@@ -66,6 +72,9 @@ globalThis.fetch = async (input, init) => {
         repeating: true,
         calendar: true,
         enabled: true,
+        sound: false,
+        badge: true,
+        vibration: true,
         zone: "Asia/Seoul",
         hide_content: privacy,
       };
@@ -129,6 +138,17 @@ globalThis.fetch = async (input, init) => {
       if (url.searchParams.has("occurrence_key")) return json([]);
       return json({ id: "history", read_at: null });
     case "notification_devices":
+      if (request.method === "GET")
+        return json([{ id: device.id, last_test_at: claimed }]);
+      if (body.last_test_at) {
+        if (
+          claimed ||
+          !url.searchParams.get("or")?.includes("last_test_at.lt.")
+        )
+          return json([]);
+        claimed = body.last_test_at;
+        return json([{ id: device.id }]);
+      }
       invalid = body.active === false;
       return json([]);
     case "notification_jobs":
@@ -217,4 +237,80 @@ await tick();
 assert.equal(packets.length, 4);
 console.log(
   "PASS routine re-check before dispatch, Expo body and deduplication",
+);
+
+assert.equal(packets.length, 4);
+for (const packet of packets) {
+  assert.equal(packet.channelId, "days-011");
+  assert.equal(packet.priority, "high");
+  assert.equal(packet.sound, null);
+}
+const digest = (await import("node:crypto"))
+  .createHash("sha256")
+  .update(device.token)
+  .digest("hex");
+async function call(action, extra = {}, sid = "fixture") {
+  const payload = Buffer.from(JSON.stringify({ session_id: sid })).toString(
+    "base64url",
+  );
+  const response = await run(
+    new Request("https://mock.invalid/functions/v1/notifications/" + action, {
+      method: "POST",
+      headers: sid
+        ? { authorization: "Bearer fixture." + payload + ".sig" }
+        : {},
+      body: JSON.stringify({
+        owner: "user",
+        digest,
+        channelId: "days-011",
+        ...extra,
+      }),
+    }),
+  );
+  return response.json();
+}
+assert.equal((await call("test", {}, null)).error, "session");
+assert.equal((await call("test", { owner: "other" })).error, "session");
+assert.equal((await call("test", { digest: "other" })).error, "mismatch");
+assert.equal((await call("test", { channelId: "days-111" })).error, "channel");
+assert.deepEqual(await call("check"), { channelId: "days-011" });
+assert.equal(packets.length, 4);
+const claim = await call("test", { to: "another-device", body: "custom" });
+assert.equal(claim.queued, true, JSON.stringify(claim));
+assert.equal(packets[4].to, device.token);
+assert.equal(packets[4].priority, "high");
+assert.equal(packets[4].body, "서버 푸시 테스트 · " + claim.id.slice(0, 8));
+assert.equal(packets[4].data.probe, claim.id);
+assert.equal((await call("test")).error, "limit");
+for (const patch of [
+  { ticket: "other" },
+  { proof: "wrong" },
+  { expires: 0 },
+  { id: crypto.randomUUID() },
+]) {
+  assert.equal(
+    (await call("receipt", { ...claim, ...patch })).error,
+    "expired",
+  );
+}
+assert.equal((await call("receipt", claim, "other")).error, "expired");
+assert.equal((await call("receipt", claim)).receipt, "pending");
+receipt = { status: "ok" };
+assert.deepEqual(await call("receipt", claim), { receipt: "accepted" });
+receipt = {
+  status: "error",
+  details: { error: "InvalidCredentials" },
+  message: "never echo",
+};
+assert.deepEqual(await call("receipt", claim), {
+  receipt: "failed",
+  error: "InvalidCredentials",
+});
+receipt.details.error = "DeviceNotRegistered";
+invalid = false;
+await call("receipt", claim);
+assert.equal(invalid, true);
+assert.equal(packets.length, 5);
+console.log(
+  "PASS test device binding, channel, send limit, proof, receipt states and error filtering",
 );

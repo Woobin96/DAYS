@@ -1,5 +1,13 @@
 export const updates = [
   {
+    version: "0.2.2",
+    title: "서버 푸시 진단",
+    notes: [
+      "MY 알림 설정에서 알림 권한과 기기 등록 상태를 확인하고 테스트 알림을 보낼 수 있어요.",
+      "앱을 다시 설치하지 않고도 이 기기의 서버 푸시 등록을 복구할 수 있어요.",
+    ],
+  },
+  {
     version: "0.2.1",
     title: "DAYS ROUTINE",
     notes: [
