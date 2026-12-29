@@ -31,6 +31,7 @@ async function writeWidgetThemes(res) {
       "layout/date",
       "layout/row",
       "layout/panel",
+      "layout/routine",
     ]) {
       const [dir, name] = file.split("/");
       const base = path.join(res, dir, "days_widget_" + name);
@@ -115,8 +116,9 @@ module.exports = function withDaysWidget(config) {
       "월간 캘린더 · 4×4",
       "Overview",
       "OUR DAYS",
+      "ROUTINE",
     ];
-    ["Day", "Today", "Task", "Month", "Overview", "Together"].forEach(
+    ["Day", "Today", "Task", "Month", "Overview", "Together", "Routine"].forEach(
       (type, i) => {
         const component = pkg + ".widget." + type + "Widget";
         app.receiver = app.receiver.filter(
@@ -136,7 +138,7 @@ module.exports = function withDaysWidget(config) {
                     "android:name": "android.appwidget.action.APPWIDGET_UPDATE",
                   },
                 },
-                ...(type === "Month" || type === "Together"
+                ...(type === "Month" || type === "Together" || type === "Routine"
                   ? [
                       "DATE_CHANGED",
                       "TIME_SET",
@@ -180,6 +182,7 @@ module.exports = function withDaysWidget(config) {
         "Month.kt",
         "MonthRenderer.kt",
         "TogetherWidget.kt",
+        "RoutineWidget.kt",
       ]) {
         const template = await readFile(path.join(__dirname, name), "utf8");
         await writeFile(

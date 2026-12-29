@@ -13,6 +13,8 @@ registerHooks({
     return next(name, ctx);
   },
 });
+let routine = false,
+  routineReads = 0;
 let together = false,
   unlinked = false,
   pairReads = 0;
@@ -60,6 +62,8 @@ globalThis.fetch = async (input, init) => {
         user_id: "user",
         starts: "22:00",
         ends: "07:00",
+        task: true,
+        repeating: true,
         calendar: true,
         enabled: true,
         zone: "Asia/Seoul",
@@ -69,8 +73,28 @@ globalThis.fetch = async (input, init) => {
     }
     case "days_notice_targets":
       return json(single ? device : [device]);
+    case "days_routine_sources": {
+      if (!routine || (++routineReads === 3 && cancel)) return json([]);
+      const local = new Date(now + 9 * 3600000).toISOString();
+      return json([
+        {
+          kind: "task",
+          source: "routine:fixture:" + local.slice(0, 10),
+          calendar_id: "routine",
+          offsets: [0],
+          item: {
+            title: "산책",
+            due_date: local.slice(0, 10),
+            due_time: local.slice(11, 16),
+            timezone: "Asia/Seoul",
+            together: "루틴을 실천할 시간이에요.",
+          },
+        },
+      ]);
+    }
     case "days_together_sources":
-      if (!together || (++pairReads === 3 && unlinked)) return json([]);
+      if (routine || !together || (++pairReads === 3 && unlinked))
+        return json([]);
       return json([
         {
           kind: "calendar",
@@ -177,4 +201,20 @@ await tick();
 assert.equal(packets.length, 3);
 console.log(
   "PASS mock shared notification, disconnect before send and duplicate",
+);
+
+job = null;
+routine = cancel = true;
+await tick();
+assert.equal(job.result, "routine_changed");
+assert.equal(packets.length, 3);
+job = null;
+cancel = false;
+await tick();
+assert.equal(packets[3].title, "산책");
+assert.equal(packets[3].body, "루틴을 실천할 시간이에요.");
+await tick();
+assert.equal(packets.length, 4);
+console.log(
+  "PASS routine re-check before dispatch, Expo body and deduplication",
 );

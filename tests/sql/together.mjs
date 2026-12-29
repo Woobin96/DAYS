@@ -1,3 +1,4 @@
+import { routineQA } from "./routine.mjs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { readFileSync, readdirSync } from "node:fs";
@@ -23,7 +24,33 @@ for (const name of readdirSync("supabase/migrations")
       const before = await check("before");
       assert.equal(before[1].rows.length, 0);
     }
+    const verify = (file) =>
+      db.exec(readFileSync("docs/routine/" + file + ".sql", "utf8"));
+    if (name.endsWith("_routine.sql")) {
+      const before = await verify("before");
+      assert(Object.values(before[0].rows[0]).every(Boolean));
+      assert.equal(before[1].rows.length, 0);
+      assert.equal(
+        readFileSync("docs/routine/migration.sql", "utf8"),
+        readFileSync("supabase/migrations/" + name, "utf8"),
+      );
+    }
     await db.exec(readFileSync("supabase/migrations/" + name, "utf8"));
+    if (name.endsWith("_routine.sql")) {
+      const after = await verify("after");
+      assert.equal(after[0].rows.length, 3);
+      assert(Object.values(after[1].rows[0]).every(Boolean));
+      const rls = await verify("rls");
+      assert.equal(rls[0].rows.length, 0);
+      assert.deepEqual(
+        rls[1].rows.filter((x) => x.server_rpc).map((x) => x.name),
+        ["service_role"],
+      );
+      assert.deepEqual(
+        rls[1].rows.filter((x) => x.app_rpc).map((x) => x.name),
+        ["authenticated"],
+      );
+    }
     if (name.endsWith("_together.sql")) {
       const after = await check("after");
       assert.equal(after[0].rows.length, 8);
@@ -116,6 +143,7 @@ try {
   await rpc("accept", { code });
   const pair = await rpc("read");
   couple = pair.id;
+  const afterSplit = await routineQA({ db, q, as, a, b, c, pair_id: couple });
   assert.equal(pair.people.length, 2);
   assert((await notices(a)).some((r) => r.item.instant));
   assert(!(await notices(b)).some((r) => r.item.instant));
@@ -230,6 +258,7 @@ try {
   await as(b);
   assert.equal((await q("select source from notification_history")).length, 0);
   await rpc("disconnect");
+  await afterSplit();
   assert.equal((await notices(a)).length, 0);
   await as(a);
   assert.deepEqual(await q("select source from notification_history"), [

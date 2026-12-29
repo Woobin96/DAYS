@@ -1,5 +1,14 @@
 export const updates = [
   {
+    version: "0.2.1",
+    title: "DAYS ROUTINE",
+    notes: [
+      "Task 탭의 ROUTINE에서 요일과 하루 목표를 고르고 홈에서 바로 실천을 기록할 수 있어요.",
+      "월별 달성 기록과 연속 달성을 확인하고, OUR DAYS에서 두 사람이 함께하는 루틴을 만들 수 있어요.",
+      "Android 루틴 위젯과 예정 시간 알림을 추가했어요. 루틴과 알림은 서버 설정이 필요해요.",
+    ],
+  },
+  {
     version: "0.2.0",
     title: "날짜와 시간 선택",
     notes: [

@@ -72,18 +72,24 @@ async function result(job: any, response: any, receipt = false) {
     })
     .eq("id", job.id);
 }
-async function sharedSources(uid: string) {
+function isRoutine(n: Pick<Notice, "kind" | "source">) {
+  return n.kind === "task" && n.source.startsWith("routine:");
+}
+async function sharedSources(uid: string, routine = false) {
   try {
-    const { data, error } = await db.rpc("days_together_sources", {
-      owner_id: uid,
-    });
+    const { data, error } = await db.rpc(
+      routine ? "days_routine_sources" : "days_together_sources",
+      {
+        owner_id: uid,
+      },
+    );
     if (error) {
-      diagnostic("together", error.code);
+      diagnostic(routine ? "routine" : "together", error.code);
       return [];
     }
     return Array.isArray(data) ? data : [];
   } catch {
-    diagnostic("together", "unavailable");
+    diagnostic(routine ? "routine" : "together", "unavailable");
     return [];
   }
 }
@@ -148,19 +154,23 @@ async function dispatch(
       .eq("id", job.id);
     return;
   }
-  if (n.calendar_id.startsWith("our:")) {
-    const currentRows = await sharedSources(user_id);
+  if (isRoutine(n) || n.calendar_id.startsWith("our:")) {
+    const currentRows = await sharedSources(user_id, isRoutine(n));
     const at = Date.parse(n.scheduled_at);
     if (
       !plan(currentRows, p, at, at + 1).some(
         (v) =>
           v.calendar_id === n.calendar_id &&
           v.source === n.source &&
+          v.kind === n.kind &&
           v.title === n.title,
       )
     ) {
       await jobs()
-        .update({ status: "failed", result: "pair_changed" })
+        .update({
+          status: "failed",
+          result: isRoutine(n) ? "routine_changed" : "pair_changed",
+        })
         .eq("id", job.id);
       return;
     }
@@ -307,7 +317,11 @@ Deno.serve(async (req) => {
           });
           if (error) throw error;
           const due = plan(
-            [...rows, ...(await sharedSources(uid))],
+            [
+              ...rows,
+              ...(await sharedSources(uid)),
+              ...(await sharedSources(uid, true)),
+            ],
             p,
             now - 600000,
             now + 1,
@@ -329,8 +343,11 @@ Deno.serve(async (req) => {
                 .select()
                 .eq("user_id", uid)
                 .single(),
-              candidate.calendar_id.startsWith("our:")
-                ? sharedSources(uid).then((data) => ({ data, error: null }))
+              isRoutine(candidate) || candidate.calendar_id.startsWith("our:")
+                ? sharedSources(uid, isRoutine(candidate)).then((data) => ({
+                    data,
+                    error: null,
+                  }))
                 : db.rpc("days_notice_sources", { owner_id: uid }),
             ]);
             if (prefError || sourceError) throw prefError || sourceError;
@@ -352,11 +369,13 @@ Deno.serve(async (req) => {
               (n.kind === "calendar" || n.kind === "google") &&
               row.offsets.length === 1 &&
               !row.custom_day;
-            const occurrence = single
-              ? n.kind === "google" || !row.item.recurrence_rule
-                ? "single"
-                : n.day
-              : null;
+            const occurrence = isRoutine(n)
+              ? n.day
+              : single
+                ? n.kind === "google" || !row.item.recurrence_rule
+                  ? "single"
+                  : n.day
+                : null;
             if (occurrence) {
               const { data: old, error: lookup } = await db
                 .from("notification_history")

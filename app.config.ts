@@ -12,7 +12,7 @@ const config: ExpoConfig = {
   android: {
     package: brand.identifier,
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
-    versionCode: 11,
+    versionCode: 12,
     permissions: ["android.permission.POST_NOTIFICATIONS"],
     adaptiveIcon: {
       foregroundImage: "./assets/brand/days-adaptive-foreground.png",

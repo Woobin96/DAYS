@@ -1,3 +1,4 @@
+import { useRoutine } from "../routine/Store";
 import { useTogether } from "../together/Store";
 import { usePreferredZone } from "../notifications/Host";
 import type { WidgetSnapshotV1 } from "./schema";
@@ -17,6 +18,7 @@ import { widgets } from "./bridge";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 
 export function WidgetHost() {
+  const routine = useRoutine();
   const { ready, pair, switchMode } = useTogether();
   const cal = useCalendar(),
     days = useDays(),
@@ -171,6 +173,12 @@ export function WidgetHost() {
       if (d) days.open(d);
     }
     if (path === "/task") {
+      if (p.widgetAction === "routine") {
+        routine.open();
+        finish();
+        return;
+      }
+      routine.setActive(false);
       const row = list.rows?.find((x) => x.key === p.item);
       if (row) tasks.open({ kind: "detail", row });
     }

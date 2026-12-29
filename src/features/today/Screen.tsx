@@ -1,3 +1,5 @@
+import { useRoutine } from "../routine/Store";
+import { RoutineCard } from "../routine/Card";
 import { useCalendar } from "../calendar/Store";
 import { Modes, OurDays } from "../together/Home";
 import { useTogether } from "../together/Store";
@@ -32,6 +34,7 @@ export default function Today() {
   return <Dashboard key={state.account?.id ?? "preview"} />;
 }
 function Dashboard() {
+  const routine = useRoutine();
   const { colors } = useTheme();
   const router = useRouter();
   const tasks = useTasks();
@@ -188,11 +191,15 @@ function Dashboard() {
       <View>
         <Heading
           title={prefix + "할 일"}
-          open={() => router.navigate("/task")}
+          open={() => {
+            routine.setActive(false);
+            router.navigate("/task");
+          }}
           hint="Task 열기"
         />
         <TodayTasks key={selected} date={selected} />
       </View>
+      <RoutineCard />
       <View>
         <Heading
           title="다가오는 일정"

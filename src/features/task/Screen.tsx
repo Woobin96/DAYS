@@ -1,3 +1,5 @@
+import { useRoutine } from "../routine/Store";
+import { RoutineScreen, RoutineTabs } from "../routine/Screen";
 import { useTabInset } from "@/navigation/TabLayout";
 import { TaskGoal } from "../friends/Secrets";
 import { AppFab, fabClearance } from "@/components/AppFab";
@@ -72,6 +74,7 @@ function Empty({ add }: { add: () => void }) {
   );
 }
 export default function Task() {
+  const routine = useRoutine();
   const inset = useTabInset();
   const { colors } = useTheme();
   const {
@@ -150,6 +153,7 @@ export default function Task() {
     !listError;
   const header = (
     <View style={{ gap: 14 }}>
+      <RoutineTabs />
       <View>
         <Row style={{ gap: 0 }}>
           <AppText
@@ -302,6 +306,7 @@ export default function Task() {
       )}
     </View>
   );
+  if (routine.active) return <RoutineScreen />;
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}

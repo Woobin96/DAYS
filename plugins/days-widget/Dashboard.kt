@@ -76,6 +76,9 @@ class WidgetBridge(private val c: ReactApplicationContext) : ReactContextBaseJav
     }
 
     @ReactMethod
+    fun routine(owner: String, json: String) { RoutineWidget.publish(c, owner, json) }
+
+    @ReactMethod
     fun together(owner: String, json: String) { TogetherWidget.publish(c, owner, json) }
 
     @ReactMethod
@@ -97,6 +100,7 @@ class WidgetStore(private val c: Context) {
         val next = id.takeIf { it in friendSheets } ?: ""
         if (settings.getString("friend", "") == next && settings.getString("theme", "system") == theme) return
         settings.edit().putString("friend", next).putString("theme", theme).commit()
+        RoutineWidget.refresh(c)
         redraw(c)
     }
 
@@ -114,6 +118,7 @@ class WidgetStore(private val c: Context) {
                 .putString("tag", UUID.randomUUID().toString())
                 .commit()
             TogetherWidget.publish(c,id,"")
+            RoutineWidget.publish(c,id,"")
             redraw(c)
         }
         return true

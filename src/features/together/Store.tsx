@@ -21,6 +21,7 @@ import { useRouter } from "expo-router";
 import { pending } from "@/services/together/invite";
 
 function usePair(user: string, preview: boolean) {
+  const [signal, notify] = useState(0);
   const [pair, set] = useState<Pair | null>(null),
     [ready, mark] = useState(false),
     [error, fail] = useState(false);
@@ -103,7 +104,10 @@ function usePair(user: string, preview: boolean) {
           table: "together_signal",
           filter: "user_id=eq." + user,
         },
-        () => void refresh(),
+        () => {
+          notify((v) => v + 1);
+          void refresh();
+        },
       )
       .subscribe((status) => {
         if (status === "SUBSCRIBED") void refresh();
@@ -164,6 +168,7 @@ function usePair(user: string, preview: boolean) {
   }
   return {
     pair,
+    signal,
     ready,
     error,
     refresh,

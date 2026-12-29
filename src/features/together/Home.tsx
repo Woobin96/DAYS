@@ -1,3 +1,4 @@
+import { RoutineCard } from "../routine/Card";
 import { Pressable, View } from "react-native";
 import {
   AppScreen,
@@ -121,6 +122,7 @@ export function OurDays() {
           );
         })}
       </AppCard>
+      <RoutineCard shared />
       <AppCard>
         <SectionHeader>우리 기념일</SectionHeader>
         <Item

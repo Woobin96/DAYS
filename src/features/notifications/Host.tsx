@@ -1,3 +1,4 @@
+import { useRoutine } from "../routine/Store";
 import { useTogether } from "../together/Store";
 import {
   createContext,
@@ -62,6 +63,7 @@ type Entry = Notice & { id: string; read_at: string | null };
 const filters = ["전체", "Calendar", "D-Day", "Task"];
 function useNotices() {
   const { pair, switchMode } = useTogether();
+  const routine = useRoutine();
   const cal = useCalendar(),
     tasks = useTasks(),
     dd = useDays(),
@@ -287,6 +289,11 @@ function useNotices() {
       if (!n || !live) throw Error();
       if (id) void read(id);
       const day = n.day;
+      if (n.kind === "task" && n.source.startsWith("routine:")) {
+        routine.open(n.source.split(":")[1], day);
+        display(false);
+        return;
+      }
       if (n.calendar_id?.startsWith("our:")) {
         if (pair && "our:" + pair.id === n.calendar_id) {
           switchMode(true);
@@ -312,6 +319,7 @@ function useNotices() {
               (x) => !x.day || x.due_date === day,
             );
             if (!row) throw Error();
+            routine.setActive(false);
             router.navigate("/task");
             tasks.open({ kind: "detail", row });
             break;
