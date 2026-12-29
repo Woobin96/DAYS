@@ -1,3 +1,4 @@
+import { updates } from "@/services/account/updates";
 import { Manage } from "../together/Manage";
 import { FriendEntry, FriendSettings } from "../friends/Settings";
 import { NoticeSettings } from "../notifications/Host";
@@ -158,15 +159,18 @@ function Details({
         return <NoticeSettings />;
       case "changes":
         return (
-          <Group title={"DAYS " + version}>
-            <Item label="Google Calendar 연결 및 동기화" value="Phase 07" />
-            <Item label="내 정보와 설정, 데이터 내보내기" value="Phase 06" />
-            <Item label="할 일과 반복 체크리스트" value="Phase 05" />
-            <Item label="디데이와 기념일" value="Phase 04" />
-            <Item label="개인 일정과 캘린더" value="Phase 03" />
-            <Item label="Today 대시보드" value="Phase 02" />
-            <Item label="이메일 및 Google 로그인" value="Phase 01" />
-          </Group>
+          <>
+            {updates.map((release) => (
+              <Group
+                key={release.version}
+                title={"DAYS " + release.version + " · " + release.title}
+              >
+                {release.notes.map((note) => (
+                  <Item key={note} label={note} />
+                ))}
+              </Group>
+            ))}
+          </>
         );
     }
   }

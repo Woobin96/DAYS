@@ -31,16 +31,16 @@ export function validateTask(v: Fields) {
       (s) => s === null || (validDay(s) && s >= "0001-01-01"),
     )
   )
-    return "날짜를 YYYY-MM-DD 형식으로 확인해 주세요.";
+    return "날짜를 다시 선택해 주세요.";
   if (v.start_date && v.due_date && v.start_date > v.due_date)
     return "마감일이 시작일보다 빠릅니다.";
   if (
     !v.due_date &&
     (v.due_time !== null || v.recurrence_rule || v.reminder_minutes !== null)
   )
-    return "시간, 반복, 알림 정보를 설정하려면 마감일을 입력해 주세요.";
+    return "시간, 반복, 알림 정보를 설정하려면 마감일을 선택해 주세요.";
   if (v.due_time !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.due_time))
-    return "마감 시간을 HH:mm 형식으로 입력해 주세요.";
+    return "마감 시간을 다시 선택해 주세요.";
   if (v.due_time && v.due_date) {
     const wall = Temporal.PlainDateTime.from(v.due_date + "T" + v.due_time);
     if (!wall.toZonedDateTime(v.timezone).toPlainDateTime().equals(wall))

@@ -41,7 +41,7 @@ import { useTasks } from "../task/Store";
 import { useDays } from "../dday/Store";
 import { useCalendar } from "../calendar/Store";
 import { Item, Hint } from "../account/Parts";
-import { Field } from "../calendar/Inputs";
+import { PickerField } from "@/components/PickerField";
 import { changed, clockOK } from "./RuleEditor";
 import {
   defaults,
@@ -571,13 +571,7 @@ function TimeField({
   }
   return (
     <View style={{ gap: 8 }}>
-      <Field
-        label={label}
-        value={value}
-        update={update}
-        maxLength={5}
-        placeholder="HH:MM"
-      />
+      <PickerField time label={label} value={value} update={update} />
       {clockOK(value) ? (
         <Row style={{ flexWrap: "wrap" }}>
           {[-60, -5, 5, 60].map((step) => (
@@ -592,7 +586,7 @@ function TimeField({
           ))}
         </Row>
       ) : (
-        <Hint error>24시간 형식으로 입력해 주세요. 예시 09:00</Hint>
+        <Hint error>시간을 다시 선택해 주세요.</Hint>
       )}
     </View>
   );

@@ -1,3 +1,5 @@
+import { useCalendar } from "../calendar/Store";
+import { PickerField } from "@/components/PickerField";
 import { useState, useEffect } from "react";
 import { Pressable, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
@@ -96,6 +98,7 @@ export function Editor({
   waiting: (v: boolean) => void;
 }) {
   const { colors } = useTheme();
+  const { zone } = useCalendar();
 
   const [problem, warn] = useState("");
   const [manual, manualCategory] = useState(!categories.includes(d.category));
@@ -203,12 +206,11 @@ export function Editor({
           />
         )}
       </View>
-      <Field
+      <PickerField
+        zone={zone}
         label="기준 날짜"
         value={d.target_date}
         update={(target_date) => patch({ target_date })}
-        placeholder="YYYY-MM-DD"
-        maxLength={10}
       />
       <AppCard>
         <SectionHeader>날짜 계산</SectionHeader>
@@ -223,12 +225,12 @@ export function Editor({
           }
         />
         {d.calculation_type === "down" ? (
-          <Field
+          <PickerField
+            zone={zone}
+            clearable
             label="진행률 시작일 (선택)"
             value={d.start_date ?? ""}
             update={(v) => patch({ start_date: v || null })}
-            placeholder="YYYY-MM-DD"
-            maxLength={10}
           />
         ) : (
           <Toggle

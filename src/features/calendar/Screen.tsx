@@ -25,7 +25,6 @@ import {
   AppButton,
   AppChip,
   AppIconButton,
-  AppTextInput,
   Row,
   EmptyState,
   AppSkeleton,
@@ -49,6 +48,7 @@ import {
 import type { Occurrence } from "@/services/calendar/types";
 import { getEventsForDate } from "@/services/dashboard";
 import { useCalendar } from "./Store";
+import { PickerDialog } from "@/components/PickerField";
 import { Month, Swipe } from "./Month";
 
 function EventLine({ event }: { event: Occurrence }) {
@@ -144,7 +144,6 @@ export default function Calendar() {
   }, [filterKey]);
   const [mode, setMode] = useState<Mode>("month");
   const [jump, showJump] = useState(false);
-  const [month, inputMonth] = useState("");
   const [items, setItems] = useState<Occurrence[]>([]);
   const [error, fail] = useState(false);
   const [loading, wait] = useState(true);
@@ -260,10 +259,7 @@ export default function Calendar() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="연월 선택"
-          onPress={() => {
-            inputMonth(selected.slice(0, 7));
-            showJump(!jump);
-          }}
+          onPress={() => showJump(true)}
           style={{ flex: 1, minHeight: 48, justifyContent: "center" }}
         >
           <Row>
@@ -276,26 +272,14 @@ export default function Calendar() {
         <AppButton label="오늘" onPress={() => pick(today)} />
       </Row>
       {jump && (
-        <Row>
-          <AppTextInput
-            accessibilityLabel="연월"
-            placeholder="YYYY-MM"
-            value={month}
-            onChangeText={inputMonth}
-            style={{ flex: 1 }}
-          />
-          <AppButton
-            label="이동"
-            onPress={
-              validDay(month + "-01")
-                ? () => {
-                    pick(month + "-01");
-                    showJump(false);
-                  }
-                : undefined
-            }
-          />
-        </Row>
+        <PickerDialog
+          mode="month"
+          label="연월 선택"
+          zone={zone}
+          value={selected}
+          update={pick}
+          cancel={() => showJump(false)}
+        />
       )}
       <Row style={{ gap: 4, flexWrap: "wrap" }}>
         {(Object.keys(modes) as Mode[]).map((m) => (

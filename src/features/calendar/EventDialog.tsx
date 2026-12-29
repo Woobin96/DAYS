@@ -1,6 +1,6 @@
 import { useTogether } from "../together/Store";
 import { encode } from "@/services/calendar/repository";
-import { PickerField } from "./PickerField";
+import { PickerField } from "@/components/PickerField";
 import { adjust } from "@/services/calendar/adjust";
 import { changed } from "../notifications/RuleEditor";
 import { useGoogle } from "../google/Store";
@@ -571,8 +571,9 @@ export function EventDialog({ selection }: { selection: Selection }) {
                   onValueChange={(allDay) => patch({ allDay })}
                 />
               </Row>
-              <Row>
+              <Row style={{ flexWrap: "wrap" }}>
                 <PickerField
+                  inline
                   zone={form.zone}
                   label="시작 날짜"
                   value={form.start}
@@ -580,6 +581,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
                 />
                 {!form.allDay && (
                   <PickerField
+                    inline
                     zone={form.zone}
                     time
                     label="시작 시간"
@@ -588,8 +590,9 @@ export function EventDialog({ selection }: { selection: Selection }) {
                   />
                 )}
               </Row>
-              <Row>
+              <Row style={{ flexWrap: "wrap" }}>
                 <PickerField
+                  inline
                   zone={form.zone}
                   label="종료 날짜"
                   value={form.end}
@@ -597,6 +600,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
                 />
                 {!form.allDay && (
                   <PickerField
+                    inline
                     zone={form.zone}
                     time
                     label="종료 시간"
@@ -607,7 +611,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
               </Row>
               <AppText variant="caption" style={{ color: colors.muted }}>
                 {form.allDay
-                  ? "마지막 날을 포함해 입력하세요."
+                  ? "마지막 날을 포함해 선택하세요."
                   : form.zone + " · 24시간제"}
               </AppText>
               {!googleWrite && !shared && (

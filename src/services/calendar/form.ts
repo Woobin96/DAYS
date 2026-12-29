@@ -101,17 +101,17 @@ export function makeEvent(
   } = form;
   if (!title.trim()) throw Error("제목을 입력해 주세요.");
   if (!validDay(start) || !validDay(end))
-    throw Error("유효한 날짜를 YYYY-MM-DD 형식으로 입력해 주세요.");
+    throw Error("유효한 날짜를 선택해 주세요.");
   let startsAt = start,
     endsAt = shiftDay(end, 1);
   if (!allDay) {
     if (![from, to].every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))
-      throw Error("시간을 HH:MM 형식으로 입력해 주세요.");
+      throw Error("시간을 다시 선택해 주세요.");
     try {
       startsAt = wallTime(start, from, zone);
       endsAt = wallTime(end, to, zone);
     } catch {
-      throw Error("해당 시간대에 존재하는 시각을 입력해 주세요.");
+      throw Error("해당 시간대에 존재하는 시각을 선택해 주세요.");
     }
   }
   if (Date.parse(endsAt) <= Date.parse(startsAt))

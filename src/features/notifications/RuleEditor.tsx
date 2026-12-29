@@ -1,3 +1,4 @@
+import { PickerField } from "@/components/PickerField";
 import { useState, useEffect, useRef } from "react";
 import { Alert, Platform, View } from "react-native";
 import { AppButton, AppText, AppChip, SectionHeader } from "@/components";
@@ -180,14 +181,15 @@ export function useRule(
           }
         />
         {(day || kind === "task") && (
-          <Field
+          <PickerField
+            clearable
             label="별도 알림 날짜 (선택)"
-            placeholder="YYYY-MM-DD"
             value={value.custom_day || ""}
             update={(s) => patch({ custom_day: s || null })}
           />
         )}
-        <Field
+        <PickerField
+          time
           label={
             day
               ? "알림 시간"
@@ -195,7 +197,6 @@ export function useRule(
                 ? "별도 날짜 또는 마감 시간 미지정 시"
                 : "종일 일정 알림 기준 시간"
           }
-          placeholder="09:00"
           value={value.clock}
           update={(clock) => patch({ clock })}
         />

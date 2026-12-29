@@ -13,7 +13,7 @@ import { useTheme } from "@/theme";
 import { useTogether } from "./Store";
 import { Item } from "../account/Parts";
 import { Field } from "../calendar/Inputs";
-import { PickerField } from "../calendar/PickerField";
+import { PickerField } from "@/components/PickerField";
 import { pending } from "@/services/together/invite";
 import type { Person, Pair } from "@/services/together/model";
 import { sprites } from "../friends/assets";

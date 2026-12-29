@@ -20,7 +20,7 @@ export function validate(d: DayItem) {
   if (!d.category.trim() || d.category.length > 24)
     return "카테고리를 입력해 주세요.";
   if (!validDay(d.target_date) || d.target_date < "0001-01-01")
-    return "기준 날짜를 YYYY-MM-DD 형식으로 확인해 주세요.";
+    return "기준 날짜를 다시 선택해 주세요.";
   if (
     d.start_date !== null &&
     (!validDay(d.start_date) ||
@@ -28,7 +28,7 @@ export function validate(d: DayItem) {
       d.start_date >= d.target_date ||
       d.calculation_type !== "down")
   )
-    return "시작일은 목표일보다 앞선 날짜로 입력해 주세요.";
+    return "시작일은 목표일보다 앞선 날짜로 선택해 주세요.";
   if (d.description.length > 2000 || d.icon.length > 24)
     return "메모 또는 아이콘 길이를 확인해 주세요.";
   if (!/^#[0-9a-f]{6}$/i.test(d.background_color))

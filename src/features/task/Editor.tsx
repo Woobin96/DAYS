@@ -1,3 +1,4 @@
+import { PickerField } from "@/components/PickerField";
 import { View, Pressable } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
@@ -133,9 +134,13 @@ export function ChecklistRows({
   );
 }
 function Repeat({
+  due,
+  zone,
   value,
   change,
 }: {
+  due: string;
+  zone: string;
   value: Rule | null;
   change: (rule: Rule | null) => void;
 }) {
@@ -215,17 +220,21 @@ function Repeat({
             select={(s) =>
               change({
                 ...value,
-                until: s === "until" ? shiftDay(today, 30) : null,
+                until:
+                  s === "until"
+                    ? (value.until ?? shiftDay(due > today ? due : today, 30))
+                    : null,
                 count: s === "count" ? 5 : null,
               })
             }
           />
           {value.until !== null && (
-            <Field
+            <PickerField
+              zone={zone}
+              clearable
               label="반복 종료일"
               value={value.until}
-              update={(until) => change({ ...value, until })}
-              placeholder="YYYY-MM-DD"
+              update={(until) => change({ ...value, until: until || null })}
             />
           )}
           {value.count !== null && (
@@ -256,6 +265,12 @@ export function Editor({
   const { colors } = useTheme();
   const { today } = useTasks();
   const [more, expand] = useState(!quick);
+  const optionalDue = !one && !d.recurrence_rule;
+  function changeDue(day: string) {
+    if (day) patch({ due_date: day });
+    else if (optionalDue)
+      patch({ due_date: null, due_time: null, reminder_minutes: null });
+  }
   return (
     <>
       <Field
@@ -266,27 +281,21 @@ export function Editor({
         placeholder="무엇을 해야 하나요?"
       />
       <View style={{ gap: 8 }}>
-        <Field
+        <PickerField
           label="마감일"
-          placeholder="YYYY-MM-DD"
+          zone={d.timezone}
+          clearable={optionalDue}
           value={d.due_date ?? ""}
-          update={(s) => patch({ due_date: s || null })}
-          maxLength={10}
+          update={changeDue}
         />
         <Choices
           items={{
-            none: "날짜 없음",
+            ...(optionalDue ? { none: "날짜 없음" } : {}),
             [today]: "오늘",
             [shiftDay(today, 1)]: "내일",
           }}
           value={d.due_date ?? "none"}
-          select={(v) =>
-            patch(
-              v === "none"
-                ? { due_date: null, due_time: null, reminder_minutes: null }
-                : { due_date: v },
-            )
-          }
+          select={(v) => changeDue(v === "none" ? "" : v)}
         />
       </View>
       <View style={{ gap: 8 }}>
@@ -322,20 +331,24 @@ export function Editor({
       </Pressable>
       {more && (
         <>
-          <Field
+          <PickerField
+            zone={d.timezone}
+            clearable
             label="시작일"
             value={d.start_date ?? ""}
             update={(s) => patch({ start_date: s || null })}
-            placeholder="YYYY-MM-DD"
           />
-          <Field
+          <PickerField
+            time
+            clearable
             label="마감 시간"
             value={d.due_time ?? ""}
             update={(s) => patch({ due_time: s || null })}
-            placeholder="HH:mm"
           />
           {!one && (
             <Repeat
+              due={d.due_date ?? today}
+              zone={d.timezone}
               value={d.recurrence_rule}
               change={(recurrence_rule) =>
                 patch({

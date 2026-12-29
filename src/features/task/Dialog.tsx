@@ -111,7 +111,7 @@ export function TaskDialog({
       return;
     }
     if (row?.day && !series && !value.due_date) {
-      fail("이번 회차의 마감일을 입력해 주세요.");
+      fail("이번 회차의 마감일을 선택해 주세요.");
       return;
     }
     const request: Write = fresh

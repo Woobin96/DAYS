@@ -19,7 +19,7 @@ import {
 import { useTogether } from "./Store";
 import { useAction } from "./Manage";
 import { Field, Choices } from "../calendar/Inputs";
-import { PickerField } from "../calendar/PickerField";
+import { PickerField } from "@/components/PickerField";
 import { pickPhoto, type Photo } from "@/services/dday/images";
 import { upload, download } from "@/services/together/api";
 import { localClock } from "@/utils/dates";
@@ -221,13 +221,15 @@ function Editor({
           maxLength={10000}
         />
         <PickerField
-          label={tasks ? "완료 예정일" : "날짜"}
+          clearable={tasks}
+          label={
+            kind === "bucket" ? "목표 날짜" : tasks ? "완료 예정일" : "날짜"
+          }
           value={day}
           update={date}
         />
         {tasks && (
           <>
-            <AppButton label="날짜 지우기" onPress={() => date("")} />
             <SectionHeader>담당자</SectionHeader>
             <Choices
               items={{
