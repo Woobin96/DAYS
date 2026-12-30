@@ -1,0 +1,28 @@
+name: DAYS Android signing preflight
+on:
+  push:
+    branches: [fix/days-full-qa]
+    paths: ['.github/workflows/days-apk-check.yml']
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify published reference without importing any signing keys
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_EAS: ${{ secrets.EXPO_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          echo "EAS authentication configured for CI: $HAS_EAS"
+          git --version
+          java -version
+          adb version
+          ls "$ANDROID_HOME/build-tools"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          gh release download v0.1.8 --repo "$GITHUB_REPOSITORY" --pattern 'DAYS-0.1.8-day-split-arm64.apk' --output "$RUNNER_TEMP/reference.apk"
+          echo "91ed2b6c24bd330ff0c0771c71a3010224edc032b4fc3b358e3f98403201d9b8  $RUNNER_TEMP/reference.apk" | sha256sum -c -
+          "$tools/aapt" dump badging "$RUNNER_TEMP/reference.apk" | grep '^package:'
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/reference.apk" | grep 'certificate SHA-256 digest:'
