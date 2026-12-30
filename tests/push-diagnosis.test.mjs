@@ -131,6 +131,7 @@ function setup() {
   const { diagnose } = load("diagnosis");
   return {
     device,
+    os,
     state,
     prefs,
     run: (action) => diagnose("me", prefs, action),
@@ -215,6 +216,7 @@ test("repair bypasses cache, receipt refresh never resends or implies tray deliv
   ];
   assert.match((await run("check")).os, /알림창/);
   state.open({ notification });
+  state.receive(notification);
   assert.match((await run("check")).os, /눌러/);
   assert.equal(state.called.filter((s) => s.endsWith("/test")).length, 1);
 });
@@ -230,4 +232,35 @@ test("Android zero/unselected badge must not clear tray, while logout still clea
   assert.equal(state.badge, 3);
   await device.clearDevice();
   assert.equal(state.shown.length, 0);
+});
+
+test("a previous login cannot cancel the new session's schedules or set its badge", async () => {
+  const { device, os, prefs, state } = setup();
+  const cancelled = [];
+  os.getAllScheduledNotificationsAsync = async () => {
+    device.activate("");
+    device.activate("me");
+    return [{ identifier: "new", content: {} }];
+  };
+  os.cancelScheduledNotificationAsync = async (id) => cancelled.push(id);
+  await device.reconcile("me", prefs, [], 7);
+  assert.deepEqual(cancelled, []);
+  assert.equal(state.badge, undefined);
+});
+
+test("switch during native scheduling removes only the late request", async () => {
+  const { device, os, prefs } = setup();
+  const cancelled = [];
+  os.SchedulableTriggerInputTypes = { DATE: "date" };
+  os.scheduleNotificationAsync = async () => {
+    device.activate("other");
+    return "late";
+  };
+  os.cancelScheduledNotificationAsync = async (id) => cancelled.push(id);
+  const scheduled_at = new Date(Date.now() + 60000).toISOString();
+  await device.reconcile("me", prefs, [
+    { scheduled_at, source: "routine:1" },
+    { scheduled_at, source: "event" },
+  ], 0);
+  assert.deepEqual(cancelled, ["late"]);
 });
