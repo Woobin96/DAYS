@@ -254,3 +254,35 @@ test("Calendar failure classes and safe error text", () => {
   assert.equal(classify(403, "userRateLimitExceeded"), "limit");
   assert.equal(reason(Error("not a safe message")), "network");
 });
+
+test("TC_GOOGLE_011: second-page faults leave the previous cursor intact and retry both sources independently", async () => {
+  const day = "2026-12-30";
+  const good = { id: "fixture", etag: "v1", start: { date: day }, end: { date: "2026-12-31" } };
+  for (const [kind, status] of [["limit", 429], ["upstream", 503], ["network", 0]]) {
+    const previous = { start: "2026-12-01", end: "2027-12-31", cursor: "old" };
+    const before = { ...previous };
+    let broken = true;
+    let reads = 0;
+    const api = async (path, params) => {
+      if (params.singleEvents === "true") return { items: [good] };
+      if (!params.pageToken) return { items: [{ id: "fixture" }], nextPageToken: "p2" };
+      if (path.includes("/B/") && broken) {
+        reads++;
+        throw new GoogleError(kind, status);
+      }
+      return { items: [], nextSyncToken: "final" };
+    };
+    const [a,b] = await Promise.allSettled(["A","B"].map(id => synchronize(api, id, day, previous)));
+    assert.equal(a.status, "fulfilled");
+    assert.equal(a.value.rows[0].id, "fixture");
+    assert.equal(a.value.cursor, "final");
+    assert.equal(b.status, "rejected");
+    assert.equal(b.reason.kind, kind);
+    assert.equal(reads, 1);
+    assert.deepEqual(previous,before);
+    broken = false;
+    const restored = await synchronize(api, "B", day, previous);
+    assert.equal(restored.cursor, "final");
+    assert.deepEqual(restored.rows, a.value.rows);
+  }
+});

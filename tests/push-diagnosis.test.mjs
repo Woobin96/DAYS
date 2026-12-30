@@ -73,6 +73,8 @@ function setup() {
         assert.equal(body.digest, "hash");
         if (path.endsWith("/check"))
           return { data: { channelId: state.channel } };
+        if (path.endsWith("/test") && state.sendError)
+          return { data: { error: state.sendError } };
         if (path.endsWith("/test"))
           return {
             data: {
@@ -83,7 +85,7 @@ function setup() {
               expires: Date.now() + 60000,
             },
           };
-        return { data: { receipt: "accepted" } };
+        return { data: state.receipt ?? { receipt: "accepted" } };
       },
     },
   };
@@ -282,4 +284,36 @@ test("sign-out and same-user login invalidate a pending token lookup", async () 
   assert.equal(await device.syncDelivery("me", prefs, "granted"), true);
   assert.equal(cancellations, 1);
   assert.equal(state.rpc.length, 1);
+});
+
+test("TC_PUSH_013: stale device, expired receipt and failed send cannot imply delivery; repair uses the refreshed token", async () => {
+  const { state, os, run } = setup();
+  state.receipt = { receipt: "failed", error: "DeviceNotRegistered" };
+  assert.equal((await run("test")).pending, true);
+  const lost = await run("receipt");
+  assert.equal(lost.ready, false);
+  assert.equal(lost.receipt, "전송 실패");
+  assert.ok(lost.error);
+  state.receipt = { error: "expired" };
+  assert.ok((await run("receipt")).error);
+  assert.equal(state.saved.has("days.probe.me"), false);
+  state.channel = "days-111";
+  assert.ok((await run("test")).error);
+  assert.equal(state.called.filter(p => p.endsWith("/test")).length, 1);
+  state.channel = "days-011";
+  state.sendError = "InvalidCredentials";
+  const failed = await run("test");
+  assert.ok(failed.error);
+  assert.equal(failed.ticket, undefined);
+  assert.equal(failed.pending, undefined);
+  state.sendError = undefined;
+  os.getExpoPushTokenAsync = async () => ({ data: "refreshed-mock" });
+  assert.equal((await run("repair")).ready, true);
+  assert.equal(state.rpc.at(-1), "refreshed-mock");
+  assert.equal((await run("test")).pending, true);
+  state.receipt = { receipt: "accepted" };
+  const updated = await run("receipt");
+  assert.match(updated.receipt, /접수 완료/);
+  assert.match(updated.os, /미수신 확정 불가/);
+  assert.equal(state.called.filter(p => p.endsWith("/test")).length, 3);
 });
