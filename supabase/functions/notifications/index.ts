@@ -518,7 +518,7 @@ Deno.serve(async (req) => {
             if (error?.code === "23505" && occurrence) continue;
             if (error) throw error;
             if (!devices.length) continue;
-            const { data: h } = await db
+            const { data: h, error: historyError } = await db
               .from("notification_history")
               .select("id,read_at")
               .match({
@@ -529,6 +529,11 @@ Deno.serve(async (req) => {
                 scheduled_at: n.scheduled_at,
               })
               .single();
+            if (historyError) {
+              diagnostic("history", historyError.code);
+              errors++;
+              continue;
+            }
             if (h && !h.read_at)
               for (const d of devices)
                 if (Date.parse(d.registered_at) <= Date.parse(n.scheduled_at))
