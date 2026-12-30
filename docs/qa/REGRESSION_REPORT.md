@@ -50,3 +50,27 @@ npx expo export --platform web --output-dir dist/web
 ```
 
 Verified는 표에 기재한 재현 계층에 한정한다. 실기기·서버·기존 설치본 회귀는 MANUAL_QA_CHECKLIST.md에 남겨 두었다. 실제 환경에서 재현되면 같은 결함을 Reopened로 변경한다.
+
+## 잔여 QA 재검증 · 0.2.4
+
+평가 범위는 9bff1e4의 미수행 항목이다. 앱 코드는 동일하며 3869498에 두 모의 검증을 추가했다. 소스에서 타입과 모듈 구문을 제거한 뒤 V8에서 테스트 본문을 실행했다. 프로젝트 전체 Node 테스트와 원격 서버는 실행하지 않았다.
+
+| TC | 입력과 관찰 결과 | 판정 |
+| --- | --- | --- |
+| TC_GOOGLE_011 | 합성 원본 A와 B의 동기화를 함께 요청했다. B의 두 번째 페이지에서 limit(429), upstream(503), network를 각각 한 번씩 주입했다. 세 경우 모두 A는 최종 커서와 정상 행을 받았다. B는 해당 오류를 반환하고 기존 커서를 변경하지 않았다. 복구 후 B의 최종 커서와 결과 행이 A와 일치했다. | P · 서비스 Mock |
+| TC_PUSH_013 | 테스트 발송 후 DeviceNotRegistered, 만료된 결과, 채널 불일치, 자격 증명 오류를 차례로 주입했다. 폐기 경로는 준비 해제, 만료 결과는 저장소에서 제거했다. 채널 불일치 시 추가 전송이 없었고 자격 증명 실패 시 티켓이 없었다. 갱신된 모의 토큰으로 복구한 뒤 접수와 실수신 미확인 문구를 구별했다. | P · SDK Mock |
+| TC_CALENDAR_010 | previewRepository 두 개로 등록, 제목과 색상 수정, 오래된 revision 삭제 거부(P0002), 올바른 revision 삭제를 확인했다. 다른 저장소는 비어 있었다. | N/T · 실제 앱과 서버 제외 |
+| TC_TOGETHER_007 | refresh의 첫 조회보다 연결 해제 응답을 먼저 완료했다. 이전 응답과 화면 종료 후 응답은 반영되지 않았고 OUR 모드 종료, 저장 키 삭제, 위젯 비우기 요청이 각각 관찰됐다. | N/T · 권한·사진·OS 미확인 |
+| TC_ROUTINE_006 및 TC_PUSH_014 | 모의 dispatch에서 발송 직전 원본이 사라진 루틴은 routine_changed, 공유 활동은 pair_changed로 차단했다. 유효 루틴은 중복 요청 두 번에 한 번만 모의 발송했다. | N/T · 실제 기기와 원인별 취소 미확인 |
+
+추가로 notifications/index.ts의 result에 모의 저장소를 연결했다. 기기 폐기, 공급자 자격 증명 오류, 응답 누락 3건은 모두 failed였고 실패 진단은 3회, 기기 비활성화 요청은 1회였다. 이후 정상 티켓과 영수증은 ticket → accepted로 구분했다. 실제 Cron 집계나 기기 도착은 확인하지 않았다. 공통 모의 객체에 영향을 받는 push-diagnosis의 기존 9개 본문과 신규 1개 본문은 모두 통과했다.
+
+### 재실행 명령
+
+```powershell
+npm run typecheck
+npm test
+node --test --test-name-pattern="TC_GOOGLE_011|TC_PUSH_013" tests/google.test.mjs tests/push-diagnosis.test.mjs
+```
+
+로컬 실행기가 시작되지 않아 이 명령들의 실제 종료 코드는 없다. 서명 및 설치 승인 전까지 설치 명령을 실행하지 않는다.
