@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { indexEvents, weeks } from "../src/services/calendar/layout.ts";
 import { eventDays } from "../src/services/dashboard.ts";
 import { blank } from "../src/services/task/model.ts";
 import { validateTask } from "../src/services/task/logic.ts";
@@ -71,4 +72,24 @@ test("failed Google reads reject, evict the failed request and allow a shared re
   assert.equal(read(), retry);
   assert.deepEqual(await retry, [{ id: "fresh" }]);
   assert.equal(reads, 2);
+});
+
+test("deleted rows never enter calendar day buckets", () => {
+  const date = "2026-12-21";
+  const row = { id: "deleted", deletedAt: "x", sourceId: "days", title: "A", master: {},
+    startsAt: date, endsAt: "2026-12-25", allDay: true };
+  assert.deepEqual(indexEvents([row], [date], "UTC").byDay[date], []);
+});
+
+test("calendar preserves distinct cross-source ids and collapses exact replays", () => {
+  const date = "2026-12-21";
+  const e = { id: "id", sourceId: "days", title: "A", master: {}, originalDay: date,
+    startsAt: date, endsAt: "2026-12-25", allDay: true };
+  const rows = [e, { ...e, sourceId: "kr", google: { calendar: "kr" } }, e,
+    { ...e, id: "deleted", deletedAt: "x" }];
+  const { byDay } = indexEvents(rows, [date], "UTC");
+  assert.deepEqual(byDay[date].map(x => x.sourceId), ["days", "kr"]);
+  const [week] = weeks([date], byDay, 3);
+  assert.deepEqual(week.bars.map(x => x.event.sourceId), ["days", "kr"]);
+  assert.deepEqual(week.hidden, [0]);
 });

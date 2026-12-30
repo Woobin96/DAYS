@@ -20,7 +20,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useNetworkState } from "expo-network";
 import { useDisplay, density } from "@/storage/calendarDisplay";
 import { selectMonth } from "@/utils/picker";
-import { indexEvents } from "@/services/calendar/layout";
+import { indexEvents, occurrenceKey } from "@/services/calendar/layout";
 import { Timeline } from "./Timeline";
 import { useLocalSearchParams } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
@@ -499,7 +499,7 @@ export default function Calendar() {
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}
           data={list}
-          keyExtractor={({ day, event }) => day + "/" + event.id}
+          keyExtractor={({ day, event }) => day + "/" + occurrenceKey(event)}
           renderItem={({ item }) => (
             <>
               {mode === "agenda" && item.first && (

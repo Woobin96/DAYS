@@ -11,7 +11,7 @@ import { useTheme } from "@/theme";
 import { weekdays, weekdayOf, dateLabel } from "@/utils/dates";
 import { isHoliday, weekdayColor } from "@/services/calendar/dates";
 import type { Occurrence } from "@/services/calendar/types";
-import { weeks } from "@/services/calendar/layout";
+import { weeks, occurrenceKey } from "@/services/calendar/layout";
 import type { Display } from "@/storage/calendarDisplay";
 import { useCalendar } from "./Store";
 
@@ -113,7 +113,7 @@ export function Month({
             {bars.map(({ event, left, right, lane }) => {
               const color = event.google?.color ?? colors[event.color ?? "primary"];
               return (
-                <Pressable key={event.id} accessibilityRole="button"
+                <Pressable key={occurrenceKey(event)} accessibilityRole="button"
                   accessibilityLabel={event.title + " 상세"}
                   onPress={() => open({ date: dates[left], event })}
                   style={{

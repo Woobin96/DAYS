@@ -1,12 +1,17 @@
 import type { Occurrence } from "./types";
 import { eventDays } from "../dashboard.ts";
+// Match the widget's source and occurrence identity without changing the edit id.
+export function occurrenceKey(event: Occurrence) {
+  return JSON.stringify([event.sourceId, event.id, event.originalDay]);
+}
+
 export function indexEvents(rows: Occurrence[], dates: string[], zone: string) {
   const byDay: Record<string, Occurrence[]> = {};
   for (const date of dates) byDay[date] = [];
   const seen = new Set<string>();
   let invalid = 0;
   for (const row of rows) {
-    if (row?.google?.status === "cancelled") continue;
+    if (row?.deletedAt || row?.google?.status === "cancelled") continue;
     if (typeof row?.id !== "string" || !row.id || !row.master ||
         typeof row.title !== "string" || !row.title.trim() ||
         typeof row.startsAt !== "string" || typeof row.endsAt !== "string" ||
@@ -19,8 +24,9 @@ export function indexEvents(rows: Occurrence[], dates: string[], zone: string) {
       invalid++;
       continue;
     }
-    if (seen.has(row.id)) continue;
-    seen.add(row.id);
+    const key = occurrenceKey(row);
+    if (seen.has(key)) continue;
+    seen.add(key);
     for (const date of dates)
       if (span.first <= date && date <= span.last) byDay[date].push(row);
   }
@@ -30,7 +36,7 @@ export function indexEvents(rows: Occurrence[], dates: string[], zone: string) {
   return { byDay, invalid };
 }
 
-type Bar = { event: Occurrence; left: number; right: number; lane: number };
+type Bar = { key: string; event: Occurrence; left: number; right: number; lane: number };
 
 // Reserve one lane for the entire clipped span, including any interior gaps.
 export function weeks(days: string[], byDay: Record<string, Occurrence[]>, limit: number) {
@@ -41,9 +47,10 @@ export function weeks(days: string[], byDay: Record<string, Occurrence[]>, limit
     const spans = new Map<string, Bar>();
     dates.forEach((date, i) => {
       for (const event of byDay[date] ?? []) {
-        const span = spans.get(event.id);
+        const key = occurrenceKey(event);
+        const span = spans.get(key);
         if (span) span.right = i;
-        else spans.set(event.id, { event, left: i, right: i, lane: -1 });
+        else spans.set(key, { key, event, left: i, right: i, lane: -1 });
       }
     });
     const bars: Bar[] = [];
@@ -51,17 +58,17 @@ export function weeks(days: string[], byDay: Record<string, Occurrence[]>, limit
     const hidden = dates.map(d => byDay[d]?.length ?? 0);
     const next = new Map<string, number>();
     for (const bar of [...spans.values()].sort((a, b) =>
-      Number(previous.has(b.event.id)) - Number(previous.has(a.event.id)) ||
+      Number(previous.has(b.key)) - Number(previous.has(a.key)) ||
       (b.right - b.left) - (a.right - a.left) || a.left - b.left)) {
       const mask = (2 ** (bar.right + 1) - 2 ** bar.left);
-      const old = previous.get(bar.event.id);
+      const old = previous.get(bar.key);
       const lane = old !== undefined && !(masks[old] & mask)
         ? old : masks.findIndex(value => !(value & mask));
       if (lane < 0) continue;
       masks[lane] |= mask;
       bar.lane = lane;
       bars.push(bar);
-      next.set(bar.event.id, lane);
+      next.set(bar.key, lane);
       for (let i = bar.left; i <= bar.right; i++) hidden[i]--;
     }
     previous = next;

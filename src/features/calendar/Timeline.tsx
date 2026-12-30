@@ -4,7 +4,7 @@ import { timeAxis } from "@/services/calendar/dates";
 import { AppText } from "@/components";
 import { useTheme } from "@/theme";
 import { dateLabel } from "@/utils/dates";
-import { columns } from "@/services/calendar/layout";
+import { columns, occurrenceKey } from "@/services/calendar/layout";
 import { useCalendar } from "./Store";
 import type { GridProps } from "./Month";
 
@@ -39,7 +39,7 @@ export function Timeline({ days, byDay, today, now, zone, display, pick }: GridP
             </Pressable>
             <View style={{ height: allHeight }}>
               {all.map(event => (
-                <Pressable key={event.id} accessibilityRole="button" onPress={() => open({ date, event })}
+                <Pressable key={occurrenceKey(event)} accessibilityRole="button" onPress={() => open({ date, event })}
                   style={{ height: 48 * scale, justifyContent: "center", paddingHorizontal: 4,
                     borderLeftWidth: 3, borderLeftColor: event.google?.color ?? colors[event.color ?? "primary"] }}>
                   <AppText variant="caption" numberOfLines={2}>종일 · {event.title}</AppText>
@@ -56,7 +56,7 @@ export function Timeline({ days, byDay, today, now, zone, display, pick }: GridP
               {slots.map(({ event, top, bottom, column, count }) => {
                 const color = event.google?.color ?? colors[event.color ?? "primary"];
                 return (
-                  <Pressable key={event.id} accessibilityRole="button" accessibilityLabel={event.title}
+                  <Pressable key={occurrenceKey(event)} accessibilityRole="button" accessibilityLabel={event.title}
                     onPress={() => open({ date, event })} style={{
                       position: "absolute", top: top * scale, height: (bottom - top) * scale,
                       left: gutter + column * space / count, width: space / count - 2,
