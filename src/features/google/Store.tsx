@@ -271,8 +271,10 @@ function useStore(uid: string, preview: boolean) {
       if (queue.has(key)) return queue.get(key)!;
       const task = (async () => {
         let result: Occurrence[] = [];
+        let cacheRead = false;
         try {
           result = await cached(uid, state, start, end);
+          cacheRead = true;
           for (const c of state.calendars) {
             if (
               !c.selected ||
@@ -300,8 +302,13 @@ function useStore(uid: string, preview: boolean) {
             ];
           }
         } catch (e) {
-          fail(reason(e));
+          const code = reason(e);
+          if (live.current && current.current === state) fail(code);
           queue.delete(key);
+          // An unread cache is not an empty calendar. Let the outer range
+          // evict this request and keep the last successful snapshot.
+          if (!cacheRead || ["session", "permission", "reauth", "revoke"].includes(code))
+            throw e;
         }
         // Render the existing D-Day card instead of a second editable mirror.
         const mirrors = new Set(

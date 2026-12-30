@@ -34,6 +34,10 @@ export function eventDays(event: CalendarEvent, zone: string) {
       return null;
     return { first: startsAt, last: shiftDay(endsAt, -1) };
   }
+  // Date.parse can normalize impossible calendar dates into another month.
+  if (typeof startsAt !== "string" || typeof endsAt !== "string" ||
+      !validDay(startsAt.slice(0, 10)) || !validDay(endsAt.slice(0, 10)))
+    return null;
   const start = Date.parse(startsAt),
     end = Date.parse(endsAt);
   if (!(start < end)) return null;

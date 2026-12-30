@@ -264,3 +264,22 @@ test("switch during native scheduling removes only the late request", async () =
   ], 0);
   assert.deepEqual(cancelled, ["late"]);
 });
+
+test("sign-out and same-user login invalidate a pending token lookup", async () => {
+  const { device, os, state, prefs } = setup();
+  let cancellations = 0;
+  os.cancelAllScheduledNotificationsAsync = async () => { cancellations++; };
+  const issue = os.getExpoPushTokenAsync;
+  os.getExpoPushTokenAsync = async (args) => {
+    device.activate("");
+    device.activate("me");
+    return issue(args);
+  };
+  assert.equal(await device.syncDelivery("me", prefs, "granted"), false);
+  assert.equal(cancellations, 0);
+  assert.deepEqual(state.rpc, []);
+  os.getExpoPushTokenAsync = issue;
+  assert.equal(await device.syncDelivery("me", prefs, "granted"), true);
+  assert.equal(cancellations, 1);
+  assert.equal(state.rpc.length, 1);
+});

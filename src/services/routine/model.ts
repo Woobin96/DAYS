@@ -62,7 +62,9 @@ export function indexRoutine(r: Routine): Indexed {
   const byDay: Indexed["byDay"] = new Map();
   for (const l of r.logs) {
     const pair = byDay.get(l.day) ?? {};
-    pair[l.mine ? "mine" : "partner"] = l;
+    const side = l.mine ? "mine" : "partner";
+    const previous = pair[side];
+    if (!previous || l.revision >= previous.revision) pair[side] = l;
     byDay.set(l.day, pair);
   }
   return { ...r, byDay };

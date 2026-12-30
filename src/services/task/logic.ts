@@ -43,8 +43,13 @@ export function validateTask(v: Fields) {
     return "마감 시간을 다시 선택해 주세요.";
   if (v.due_time && v.due_date) {
     const wall = Temporal.PlainDateTime.from(v.due_date + "T" + v.due_time);
-    if (!wall.toZonedDateTime(v.timezone).toPlainDateTime().equals(wall))
-      return "시간대에 존재하지 않는 시각입니다.";
+    try {
+      if (!wall.toZonedDateTime(v.timezone).toPlainDateTime().equals(wall))
+        return "시간대에 존재하지 않는 시각입니다.";
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return "할 일 시간대 설정을 확인해 주세요.";
+    }
   }
   if (
     v.subitems.length > 100 ||

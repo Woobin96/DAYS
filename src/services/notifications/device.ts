@@ -130,30 +130,35 @@ export async function syncDelivery(
   p: Preferences,
   status: string,
 ) {
-  if (active === uid) presentation = p;
+  // A sign-out and re-login can reuse the same user id during token lookup.
+  if (!os || active !== uid) return false;
+  const generation = accountGeneration;
+  const stale = () => active !== uid || generation !== accountGeneration;
+  presentation = p;
   const local = await isLocal(uid);
   const mode = delivery(p.enabled, status, local);
-  if (!os || active !== uid) return false;
+  if (stale()) return false;
   await serialize(async () => {
-    if (active !== uid) return;
+    if (stale()) return;
     const key = uid + ":" + mode;
     if (lastRegistration === key) return;
     let token: string | null = null;
     if (mode === "push") {
       await ensureChannel(p);
+      if (stale()) return;
       token = await installationToken();
     }
-    assertActive(uid);
+    if (stale()) return;
     if (mode !== "local") await os.cancelAllScheduledNotificationsAsync();
-    assertActive(uid);
+    if (stale()) return;
     const { data, error } = await supabase().rpc("days_notice_route", {
       p_owner: uid,
       p_token: token,
     });
     if (error || (!!token && !data)) throw Error("registration");
-    if (active === uid) lastRegistration = key;
+    if (!stale()) lastRegistration = key;
   });
-  return !local;
+  return !stale() && !local;
 }
 export function invalidateRegistration() {
   lastRegistration = "";
