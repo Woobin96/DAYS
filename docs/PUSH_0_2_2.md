@@ -46,5 +46,8 @@
 | 발송 이력 조회 오류 42501 한 건 | 오류 집계 0 | 오류 집계 1 |
 
 V8에서 해당 함수 또는 분기를 추출하고 OS와 DB를 모의 처리한 결과다. 실제 SDK 통합 결과와 구분한다.
-로컬 실행 환경 무응답으로 TypeScript, 프로젝트 단위 테스트, Node 발송 모의 테스트, Deno 검사와 Lint는 NOT TESTED다. package.json에 lint 스크립트가 없다.
-Android와 iOS 실기기, 실제 서버 발송, 운영 정책과 성능 프로파일링도 NOT TESTED다.
+최종 검증은 Node 26.15.1과 별도 복제본에서 수행했다.
+
+- PASS · npm run typecheck, npm test 111/111, node tests/sql/notification-dispatch.mjs (조회 실패와 복구 포함)
+- PASS · 별도 ESLint 9와 @typescript-eslint/parser 8로 app, src, tests, supabase/functions, app.config.ts 182개 파일 오류 5건 → 0건. 저장소 lint 스크립트는 없다. @eslint/js recommended에서 no-undef, no-unused-vars, no-redeclare, no-dupe-class-members를 끄고 빈 catch를 허용했다. 전각 공백은 JSX에서 명시하고 CSV 보호 정규식 한 줄에만 no-control-regex 예외를 기록했다.
+- NOT TESTED · Deno 검사, Android와 iOS 빌드 및 실기기, 실제 서버 발송, 운영 DB 정책, 성능 프로파일링

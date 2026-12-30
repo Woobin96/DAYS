@@ -64,6 +64,7 @@ export type Format = "json" | "csv";
 function cell(v: unknown) {
   let text =
     v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+  // eslint-disable-next-line no-control-regex -- CSV formulas can follow leading C0 controls.
   if (/^[\s\u0000-\u001f]*[=+@\-＝＋＠－]|^[\t\r\n]/u.test(text))
     text = "'" + text;
   return '"' + text.replaceAll('"', '""') + '"';

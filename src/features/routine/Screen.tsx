@@ -180,7 +180,7 @@ function Heatmap() {
         })}
       </View>
       <AppText variant="caption" style={{ color: colors.muted }}>
-        – 예정 없음　○ 미달성　◐ 부분 달성　✓ 달성
+        – 예정 없음{"\u3000"}○ 미달성{"\u3000"}◐ 부분 달성{"\u3000"}✓ 달성
       </AppText>
       <Row>
         <View style={{ flex: 1 }}>
@@ -254,7 +254,7 @@ function Detail({ r, edit }: { r: Indexed; edit: () => void }) {
           연속 {current}회 · 최장 {best}회 · 누적 {total}회
         </AppText>
         <AppText>
-          이번 주 {rate(week)}　이번 달 {rate(month)}
+          이번 주 {rate(week)}{"\u3000"}이번 달 {rate(month)}
         </AppText>
       </View>
       {!r.archived_on && (
