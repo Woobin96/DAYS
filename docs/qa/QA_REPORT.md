@@ -101,3 +101,16 @@ npx eas-cli build --platform ios --profile store
 ## 19–20. 산출물과 이력
 
 docs/qa/의 [전체 TC](TEST_CASES.csv), 결함 목록, 계획, 본 보고서, 수동 체크리스트와 회귀 보고서를 함께 사용한다. 4cc7c05는 QA 자동화, 07535cf는 1차 수정, dadb68e는 추가 일정 정합성 수정이다. 보고서 자체의 최종 SHA는 브랜치에서 `git log -1 --format=%H -- docs/qa`로 확인한다.
+
+## 21. 잔여 QA 및 빌드 재점검
+
+원격 기준 9bff1e4에서 QA_REPORT.md와 TEST_CASES.csv를 다시 읽고 127건의 판정과 0.2.4 버전을 확인했다. 앱 코드 기준은 dadb68e다. 작업 경로의 로컬 Git 상태는 조회하지 못했다.
+
+| 확인 단계 | 관찰 결과 | 판정 |
+| --- | --- | --- |
+| 로컬 셸과 Node | Windows 프로세스 생성 중 `helper_unknown_error: setup refresh had errors` 발생 | 실행 환경 차단 |
+| npm run typecheck, npm test | 프로세스가 시작되지 않아 컴파일러·테스트 로그와 종료 코드 없음 | N/T |
+| Android APK | preview 프로필은 APK로 설정됨. 로컬 빌드와 EAS 실행 결과 없음 | N/T |
+| 서명·설치·Smoke | 기준 APK 인증서와 후보 파일, ADB 기기 목록을 확인할 수 없음. 설치 명령 미실행 | N/T |
+
+빌드 도구가 내보낸 실패 로그는 없다. 위 오류는 빌드 전 실행 환경에서 발생했다. ADB 연결 상태는 미확인이다. 인증서가 일치하고 사용자가 승인한 뒤에만 업데이트 설치를 진행한다.
