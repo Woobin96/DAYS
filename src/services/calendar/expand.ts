@@ -15,7 +15,23 @@ export function expand(
   zone: string,
 ): Occurrence[] {
   const rows: Occurrence[] = [];
+  const zones = new Set<string>();
   for (const master of items) {
+    if (!master?.id || typeof master.title !== "string" ||
+        typeof master.startsAt !== "string" || typeof master.endsAt !== "string" ||
+        !eventDays(master, zone)) {
+      if (typeof __DEV__ !== "undefined" && __DEV__) console.warn("Calendar: invalid event or interval");
+      continue;
+    }
+    try {
+      if (!zones.has(master.zone)) {
+        Intl.DateTimeFormat("en", { timeZone: master.zone });
+        zones.add(master.zone);
+      }
+    } catch {
+      if (typeof __DEV__ !== "undefined" && __DEV__) console.warn("Calendar: invalid event time zone");
+      continue;
+    }
     const category = categories.find((c) => c.id === master.categoryId);
     function include(
       item: CalendarEvent,
@@ -51,7 +67,8 @@ export function expand(
       days: [],
     };
     const replaced = new Set<string>();
-    for (const ex of master.exceptions) {
+    for (const ex of master.exceptions ?? []) {
+      if (!ex?.day) continue;
       replaced.add(ex.day);
       if (ex.value && (!master.cutoff || ex.day < master.cutoff))
         include(ex.value, ex.day, true);

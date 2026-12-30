@@ -14,10 +14,14 @@ import { useTaskRange } from "../task/Store";
 import { TaskLine, TaskFailure } from "../task/Rows";
 import { useDays } from "../dday/Store";
 import { calendarDays } from "@/services/dday/calculate";
-import { useEffect, useMemo, useState } from "react";
-import { FlatList, Pressable, ScrollView, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AppState, FlatList, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useNetworkState } from "expo-network";
+import { useDisplay, density } from "@/storage/calendarDisplay";
+import { selectMonth } from "@/utils/picker";
+import { indexEvents } from "@/services/calendar/layout";
+import { Timeline } from "./Timeline";
 import { useLocalSearchParams } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import {
@@ -39,21 +43,20 @@ import {
   localClock,
 } from "@/utils/dates";
 import {
-  modes,
-  monthDays,
+  modes, monthDays,
   advance,
   fields,
   type Mode,
 } from "@/services/calendar/dates";
 import type { Occurrence } from "@/services/calendar/types";
-import { getEventsForDate } from "@/services/dashboard";
+
 import { useCalendar } from "./Store";
 import { PickerDialog } from "@/components/PickerField";
 import { Month, Swipe } from "./Month";
 
-function EventLine({ event }: { event: Occurrence }) {
+function EventLine({ event, zone }: { event: Occurrence; zone: string }) {
   const { colors } = useTheme();
-  const { zone, open } = useCalendar();
+  const { open } = useCalendar();
   const { start, end, from, to } = fields(event, zone);
   const {
     value: { hour12 },
@@ -118,108 +121,122 @@ export default function Calendar() {
   const { value: settings } = useSettings();
   const google = useGoogle();
   const { pair } = useTogether();
-  const [source, selectSource] = useState("전체");
+  const { date, widgetTap } = useLocalSearchParams();
+  const { userId, open, range, categories, failure, retry, invalidate, zone: fallback } = useCalendar();
+  const preferred = usePreferredZone();
+  const zone = useMemo(() => {
+    try { return new Intl.DateTimeFormat("en", { timeZone: preferred || fallback }).resolvedOptions().timeZone; }
+    catch { return fallback; }
+  }, [preferred, fallback]);
+  const { mode, chooseMode, source, selectSource, display, configure, warning } =
+    useDisplay(userId, !!widgetTap);
+  const [options, showOptions] = useState(false);
+  const network = useNetworkState();
+  const offline = network.isConnected === false || network.isInternetReachable === false;
   const filter = source === "커플" && !pair ? "전체" : source;
   const includeDays = settings.days && ["전체", "D-Day"].includes(filter),
     includeTasks = settings.tasks && ["전체", "Task"].includes(filter);
   const { colors } = useTheme();
-  const { zone, userId, open, range, categories, failure, retry, invalidate } =
-    useCalendar();
-  const { date, widgetTap } = useLocalSearchParams();
   const [now, tick] = useState(() => new Date());
   const today = localClock(now, zone).date;
-  const hour = friendHour(now, usePreferredZone(), localClock(now, zone).hour);
+  const hour = friendHour(now, zone, localClock(now, zone).hour);
   const [selected, pick] = useState(validDay(date) ? date : today);
-  const filterKey = "days.sources." + userId;
+  const [previousToday, remember] = useState(today);
   useEffect(() => {
-    let active = true;
-    void AsyncStorage.getItem(filterKey)
-      .then((v) => {
-        if (active && v) selectSource(v);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [filterKey]);
-  const [mode, setMode] = useState<Mode>("month");
+    if (previousToday !== today) {
+      pick(day => day === previousToday ? today : day);
+      remember(today);
+    }
+  }, [previousToday, today]);
+  const top = useRef<FlatList<{ event: Occurrence; day: string; first: boolean }>>(null);
   const [jump, showJump] = useState(false);
-  const [items, setItems] = useState<Occurrence[]>([]);
-  const [error, fail] = useState(false);
+  const [snapshot, setSnapshot] = useState<{ key: string; rows: Occurrence[] }>();
+  const [error, fail] = useState("");
   const [loading, wait] = useState(true);
-  const pref = "days.calendar.mode." + userId;
   useEffect(() => {
-    let active = true;
-    AsyncStorage.getItem(pref)
-      .then((v) => {
-        if (active && v && Object.hasOwn(modes, v)) setMode(v as Mode);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [pref]);
-  useEffect(() => {
-    const timer = setInterval(() => tick(new Date()), 30000);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    function update(state: string) {
+      clearInterval(timer);
+      if (state === "active") {
+        tick(new Date());
+        timer = setInterval(() => tick(new Date()), 30000);
+      }
+    }
+    update(AppState.currentState ?? "active");
+    const listener = AppState.addEventListener("change", update);
+    return () => { listener.remove(); clearInterval(timer); };
   }, []);
   useEffect(() => {
-    if (validDay(date)) {
-      if (widgetTap) selectSource("전체");
-      pick(date);
-    }
+    if (validDay(date)) pick(date);
   }, [date, widgetTap]);
-  const days = useMemo(
-    () =>
-      mode === "week"
-        ? weekOf(selected, 0)
-        : mode === "day"
-          ? [selected]
-          : monthDays(selected),
-    [mode, selected],
-  );
-  const from = mode === "agenda" ? selected.slice(0, 8) + "01" : days[0],
-    to =
-      mode === "agenda"
-        ? advance(from, "month", 1)
-        : shiftDay(days[days.length - 1], 1);
+  const month = selected.slice(0, 7);
+  const days = useMemo(() => {
+    if (mode === "week") return weekOf(selected, display.start);
+    if (mode === "day") return [selected];
+    const grid = monthDays(selected, display.start);
+    return mode === "agenda" ? grid.filter(d => d.startsWith(month)) : grid;
+  }, [mode, selected, month, display.start]);
+  const visible = useMemo(() => mode === "month" && !display.adjacent
+    ? days.filter(d => d.startsWith(month)) : days, [mode, days, month, display.adjacent]);
+  const from = visible[0], to = shiftDay(visible[visible.length - 1], 1);
+  const key = JSON.stringify([userId, zone, from, to, google.state.connection?.id,
+    google.state.calendars.filter(c => c.selected).map(c => c.calendar_id)]);
   useEffect(() => {
-    if (!categories.length) return;
+    if (!categories.length) {
+      setSnapshot(undefined);
+      wait(!failure);
+      return;
+    }
     let active = true;
     wait(true);
-    fail(false);
-
-    range(from, to)
-      .then((rows) => {
-        if (active) setItems(rows);
-      })
-      .catch(() => {
-        if (active) fail(true);
-      })
-      .finally(() => {
+    fail("");
+    const timeout = setTimeout(() => {
+      active = false;
+      fail("응답 시간이 초과됐습니다.");
+      wait(false);
+    }, 20000);
+    const debounce = setTimeout(() => {
+      range(from, to, zone).then(rows => {
+        if (active) setSnapshot({ key, rows });
+      }).catch(e => {
+        if (!active) return;
+        const code = String(e?.code ?? e?.status ?? e?.message);
+        if (["PGRST301", "PGRST303", "401", "account"].includes(code)) {
+          setSnapshot(undefined);
+          fail("로그인이 만료되었습니다. 다시 로그인해 주세요.");
+        } else if (["42501", "403"].includes(code)) {
+          setSnapshot(undefined);
+          fail("캘린더 접근 권한을 확인해 주세요.");
+        } else fail(offline ? "네트워크 연결을 확인해 주세요." : "일정 조회에 실패했습니다.");
+      }).finally(() => {
+        clearTimeout(timeout);
         if (active) wait(false);
       });
-    return () => {
-      active = false;
-    };
-  }, [range, from, to, categories]);
-  const filtered = useMemo(
-    () => [
-      ...sourceFilter(items, filter),
+    }, 90);
+    return () => { active = false; clearTimeout(debounce); clearTimeout(timeout); };
+  }, [range, from, to, categories, zone, key, failure, offline]);
+  const filtered = useMemo(() => {
+    const denied = ["permission", "missing", "reauth", "session", "revoke"].includes(google.error);
+    const rows = snapshot?.key === key ? snapshot.rows.filter(row =>
+      row && (!row.google || (!denied && google.state.connection &&
+        google.state.calendars.some(c => c.selected && c.calendar_id === row.google?.calendar &&
+          !["permission", "missing", "reauth"].includes(c.problem ?? "")))) &&
+      (row.google || !row.categoryId || categories.some(c => c.id === row.categoryId))) : [];
+    return [
+      ...sourceFilter(denied ? rows.map(r => r.linked ? { ...r, linked: false } : r) : rows, filter),
       ...(pair && ["전체", "커플"].includes(filter)
-        ? togetherEvents(pair, from, to, zone, true)
-        : []),
-    ],
-    [items, filter, pair, from, to, zone],
-  );
-  const byDay = useMemo(
-    () =>
-      Object.fromEntries(
-        days.map((d) => [d, getEventsForDate(filtered, d, zone)]),
-      ),
-    [days, filtered, zone],
-  );
-  const move = (step: number) => pick((value) => advance(value, mode, step));
+        ? togetherEvents(pair, from, to, zone, true) : []),
+    ];
+  }, [snapshot, key, categories, filter, pair, from, to, zone, google.error, google.state]);
+  const { byDay, invalid } = useMemo(() => indexEvents(filtered, visible, zone),
+    [filtered, visible, zone]);
+  const list = useMemo(() => (mode === "agenda" ? days : [selected]).flatMap(day =>
+    (byDay[day] ?? []).map((event, i) => ({ event, day, first: i === 0 }))),
+    [days, selected, byDay, mode]);
+  const move = (step: number) => pick(value => {
+    const next = advance(value, mode, step);
+    return validDay(next) && next >= "0001-01-01" ? next : value;
+  });
   const dd = useDays();
   const special = useMemo(
     () => calendarDays(includeDays ? (dd.items ?? []) : [], from, to),
@@ -237,13 +254,17 @@ export default function Calendar() {
     () => new Set(visibleTasks?.map((r) => r.due_date!)),
     [visibleTasks],
   );
-  const grid = { selected, days, pick, byDay, today, special, taskDays };
+  const grid = { selected, days, pick, byDay, today, special, taskDays,
+    display: mode === "month" ? display : { ...display, adjacent: true },
+    reveal: (day: string) => { pick(day); chooseMode("day"); },
+  };
   const header = (
     <View style={{ gap: 12 }}>
-      <Row>
+      <Row style={{ flexWrap: "wrap" }}>
         <AppText variant="h1" accessibilityRole="header" style={{ flex: 1 }}>
           Calendar
         </AppText>
+        <AppIconButton icon="sliders" label="표시 설정" onPress={() => showOptions(v => !v)} />
         <AppIconButton
           icon="chevron-left"
           label="이전 기간"
@@ -277,7 +298,9 @@ export default function Calendar() {
           label="연월 선택"
           zone={zone}
           value={selected}
-          update={pick}
+          update={value => {
+            if (validDay(value)) pick(day => selectMonth(day, Number(value.slice(0, 4)), Number(value.slice(5, 7))));
+          }}
           cancel={() => showJump(false)}
         />
       )}
@@ -287,13 +310,41 @@ export default function Calendar() {
             key={m}
             label={modes[m]}
             selected={m === mode}
-            onPress={() => {
-              setMode(m);
-              void AsyncStorage.setItem(pref, m).catch(() => {});
-            }}
+            onPress={() => chooseMode(m)}
           />
         ))}
       </Row>
+      {warning ? <AppText>{warning}</AppText> : null}
+      {options && (
+        <View style={{ gap: 8 }}>
+          <AppText>시작 보기</AppText>
+          <Row style={{ flexWrap: "wrap" }}>
+            <AppChip label="마지막 보기" selected={display.initial === "last"}
+              onPress={() => configure({ initial: "last" })} />
+            {(Object.keys(modes) as Mode[]).map(m => (
+              <AppChip key={m} label={modes[m]} selected={display.initial === m}
+                onPress={() => configure({ initial: m })} />
+            ))}
+          </Row>
+          <Row style={{ flexWrap: "wrap" }}>
+            {([0, 1] as const).map(start => (
+              <AppChip key={start} label={start ? "월요일 시작" : "일요일 시작"}
+                selected={display.start === start} onPress={() => configure({ start })} />
+            ))}
+            <AppChip label="인접 월 표시" selected={display.adjacent}
+              onPress={() => configure({ adjacent: !display.adjacent })} />
+            <AppChip label="글자 대비 높이기" selected={display.contrast}
+              onPress={() => configure({ contrast: !display.contrast })} />
+          </Row>
+          <AppText>월간 일정 간격</AppText>
+          <Row style={{ flexWrap: "wrap" }}>
+            {(Object.keys(density) as (keyof typeof density)[]).map(spacing => (
+              <AppChip key={spacing} label={density[spacing]} selected={display.spacing === spacing}
+                onPress={() => configure({ spacing })} />
+            ))}
+          </Row>
+        </View>
+      )}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -312,10 +363,7 @@ export default function Calendar() {
             accessibilityState={{ selected: filter === x }}
             accessibilityLabel={x === "DAYS" ? "개인" : x}
             key={x}
-            onPress={() => {
-              selectSource(x);
-              void AsyncStorage.setItem(filterKey, x).catch(() => {});
-            }}
+            onPress={() => selectSource(x)}
             style={{
               minHeight: 48,
               minWidth: 48,
@@ -421,13 +469,15 @@ export default function Calendar() {
             ))}
         </>
       )}
+      {offline && <AppText>오프라인 · 일정이 최신 상태가 아닐 수 있습니다.</AppText>}
+      {invalid > 0 && <AppText>날짜 또는 필수 정보가 잘못된 일정 {invalid}개를 제외했습니다.</AppText>}
       {failure || error ? (
         <AppButton
-          label="불러오기 실패 · 다시 시도"
+          label={(error || "캘린더 불러오기 실패") + " · 다시 시도"}
           onPress={failure ? retry : invalidate}
         />
       ) : loading ? (
-        <AppSkeleton />
+        snapshot?.key === key ? <AppText>일정 갱신 중…</AppText> : <AppSkeleton />
       ) : null}
     </View>
   );
@@ -440,6 +490,7 @@ export default function Calendar() {
         style={{ flex: 1, width: "100%", alignSelf: "center", maxWidth: 900 }}
       >
         <FlatList
+          ref={top}
           style={{ flex: 1 }}
           contentContainerStyle={{
             padding: 16,
@@ -447,17 +498,29 @@ export default function Calendar() {
           }}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}
-          data={
-            mode === "agenda"
-              ? [...filtered].sort((a, b) =>
-                  a.startsAt.localeCompare(b.startsAt),
-                )
-              : byDay[selected]
-          }
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <EventLine event={item} />}
+          data={list}
+          keyExtractor={({ day, event }) => day + "/" + event.id}
+          renderItem={({ item }) => (
+            <>
+              {mode === "agenda" && item.first && (
+                <Pressable accessibilityRole="button" onPress={() => pick(item.day)}
+                  style={{ minHeight: 48, justifyContent: "center" }}>
+                  <SectionHeader>{dateLabel(item.day, true)}</SectionHeader>
+                </Pressable>
+              )}
+              <EventLine event={item.event} zone={zone} />
+            </>
+          )}
+          ListFooterComponent={mode === "week" || mode === "day" ? (
+            <Timeline {...grid} now={now} zone={zone} />
+          ) : mode === "agenda" && !loading && !failure && !error ? (
+            <AppButton label="다음 달 일정 보기" onPress={() => {
+              top.current?.scrollToOffset({ offset: 0, animated: false });
+              move(1);
+            }} />
+          ) : undefined}
           ListEmptyComponent={
-            !loading &&
+            !offline && !loading &&
             !error &&
             !failure &&
             (!includeDays || dd.items) &&
@@ -480,7 +543,7 @@ export default function Calendar() {
         <AppFab
           label="일정 추가"
           right={20}
-          onPress={() => open({ date: selected })}
+          onPress={() => open({ date: selected, zone })}
         />
       </View>
     </SafeAreaView>

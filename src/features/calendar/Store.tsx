@@ -12,11 +12,12 @@ import {
 } from "react";
 import { AppState } from "react-native";
 import { useSession } from "../auth/Session";
-import { localClock } from "@/utils/dates";
+import { localClock, shiftDay } from "@/utils/dates";
 import {
   remoteRepository,
   previewRepository,
 } from "@/services/calendar/repository";
+import { eventDays } from "@/services/dashboard";
 import { expand } from "@/services/calendar/expand";
 import type { Occurrence, CalendarRepository } from "@/services/calendar/types";
 import type { EventCategory } from "@/types/domain";
@@ -26,6 +27,7 @@ import { EventDialog } from "./EventDialog";
 export type Selection = {
   date: string;
   hour?: number;
+  zone?: string;
   couple?: string;
   event?: Occurrence;
 };
@@ -62,18 +64,23 @@ function useStore(userId: string, preview: boolean) {
   const [attempt, retry] = useState(0);
   useEffect(() => {
     let active = true;
+    const timer = setTimeout(() => {
+      if (active) { active = false; fail(true); }
+    }, 20000);
     repository
       .categories()
       .then((rows) => {
         if (active) {
+          if (!rows?.length) throw Error("categories");
           setCategories(rows);
           fail(false);
         }
       })
       .catch(() => {
         if (active) fail(true);
-      });
+      }).finally(() => clearTimeout(timer));
     return () => {
+      clearTimeout(timer);
       active = false;
     };
   }, [repository, attempt]);
@@ -96,16 +103,20 @@ function useStore(userId: string, preview: boolean) {
   };
   const range = useMemo(() => {
     const cache = new Map<string, Promise<Occurrence[]>>();
-    return (from: string, to: string) => {
+    return (from: string, to: string, viewZone: string = zone) => {
       if (!categories.length) return Promise.reject(Error("categories"));
-      const key = from + "/" + to;
+      const key = viewZone + "/" + from + "/" + to;
       const hit = cache.get(key);
       if (hit) return hit;
       const job = Promise.all([
-        repository.range(from, to, zone),
-        googleRange(from, to),
+        repository.range(from, to, viewZone),
+        viewZone === zone ? googleRange(from, to)
+          : googleRange(shiftDay(from, -1), shiftDay(to, 1)),
       ]).then(([items, remote]) =>
-        merge(expand(items, categories, from, to, zone), remote, links),
+        merge(expand(items, categories, from, to, viewZone), viewZone === zone ? remote : remote.filter(row => {
+          const span = row && eventDays(row, viewZone);
+          return span && span.first < to && span.last >= from;
+        }), links),
       );
       cache.set(key, job);
       job.catch(() => cache.delete(key));

@@ -1,5 +1,10 @@
 {
   "build": {
+    "store": {
+      "distribution": "store",
+      "environment": "production",
+      "android": { "buildType": "app-bundle" }
+    },
     "preview": {
       "distribution": "internal",
       "environment": "preview",

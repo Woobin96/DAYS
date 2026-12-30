@@ -91,7 +91,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
     saved?.scope ??
       (event?.master.rule || event?.google?.series ? "one" : "all"),
   );
-  const [form, set] = useState(() => saved?.form ?? draft(date, zone, hour));
+  const [form, set] = useState(() => saved?.form ?? draft(date, selection.zone ?? zone, hour));
   const [id] = useState(() => saved?.id ?? randomUUID());
   const [dest, saveTo] = useState(
     () =>
@@ -228,7 +228,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
     }
     choose(option);
     const source = option === "all" && !copy ? event.master : event;
-    const v = draft(date, zone, hour, source);
+    const v = draft(date, selection.zone ?? zone, hour, source);
     if (option !== "all" || copy) {
       v.color = event.override ? event.color : event.master.color;
       const rule = readRule(event.master.rule, event.zone);
