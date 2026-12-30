@@ -7,19 +7,26 @@ permissions:
   contents: read
 jobs:
   reference:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Verify published reference without importing any signing keys
         env:
           GH_TOKEN: ${{ github.token }}
+          HAS_GOOGLE_FILE: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
           HAS_EAS: ${{ secrets.EXPO_TOKEN != '' }}
         run: |
           set -euo pipefail
           echo "EAS authentication configured for CI: $HAS_EAS"
+          echo "Firebase file configured for CI: $HAS_GOOGLE_FILE"
           git --version
           java -version
-          adb version
+          adb version || echo "ADB not on PATH; checking Android SDK"
+          if [[ ! -d "${ANDROID_HOME:-/nonexistent}/build-tools" ]]; then
+            echo "::error::Android SDK build tools missing"
+            exit 1
+          fi
+          "$ANDROID_HOME/platform-tools/adb" version
           ls "$ANDROID_HOME/build-tools"
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           gh release download v0.1.8 --repo "$GITHUB_REPOSITORY" --pattern 'DAYS-0.1.8-day-split-arm64.apk' --output "$RUNNER_TEMP/reference.apk"
