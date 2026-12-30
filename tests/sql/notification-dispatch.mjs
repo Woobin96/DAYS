@@ -13,6 +13,7 @@ registerHooks({
     return next(name, ctx);
   },
 });
+let failHistory = true;
 let routine = false,
   routineReads = 0;
 let together = false,
@@ -136,6 +137,8 @@ globalThis.fetch = async (input, init) => {
       ]);
     case "notification_history":
       if (url.searchParams.has("occurrence_key")) return json([]);
+      if (failHistory && request.method === "GET")
+        return json({ code: "42501", message: "private" }, { status: 403 });
       return json({ id: "history", read_at: null });
     case "notification_devices":
       if (request.method === "GET")
@@ -168,15 +171,19 @@ globalThis.fetch = async (input, init) => {
   throw Error("unexpected request");
 };
 await import("../../supabase/functions/notifications/index.ts");
-async function tick() {
+async function tick(expected = 200) {
   const response = await run(
     new Request("https://mock.invalid", {
       method: "POST",
       headers: { authorization: "Bearer test" },
     }),
   );
-  assert.equal(response.status, 200);
+  assert.equal(response.status, expected);
+  if (expected === 500) assert.deepEqual(await response.json(), { errors: 1 });
 }
+await tick(500);
+assert.equal(packets.length, 0);
+failHistory = false;
 await tick();
 assert.equal(packets.length, 1);
 assert.equal(packets[0].title, "주간 회의");
