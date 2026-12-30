@@ -33,3 +33,39 @@ jobs:
           echo "91ed2b6c24bd330ff0c0771c71a3010224edc032b4fc3b358e3f98403201d9b8  $RUNNER_TEMP/reference.apk" | sha256sum -c -
           "$tools/aapt" dump badging "$RUNNER_TEMP/reference.apk" | grep '^package:'
           "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/reference.apk" | grep 'certificate SHA-256 digest:'
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Generate Android project in throwaway checkout
+        run: |
+          set -euo pipefail
+          npm ci
+          npx --no-install expo prebuild --platform android --no-install
+      - name: Assemble ARM64 without signing or distributing
+        working-directory: android
+        env:
+          NODE_ENV: production
+        run: |
+          set -euo pipefail
+          # Never allow the Expo template's debug signer on the release variant.
+          sed -i '/^[[:space:]]*signingConfig signingConfigs.debug[[:space:]]*$/d' app/build.gradle
+          if grep -Eq '^[[:space:]]*signingConfig[[:space:]=]' app/build.gradle; then
+            echo "::error::Unrecognized signing configuration"
+            exit 1
+          fi
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=3 --console=plain
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$apk" | grep "^package: name='com.woobin96.days' versionCode='15' versionName='0.2.4'"
+          stat -c 'Unsigned build check only (%s bytes). Not an installable artifact.' "$apk"
