@@ -1,8 +1,9 @@
 name: DAYS Android signing preflight
 on:
+  workflow_dispatch:
   push:
     branches: [fix/days-full-qa]
-    paths: ['.github/workflows/days-apk-check.yml']
+    paths: ['.github/workflows/days-apk-check.yml', 'docs/qa/Build-DaysApk.ps1']
 permissions:
   contents: read
 jobs:
@@ -33,7 +34,18 @@ jobs:
           echo "91ed2b6c24bd330ff0c0771c71a3010224edc032b4fc3b358e3f98403201d9b8  $RUNNER_TEMP/reference.apk" | sha256sum -c -
           "$tools/aapt" dump badging "$RUNNER_TEMP/reference.apk" | grep '^package:'
           "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/reference.apk" | grep 'certificate SHA-256 digest:'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate read-only PowerShell inspection on the reference APK
+        shell: pwsh
+        run: |
+          $apk = ./docs/qa/Build-DaysApk.ps1 -InspectApk "$env:RUNNER_TEMP/reference.apk"
+          if ($apk.Code -ne 9 -or $apk.Version -ne '0.1.8' -or $apk.CertificateSHA256 -ne '06527fc953659a0c236849d0cac77b6244c130724f1b229d6c58caca6b8257e0') {
+            throw 'Published APK did not match the expected metadata and signer'
+          }
   native:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
