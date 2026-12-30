@@ -17,6 +17,7 @@ const os =
     ? null
     : (require("expo-notifications") as typeof import("expo-notifications"));
 let lastRegistration = "";
+let accountGeneration = 0;
 let active = "",
   tail = Promise.resolve();
 export function serialize(fn: () => Promise<void>) {
@@ -43,6 +44,7 @@ os?.setNotificationHandler({
 });
 export function activate(uid: string) {
   if (uid !== active) {
+    accountGeneration++;
     lastRegistration = "";
     presentation = undefined;
     evidence = undefined;
@@ -270,7 +272,8 @@ export function listen(
       active &&
       data?.user_id === active &&
       data.test === "remote" &&
-      typeof data.probe === "string"
+      typeof data.probe === "string" &&
+      !(evidence?.id === data.probe && evidence.stage === "opened")
     )
       evidence = { uid: active, id: data.probe, stage: "received" };
     refresh();
@@ -294,9 +297,12 @@ export async function reconcile(
   badge: number,
 ) {
   if (!os || user_id !== active) return;
+  const generation = accountGeneration;
+  const stale = () => generation !== accountGeneration;
+  const cutoff = Date.now() + 500;
   const next = new Map(
     rows
-      .filter((n) => Date.parse(n.scheduled_at) > Date.now() + 500)
+      .filter((n) => Date.parse(n.scheduled_at) > cutoff)
       .slice(0, 60)
       .map((n) => {
         const data = { ...n, user_id, channel: channel(p) };
@@ -304,6 +310,7 @@ export async function reconcile(
       }),
   );
   for (const old of await os.getAllScheduledNotificationsAsync()) {
+    if (stale()) return;
     const key = old.content.data?.key;
     if (typeof key === "string" && next.delete(key)) continue;
     await os.cancelScheduledNotificationAsync(old.identifier);
@@ -311,11 +318,11 @@ export async function reconcile(
   // Expo Android BadgeHelper calls NotificationManager.cancelAll() on zero.
   // Routine feed refresh must not dismiss the user's system notifications.
   const count = p.enabled && p.badge ? badge : 0;
-  if (active === user_id && (Platform.OS !== "android" || count > 0))
+  if (!stale() && (Platform.OS !== "android" || count > 0))
     await os.setBadgeCountAsync(count).catch(() => false);
   for (const [key, n] of next) {
-    if (user_id !== active) return;
-    await os.scheduleNotificationAsync({
+    if (stale()) return;
+    const identifier = await os.scheduleNotificationAsync({
       content: {
         title: n.title,
         body: n.detail,
@@ -329,5 +336,10 @@ export async function reconcile(
         channelId: channel(p),
       },
     });
+    // A native schedule may finish after logout. Remove only our own request.
+    if (stale()) {
+      await os.cancelScheduledNotificationAsync(identifier);
+      return;
+    }
   }
 }
