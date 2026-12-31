@@ -33,7 +33,8 @@
 | npx.cmd expo export --platform android | P Hermes 번들, intro-d.png 포함 |
 | npx.cmd expo export --platform ios | P Hermes 번들 |
 | GIF 메타데이터와 대표 프레임 확인 | P 150프레임 합계 3000ms |
-| EAS, 네이티브 설치, 기기 재생 및 60FPS | N/T |
+| EAS Cloud Android preview, APK v2 서명·콘텐츠 다이제스트 | P |
+| 네이티브 설치, 기기 재생 및 60FPS | N/T |
 
 P는 해당 열에서 실행한 검사만 통과, F는 실패, N/A는 적용 대상 아님, N/T는 미실행이다. 물리 기기에서 확인하지 않은 항목은 전부 N/T다.
 
@@ -52,4 +53,12 @@ P는 해당 열에서 실행한 검사만 통과, F는 실패, N/A는 적용 대
 | FSM-015 | N/T | N/T 언마운트 후 구독·리소스 정리 |
 | FSM-016~017 | P 종료 중복 방지와 SVG 좌표 | N/T 스택 유지와 최종 렌더링 일치 |
 
-네이티브 스플래시 확인에는 새 빌드가 필요하다. 사용자 승인 후 기존 EAS Cloud preview에서 `npx.cmd eas-cli build --platform android --profile preview`를 실행하고 내려받은 파일명을 `0.2.6_days.apk`로 지정한다. Android versionCode 17, iOS buildNumber 16은 저장소 기준으로 증가시켰으며 원격 사용 이력은 확인하지 않았다.
+## Android preview 빌드 결과
+
+사용자 승인 후 `npx.cmd eas-cli build --platform android --profile preview` 실행. [EAS 빌드](https://expo.dev/accounts/qwesadasd/projects/days/builds/d5221875-55b1-43f1-8e09-90766237a7c1)가 커밋 `e47fd2d3a0483e35f7bfd8fbff1a0c90bf0d9715`에서 완료됐다. iOS는 Metro만 실행했다.
+
+- `0.2.6_days.apk` · 106,743,381바이트 · com.woobin96.days · 0.2.6 (17)
+- 파일 SHA-256 `3100741c5eb961ae01f66a293a9a24df4875fb74e2e1a7a0fd92c085c6690597`
+- 인증서 SHA-256 `6e62e346015c975da3c126a286c64d50e494ba56b08c2404a248e5de0235de9b`
+- 로컬에서 ZIP CRC, 바이너리 매니페스트, JS 번들 포함, APK v2 서명과 콘텐츠 다이제스트를 확인했다. Android SDK 및 apksigner는 사용하지 않았다.
+- 직전 EAS preview 0.2.4 (15) 빌드 `5b3b7afe-b180-4bae-869d-36264dd1bde8`의 APK와 동일 인증서다. 저장소의 0.1.8 공개 배포본 인증서와는 다르다. 설치된 앱의 서명이 다르면 업데이트를 중지하고 기존 앱과 데이터를 유지한다. 실제 기기 업데이트 검증은 N/T다.
