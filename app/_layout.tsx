@@ -1,7 +1,8 @@
 import "react-native-reanimated";
-import { useEffect } from "react";
-import { AppState, Platform } from "react-native";
-import { usePathname } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { AppState, Platform, View } from "react-native";
+import { useNavigationContainerRef, usePathname } from "expo-router";
+import { DaysIntroAnimation, type Startup } from "@/features/intro/DaysIntroAnimation";
 import {
   permission,
   activate,
@@ -16,10 +17,31 @@ import { ThemeProvider, useTheme } from "@/theme";
 import { SessionProvider, useSession } from "@/features/auth/Session";
 import { AppText } from "@/components";
 import { SafeAreaView } from "react-native-safe-area-context";
-function Gate() {
+function Gate({ report }: { report?: (value: Startup) => void }) {
   const { state, preview } = useSession();
   const { colors } = useTheme();
   const path = usePathname();
+  const navigation = useNavigationContainerRef();
+  useEffect(() => {
+    if (!report) return;
+    // Router owns the URL and any private parameters. Wait out the redirect route.
+    const pendingDeepLink = path === "/notification";
+    report("routing");
+    let frame = 0;
+    function check() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (navigation.isReady() && !pendingDeepLink) report?.("ready");
+      });
+    }
+    const unsubscribe = navigation.addListener("state", check);
+    check();
+    return () => {
+      unsubscribe();
+      cancelAnimationFrame(frame);
+      report("routing");
+    };
+  }, [navigation, path, report]);
   const callback = path.startsWith("/auth/") || path === "/notification";
   const uid = state.account?.id;
   useEffect(() => {
@@ -101,13 +123,21 @@ function Gate() {
   );
 }
 export default function Root() {
+  const [startup, report] = useState<Startup>("loading");
+  const [visible, show] = useState(Platform.OS !== "web");
+  const finish = useCallback(() => show(false), []);
+  const failed = useCallback(() => report("error"), []);
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <SessionProvider>
-          <Gate />
-        </SessionProvider>
-      </ThemeProvider>
+      <View style={{ flex: 1 }} accessibilityElementsHidden={visible}
+        importantForAccessibility={visible ? "no-hide-descendants" : "auto"}>
+        <ThemeProvider>
+          <SessionProvider onStartupError={visible ? failed : undefined}>
+            <Gate report={visible ? report : undefined} />
+          </SessionProvider>
+        </ThemeProvider>
+      </View>
+      {visible && <DaysIntroAnimation startup={startup} finish={finish} />}
     </SafeAreaProvider>
   );
 }

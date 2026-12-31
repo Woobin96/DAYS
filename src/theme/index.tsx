@@ -10,12 +10,10 @@ import { useColorScheme, View, Text } from "react-native";
 import brand from "@/constants/brand.json";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFonts } from "expo-font";
-import * as Splash from "expo-splash-screen";
 import Feather from "@expo/vector-icons/Feather";
 import { dark, light } from "./tokens";
 import { parseMode, type Mode } from "@/storage/preferences";
 import { StatusBar } from "expo-status-bar";
-void Splash.preventAutoHideAsync().catch(() => {});
 const key = "days.theme";
 const Theme = createContext<{
   colors: typeof dark;
@@ -57,7 +55,6 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   if (!mode || (!fonts && !error && !fallback))
     return (
       <View
-        onLayout={() => Splash.hide()}
         style={{
           flex: 1,
           backgroundColor: dark.background,
@@ -84,7 +81,6 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     <Theme.Provider value={{ mode, setMode, colors, fonts }}>
       <View
         style={{ flex: 1, backgroundColor: colors.background }}
-        onLayout={() => Splash.hide()}
       >
         <StatusBar style={night ? "light" : "dark"} />
         {children}

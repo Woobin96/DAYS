@@ -63,8 +63,11 @@ function Brand() {
     </View>
   );
 }
-export function SessionProvider({ children }: PropsWithChildren) {
+export function SessionProvider({ children, onStartupError }: PropsWithChildren<{ onStartupError?: () => void }>) {
   const [state, set] = useState<State>({ status: "INITIALIZING" });
+  useEffect(() => {
+    if (state.status === "ERROR") onStartupError?.();
+  }, [state.status, onStartupError]);
   const [preview, showPreview] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState("");
   const generation = useRef(0);

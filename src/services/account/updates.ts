@@ -1,5 +1,10 @@
 export const updates = [
   {
+    version: "0.2.6",
+    title: "DAYS 시작 화면",
+    notes: ["앱을 새로 열면 D가 돌아서고 점이 세 번 튀어 로고를 완성해요."],
+  },
+  {
     version: "0.2.5",
     title: "날짜와 시간 선택",
     notes: [
