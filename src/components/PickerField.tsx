@@ -1,302 +1,206 @@
 import Feather from "@expo/vector-icons/Feather";
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Keyboard,
-  Modal,
-  Pressable,
-  View,
-  ScrollView,
-  Platform,
+  Keyboard, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions,
 } from "react-native";
-import { Picker } from "@react-native-picker/picker";
-import { Temporal } from "@js-temporal/polyfill";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText, AppButton, AppIconButton, Row } from "@/components";
 import { useTheme } from "@/theme";
-import { weekdayColor } from "@/services/calendar/dates";
-import { localClock, weekdays } from "@/utils/dates";
+import { useSettings } from "@/features/account/Settings";
+import { formatClock } from "@/services/account/settings";
+import { localClock } from "@/utils/dates";
 import {
-  initialSelection,
-  pickerLabel,
-  selectMonth,
-  type PickerMode,
+  allowedDay, initialSelection, pickerLabel, rangeError, type PickerMode,
 } from "@/utils/picker";
 import brand from "@/constants/brand.json";
+import { DaysDatePicker } from "./picker/DaysDatePicker";
+import { DaysTimePicker } from "./picker/DaysTimePicker";
 
-function Wheel({
-  label,
-  value,
-  min = 0,
-  count,
-  select,
-}: {
-  label: string;
-  value: number;
-  min?: number;
-  count: number;
-  select: (n: number) => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Picker
-      accessibilityLabel={label}
-      selectedValue={String(value)}
-      onValueChange={(n) => select(Number(n))}
-      dropdownIconColor={colors.text}
-      style={{
-        flex: 1,
-        color: colors.text,
-        backgroundColor: colors.secondary,
-        ...(Platform.OS === "web" && {
-          borderRadius: 12,
-          borderWidth: 0,
-          paddingHorizontal: 12,
-          fontSize: 16,
-        }),
-        minHeight: Platform.OS === "ios" ? 216 : 52,
-      }}
-      itemStyle={{ color: colors.text, fontSize: 18 }}
-    >
-      {Array.from({ length: count }, (_, i) => i + min).map((n) => (
-        <Picker.Item
-          key={n}
-          label={String(n).padStart(2, "0") + label}
-          value={String(n)}
-        />
-      ))}
-    </Picker>
-  );
-}
-function CalendarGrid({
-  day,
-  select,
-  today,
-  monthOnly,
-}: {
-  day: string;
-  select: (s: string) => void;
-  today: string;
-  monthOnly: boolean;
-}) {
-  const { colors } = useTheme();
-  const d = Temporal.PlainDate.from(day);
-  const month = day.slice(0, 7);
-  const start = Math.max(1, Math.min(d.year - 100, 9799));
-  const first = d.with({ day: 1 });
-  const offset = first.dayOfWeek % 7;
-  const days = Array.from(
-    { length: Math.ceil((offset + d.daysInMonth) / 7) * 7 },
-    (_, i) => first.add({ days: i - offset }).toString(),
-  );
-  return (
-    <>
-      <Row>
-        <AppIconButton
-          icon="chevron-left"
-          label="이전 달"
-          onPress={
-            month === "0001-01"
-              ? undefined
-              : () => select(d.subtract({ months: 1 }).toString())
-          }
-        />
-        <AppText variant="h3" style={{ flex: 1, textAlign: "center" }}>
-          {d.year}년 {d.month}월
-        </AppText>
-        <AppIconButton
-          icon="chevron-right"
-          label="다음 달"
-          onPress={
-            month === "9999-12"
-              ? undefined
-              : () => select(d.add({ months: 1 }).toString())
-          }
-        />
-      </Row>
-      <Row>
-        <Wheel
-          label="년"
-          min={start}
-          count={201}
-          value={d.year}
-          select={(year) => select(selectMonth(day, year, d.month))}
-        />
-        <Wheel
-          label="월"
-          min={1}
-          count={12}
-          value={d.month}
-          select={(m) => select(selectMonth(day, d.year, m))}
-        />
-      </Row>
-      {!monthOnly && (
-        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-          {weekdays.map((w, i) => (
-            <AppText
-              key={w}
-              style={{
-                width: "14.2857%",
-                textAlign: "center",
-                color: colors[weekdayColor(days[i])],
-              }}
-            >
-              {w}
-            </AppText>
-          ))}
-          {days.map((s) => (
-            <Pressable
-              key={s}
-              accessibilityRole="button"
-              accessibilityLabel={s}
-              disabled={s.length !== 10 || s < "0001-01-01"}
-              accessibilityState={{ selected: s === day }}
-              onPress={() => select(s)}
-              style={{
-                width: "14.2857%",
-                minHeight: 48,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <View
-                style={{
-                  minWidth: 32,
-                  minHeight: 32,
-                  padding: 3,
-                  justifyContent: "center",
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: s === today ? colors.primary : "transparent",
-                  backgroundColor: s === day ? colors.primary : "transparent",
-                }}
-              >
-                <AppText
-                  style={{
-                    textAlign: "center",
-                    color:
-                      s === day
-                        ? colors.onPrimary
-                        : s.startsWith(month)
-                          ? colors[weekdayColor(s)]
-                          : colors.muted,
-                  }}
-                >
-                  {s.length === 10 && s >= "0001-01-01"
-                    ? Number(s.slice(-2))
-                    : ""}
-                </AppText>
-              </View>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      <AppButton
-        label={monthOnly ? "이번 달" : "오늘"}
-        onPress={() => select(monthOnly ? today.slice(0, 7) + "-01" : today)}
-      />
-    </>
-  );
-}
+type Range = {
+  start: string;
+  end: string;
+  side: "start" | "end";
+  optional?: boolean;
+  suggestEnd?: (start: string) => string;
+  commit: (start: string, end: string, editedEnd: boolean) => void;
+};
+
 type Props = {
   label: string;
   value: string;
   update: (value: string) => void;
   zone?: string;
+  min?: string;
+  max?: string;
+  range?: Range;
+  validate?: (value: string) => string;
 };
 
-export function PickerDialog({
-  label,
-  value,
-  update,
-  zone = brand.zone,
-  mode,
-  cancel,
-}: Props & {
-  mode: PickerMode;
+function DaysPickerModal({ label, summary, children, cancel, confirm, error, waiting }: {
+  label: string;
+  summary: string;
+  children: ReactNode;
   cancel: () => void;
+  confirm: () => void;
+  error: string;
+  waiting: boolean;
 }) {
   const { colors } = useTheme();
-  const today = localClock(new Date(), zone).date;
-  const [pending, set] = useState(() => initialSelection(mode, value, today));
-  const time = mode === "time";
-  const [h, min] = time ? pending.split(":").map(Number) : [0, 0];
+  const { width, height } = useWindowDimensions();
+  const compact = width < 360 || height < 560;
+  const pad = compact ? 10 : 18;
   return (
-    // Web routes Escape to the parent until a modal animation finishes.
-    <Modal
-      transparent
-      visible
-      animationType={Platform.OS === "web" ? "none" : "fade"}
-      onRequestClose={cancel}
-    >
-      <SafeAreaView
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          backgroundColor: colors.background + "bb",
-        }}
-      >
-        <ScrollView
-          style={{
-            maxHeight: "96%",
-            width: "100%",
-            maxWidth: 470,
-            alignSelf: "center",
-            flexGrow: 0,
-            backgroundColor: colors.surface,
-            borderRadius: 20,
-          }}
-          contentContainerStyle={{ padding: 16, gap: 12 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <AppText variant="h2" accessibilityRole="header">
-            {label}
-          </AppText>
-          {time ? (
+    <Modal transparent visible animationType={Platform.OS === "web" ? "none" : "fade"}
+      supportedOrientations={["portrait", "portrait-upside-down", "landscape-left", "landscape-right"]}
+      onRequestClose={cancel}>
+      <SafeAreaView style={{
+        flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#090D1699",
+      }}>
+        <Pressable accessible={false} onPress={cancel} style={{
+          position: "absolute", left: 0, right: 0, top: 0, bottom: 0,
+        }} />
+        <View accessibilityViewIsModal style={{
+          maxHeight: "96%", width: "96%", maxWidth: 440, backgroundColor: colors.surface,
+          borderRadius: 24, overflow: "hidden", flexShrink: 1,
+        }}>
+          <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{ padding: pad, gap: 12 }}>
+            <View style={{ gap: 4 }}>
+              <AppText variant="body" accessibilityRole="header" style={{ color: colors.muted }}>
+                {label}
+              </AppText>
+              <AppText variant={compact ? "h3" : "h2"} accessibilityLiveRegion="polite"
+                style={{ color: colors.primary }}>{summary}</AppText>
+            </View>
+            {children}
+          </ScrollView>
+          <View style={{ borderTopWidth: 1, borderColor: colors.border, padding: pad, gap: 6 }}>
+            {!!error && <AppText accessibilityRole="alert" style={{ color: colors.error }}>{error}</AppText>}
             <Row>
-              <Wheel
-                label="시"
-                value={h}
-                count={24}
-                select={(n) =>
-                  set(String(n).padStart(2, "0") + pending.slice(2))
-                }
-              />
-              <Wheel
-                label="분"
-                value={min}
-                count={60}
-                select={(n) =>
-                  set(pending.slice(0, 3) + String(n).padStart(2, "0"))
-                }
-              />
+              <Pressable accessibilityRole="button" onPress={cancel}
+                style={{ flex: 1, alignItems: "center", justifyContent: "center", minHeight: 52 }}>
+                <AppText variant="large">취소</AppText>
+              </Pressable>
+              <View style={{ flex: 2 }}>
+                <AppButton label="선택" onPress={waiting || error ? undefined : confirm} />
+              </View>
             </Row>
-          ) : (
-            <CalendarGrid
-              day={pending}
-              select={set}
-              today={today}
-              monthOnly={mode === "month"}
-            />
-          )}
-          <Row>
-            <View style={{ flex: 1 }}>
-              <AppButton label="취소" onPress={cancel} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppButton
-                label="확인"
-                onPress={() => {
-                  update(pending);
-                  cancel();
-                }}
-              />
-            </View>
-          </Row>
-        </ScrollView>
+          </View>
+        </View>
       </SafeAreaView>
     </Modal>
   );
 }
+
+function DaysDateRangePicker({ start, end, editing, switchTo, optional, clear }: {
+  start: string;
+  end: string;
+  editing: Range["side"];
+  switchTo: (side: Range["side"]) => void;
+  optional?: boolean;
+  clear: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Row style={{ gap: 6 }}>
+      {(["start", "end"] as const).map((side) => {
+        const selected = editing === side;
+        return (
+          <Pressable key={side} accessibilityRole="button" accessibilityState={{ selected }}
+            onPress={() => switchTo(side)}
+            style={{
+              flex: 1, padding: 8, gap: 2, minHeight: 52, borderRadius: 12, borderWidth: 1,
+              borderColor: selected ? colors.primary : colors.border,
+              backgroundColor: selected ? colors.primary + "12" : colors.surface,
+            }}>
+            <AppText variant="caption" style={{ color: selected ? colors.primary : colors.muted }}>
+              {side === "start" ? "시작일" : "종료일"}
+            </AppText>
+            <AppText>{side === "start" ? start : end || "종료 없음"}</AppText>
+          </Pressable>
+        );
+      })}
+      {optional && !!end && <AppIconButton label="종료일 지우기" icon="x" onPress={clear} />}
+    </Row>
+  );
+}
+
+export function PickerDialog({
+  label, value, update, zone = brand.zone, mode, cancel, range, min, max, validate,
+}: Props & { mode: PickerMode; cancel: () => void }) {
+  const { value: { hour12 }, pulse } = useSettings();
+  const today = localClock(new Date(), zone).date;
+  const [pending, set] = useState(() => initialSelection(mode, value, today));
+  const [start, setStart] = useState(range?.start ?? "");
+  const [end, setEnd] = useState(range?.end ?? "");
+  const [side, edit] = useState<Range["side"]>(range?.side ?? "start");
+  const [editedEnd, markEnd] = useState(false);
+  const finished = useRef(false);
+  const spinning = useRef(new Set<string>());
+  const [waiting, wait] = useState(false);
+  const time = mode === "time";
+  const lower = range && side === "end" ? start : min;
+  const upper = range && side === "start" && !range.suggestEnd && end ? end : max;
+  const chosen = range ? (side === "start" ? start : end) : pending;
+  const cursor = chosen || (start > today ? start : today);
+  const error = range ? rangeError(start, end, range.optional) :
+    !time && !allowedDay(pending, min, max) ? "선택 가능한 날짜 범위를 확인해 주세요." :
+    validate?.(pending) ?? "";
+  const summary = time ? formatClock(pending, hour12) :
+    mode === "month" ? pending.slice(0, 4) + "년 " + Number(pending.slice(5, 7)) + "월" :
+    chosen ? pickerLabel(chosen, false) : "종료 없음";
+
+  function choose(day: string) {
+    pulse();
+    if (!range) set(day);
+    else if (side === "end") { setEnd(day); markEnd(true); }
+    else {
+      setStart(day);
+      if (!editedEnd && range.suggestEnd) setEnd(range.suggestEnd(day));
+    }
+  }
+  function finish(save: boolean) {
+    if (finished.current || (save && (error || spinning.current.size))) return;
+    finished.current = true;
+    if (save) {
+      if (range) range.commit(start, end, editedEnd);
+      else update(pending);
+      pulse();
+    }
+    cancel();
+  }
+  return (
+    <DaysPickerModal
+      label={range ? "기간 선택" : label} summary={summary} error={error} waiting={waiting}
+      cancel={() => finish(false)} confirm={() => finish(true)}
+    >
+      {range && (
+        <DaysDateRangePicker
+          start={start} end={end} editing={side} optional={range.optional}
+          switchTo={edit} clear={() => { setEnd(""); markEnd(true); edit("end"); }}
+        />
+      )}
+      {time ? (
+        <DaysTimePicker
+          time={pending} hour12={hour12} change={(transform) => { set(transform); pulse(); }}
+          moving={(column, busy) => {
+            if (busy) spinning.current.add(column);
+            else spinning.current.delete(column);
+            wait(spinning.current.size > 0);
+          }}
+        />
+      ) : (
+        <DaysDatePicker key={side} day={cursor} today={today} select={choose}
+          range={range && end ? [start, end] : undefined}
+          monthOnly={mode === "month"} min={lower} max={upper} />
+      )}
+    </DaysPickerModal>
+  );
+}
+
+// The owning field releases its lease even when the editor is dismissed externally.
+let owner: symbol | undefined;
 
 export function PickerField({
   time = false,
@@ -310,12 +214,18 @@ export function PickerField({
   const { colors } = useTheme();
   const [open, show] = useState(false);
   const { label, value, update } = props;
-  const display = pickerLabel(value, time);
+  const { value: { hour12 } } = useSettings();
+  const display = time && value ? formatClock(value, hour12) : pickerLabel(value, time);
+  const id = useRef(Symbol("picker"));
+  useEffect(() => {
+    const key = id.current;
+    return () => { if (owner === key) owner = undefined; };
+  }, []);
   return (
     <View
       style={{
         minWidth: 0,
-        flexBasis: props.inline ? (time ? 96 : 180) : undefined,
+        flexBasis: props.inline ? (time ? (hour12 ? 142 : 112) : 180) : undefined,
         flexGrow: 1,
         flexShrink: 1,
         gap: 4,
@@ -331,6 +241,8 @@ export function PickerField({
           accessibilityValue={{ text: display }}
           accessibilityState={{ expanded: open }}
           onPress={() => {
+            if (owner) return;
+            owner = id.current;
             Keyboard.dismiss();
             show(true);
           }}
@@ -367,9 +279,18 @@ export function PickerField({
         <PickerDialog
           {...props}
           mode={time ? "time" : "date"}
-          cancel={() => show(false)}
+          cancel={() => { owner = undefined; show(false); }}
         />
       )}
     </View>
+  );
+}
+
+export function DaysDateTimePicker({ date, time }: { date: Props; time?: Props }) {
+  return (
+    <Row style={{ flexWrap: "wrap" }}>
+      <PickerField inline {...date} />
+      {time && <PickerField inline time {...time} />}
+    </Row>
   );
 }

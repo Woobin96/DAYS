@@ -1,3 +1,4 @@
+import { shiftDay, validDay } from "@/utils/dates";
 import { useCalendar } from "../calendar/Store";
 import { PickerField } from "@/components/PickerField";
 import { useState, useEffect } from "react";
@@ -208,6 +209,7 @@ export function Editor({
       </View>
       <PickerField
         zone={zone}
+        min={validDay(d.start_date) ? shiftDay(d.start_date, 1) : undefined}
         label="기준 날짜"
         value={d.target_date}
         update={(target_date) => patch({ target_date })}
@@ -228,6 +230,7 @@ export function Editor({
           <PickerField
             zone={zone}
             clearable
+            max={validDay(d.target_date) ? shiftDay(d.target_date, -1) : undefined}
             label="진행률 시작일 (선택)"
             value={d.start_date ?? ""}
             update={(v) => patch({ start_date: v || null })}

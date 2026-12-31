@@ -1,6 +1,7 @@
 import { useTogether } from "../together/Store";
 import { encode } from "@/services/calendar/repository";
-import { PickerField } from "@/components/PickerField";
+import { useSettings } from "../account/Settings";
+import { DaysDateTimePicker, PickerField } from "@/components/PickerField";
 import { adjust } from "@/services/calendar/adjust";
 import { changed } from "../notifications/RuleEditor";
 import { useGoogle } from "../google/Store";
@@ -39,7 +40,7 @@ import {
   frequencies,
   type Draft,
 } from "@/services/calendar/form";
-import { fields } from "@/services/calendar/dates";
+import { fields, wallTime } from "@/services/calendar/dates";
 import type { Scope } from "@/services/calendar/types";
 import type { CalendarEvent } from "@/types/domain";
 type Step = "detail" | "edit" | "duplicate" | "scope" | "delete" | "export";
@@ -64,6 +65,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
   const { categories, zone, userId, open, write, preview, invalidate } =
     useCalendar();
   const { colors } = useTheme();
+  const { value: { hour12 } } = useSettings();
   const google = useGoogle(),
     { drafts } = useSession();
   const saved = drafts.get("calendarForm") as
@@ -141,6 +143,27 @@ export function EventDialog({ selection }: { selection: Selection }) {
     ask(false);
     const keep = manual.current;
     set((old) => adjust(old, v, keep));
+  }
+  const range = {
+    start: form.start,
+    end: form.end,
+    suggestEnd: manual.current ? undefined :
+      (start: string) => adjust(form, { start }, false).end,
+    commit(start: string, end: string, editedEnd: boolean) {
+      // Keep the editor's elapsed-duration calculation unless the end was edited.
+      if (editedEnd) patch({ start, end });
+      else if (start !== form.start) patch({ start });
+    },
+  };
+  function timeError(value: Partial<Draft>) {
+    const next = adjust(form, value, manual.current || !!value.to);
+    try {
+      const start = wallTime(next.start, next.from, next.zone);
+      const end = wallTime(next.end, next.to, next.zone);
+      return Date.parse(end) <= Date.parse(start) ? "종료는 시작보다 늦어야 해요." : "";
+    } catch {
+      return "이 시간대에 존재하지 않는 시각이에요.";
+    }
   }
   const repeat = !!(event?.master.rule || event?.google?.series);
   async function detail(remoteId: string) {
@@ -571,48 +594,34 @@ export function EventDialog({ selection }: { selection: Selection }) {
                   onValueChange={(allDay) => patch({ allDay })}
                 />
               </Row>
-              <Row style={{ flexWrap: "wrap" }}>
-                <PickerField
-                  inline
-                  zone={form.zone}
-                  label="시작 날짜"
-                  value={form.start}
-                  update={(start) => patch({ start })}
-                />
-                {!form.allDay && (
-                  <PickerField
-                    inline
-                    zone={form.zone}
-                    time
-                    label="시작 시간"
-                    value={form.from}
-                    update={(from) => patch({ from })}
-                  />
-                )}
-              </Row>
-              <Row style={{ flexWrap: "wrap" }}>
-                <PickerField
-                  inline
-                  zone={form.zone}
-                  label="종료 날짜"
-                  value={form.end}
-                  update={(end) => patch({ end })}
-                />
-                {!form.allDay && (
-                  <PickerField
-                    inline
-                    zone={form.zone}
-                    time
-                    label="종료 시간"
-                    value={form.to}
-                    update={(to) => patch({ to })}
-                  />
-                )}
-              </Row>
+              <DaysDateTimePicker
+                date={{
+                  label: "시작 날짜", value: form.start, zone: form.zone,
+                  range: { ...range, side: "start" },
+                  update: (start) => patch({ start }),
+                }}
+                time={form.allDay ? undefined : {
+                  label: "시작 시간", value: form.from, zone: form.zone,
+                  validate: (from) => timeError({ from }),
+                  update: (from) => patch({ from }),
+                }}
+              />
+              <DaysDateTimePicker
+                date={{
+                  label: "종료 날짜", value: form.end, zone: form.zone,
+                  range: { ...range, side: "end" },
+                  update: (end) => patch({ end }),
+                }}
+                time={form.allDay ? undefined : {
+                  label: "종료 시간", value: form.to, zone: form.zone,
+                  validate: (to) => timeError({ to }),
+                  update: (to) => patch({ to }),
+                }}
+              />
               <AppText variant="caption" style={{ color: colors.muted }}>
                 {form.allDay
                   ? "마지막 날을 포함해 선택하세요."
-                  : form.zone + " · 24시간제"}
+                  : form.zone + (hour12 ? " · 12시간제" : " · 24시간제")}
               </AppText>
               {!googleWrite && !shared && (
                 <>
@@ -718,6 +727,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
                       {form.ending === "날짜" && (
                         <PickerField
                           zone={form.zone}
+                          min={form.start}
                           label="반복 종료일"
                           value={form.until}
                           update={(until) => patch({ until })}

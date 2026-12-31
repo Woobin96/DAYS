@@ -232,6 +232,7 @@ function Repeat({
             <PickerField
               zone={zone}
               clearable
+              min={due}
               label="반복 종료일"
               value={value.until}
               update={(until) => change({ ...value, until: until || null })}
@@ -282,6 +283,7 @@ export function Editor({
       />
       <View style={{ gap: 8 }}>
         <PickerField
+          min={d.start_date ?? undefined}
           label="마감일"
           zone={d.timezone}
           clearable={optionalDue}
@@ -334,6 +336,7 @@ export function Editor({
           <PickerField
             zone={d.timezone}
             clearable
+            max={d.due_date ?? undefined}
             label="시작일"
             value={d.start_date ?? ""}
             update={(s) => patch({ start_date: s || null })}

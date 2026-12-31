@@ -46,6 +46,12 @@ export function Editor({
   const [start_day, start] = useState(rule?.start_day ?? today),
     [end_day, end] = useState(rule?.end_day ?? ""),
     [slot, time] = useState(rule?.slot ?? "");
+  const range = {
+    start: start_day,
+    end: end_day,
+    optional: true,
+    commit(first: string, last: string) { start(first); end(last); },
+  };
   const [days, repeat] = useState(rule?.days ?? schedules.매일),
     [remind, alarm] = useState(!!item?.remind);
   const [count, mode] = useState((rule?.goal ?? 1) > 1),
@@ -128,12 +134,14 @@ export function Editor({
           <SectionHeader>반복 일정</SectionHeader>
           <PickerField
             label="시작일"
+            range={{ ...range, side: "start" }}
             value={start_day}
             update={start}
             zone="Asia/Seoul"
           />
           <PickerField
             label="종료일"
+            range={{ ...range, side: "end" }}
             value={end_day}
             update={end}
             clearable

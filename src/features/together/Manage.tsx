@@ -274,7 +274,7 @@ function Profile({ pair, close }: { pair: Pair; close: () => void }) {
         <People people={pair.people} />
       </AppCard>
       <Field label="커플 애칭" value={nickname} update={name} maxLength={40} />
-      <PickerField label="사귄 날짜" value={since} update={date} />
+      <PickerField label="사귄 날짜" max={today} value={since} update={date} />
       {since > today && <AppText>오늘 또는 이전 날짜를 선택하세요.</AppText>}
       <Item
         label="내 공유 알림"

@@ -1,0 +1,24 @@
+name: DAYS picker checks
+on:
+  push:
+    branches: [feature/days-unified-picker]
+permissions:
+  contents: read
+jobs:
+  picker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        id: deps
+      - run: npm run typecheck
+      - if: always() && steps.deps.outcome == 'success'
+        run: node --test tests/picker.test.mjs tests/unified-picker.test.mjs
+      - if: always() && steps.deps.outcome == 'success'
+        run: npm test
