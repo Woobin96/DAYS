@@ -303,7 +303,7 @@ export function PickerField({
           mode={time ? "time" : "date"}
           cancel={close}
         />
-      )}
+      ))}
     </View>
   );
 }

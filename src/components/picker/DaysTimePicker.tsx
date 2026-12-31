@@ -21,7 +21,7 @@ function Wheel({ label, options, index, select, moving }: {
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
   const radius = height < 650 ? 1 : 2;
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const dragging = useRef(false);
   const animating = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
