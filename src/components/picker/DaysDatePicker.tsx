@@ -6,7 +6,7 @@ import { useTheme } from "@/theme";
 import { weekdayColor } from "@/services/calendar/dates";
 import { weekdays } from "@/utils/dates";
 import {
-  allowedDay, monthCells, pickerLabel, selectMonth, yearPage,
+  allowedDay, boundedDay, monthCells, pickerLabel, selectMonth, yearPage,
 } from "@/utils/picker";
 
 type Props = {
@@ -93,13 +93,17 @@ export function DaysDatePicker({ day, select, today, range, min, max, monthOnly 
   function move(delta: number) {
     if (years) { setPage(page + delta * 12); return; }
     const next = days ? d.add({ months: delta }) : d.add({ years: delta });
-    select(next.toString());
+    select(boundedDay(next.toString(), min, max));
   }
   function arrow(delta: number) {
     const prev = delta < 0;
-    const disabled = years ? (prev ? page <= 1 : page + 12 > 9999)
-      : days ? month === (prev ? "0001-01" : "9999-12")
-      : d.year === (prev ? 1 : 9999);
+    const first = min || "0001-01-01";
+    const last = max || "9999-12-31";
+    const yearMin = Number(first.slice(0, 4));
+    const yearMax = Number(last.slice(0, 4));
+    const disabled = years ? (prev ? page <= yearMin : page + 12 > yearMax)
+      : days ? (prev ? month <= first.slice(0, 7) : month >= last.slice(0, 7))
+      : prev ? d.year <= yearMin : d.year >= yearMax;
     return (
       <AppIconButton
         icon={prev ? "chevron-left" : "chevron-right"}
@@ -180,7 +184,7 @@ export function DaysDatePicker({ day, select, today, range, min, max, monthOnly 
         <DaysYearMonthPicker
           year={d.year} month={d.month} years={years} page={page} min={min} max={max}
           choose={(n) => {
-            select(selectMonth(day, years ? n : d.year, years ? d.month : n));
+            select(boundedDay(selectMonth(day, years ? n : d.year, years ? d.month : n), min, max));
             show(years || monthOnly ? "months" : "days");
           }}
         />

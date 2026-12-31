@@ -51,7 +51,7 @@ export function snapIndex(offset: number, size: number, count: number) {
 }
 
 export function allowedDay(day: string, min?: string, max?: string) {
-  return day.length === 10 && day >= "0001-01-01" && day <= "9999-12-31" &&
+  return validDay(day) && day >= "0001-01-01" && day <= "9999-12-31" &&
     (!min || day >= min) && (!max || day <= max);
 }
 
@@ -70,4 +70,10 @@ export function rangeError(start: string, end: string, optional = false) {
   if (!validDay(start) || (!end && !optional) || (end && !validDay(end)))
     return "날짜를 선택해 주세요.";
   return end && end < start ? "종료일은 시작일과 같거나 늦어야 해요." : "";
+}
+
+export function boundedDay(day: string, min?: string, max?: string) {
+  if (min && day < min && allowedDay(min)) return min;
+  if (max && day > max && allowedDay(max)) return max;
+  return day;
 }

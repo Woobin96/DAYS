@@ -28,6 +28,11 @@ function Wheel({ label, options, index, select, moving }: {
   const [focus, highlight] = useState(index);
   const target = useRef(index);
   const initial = useRef({ x: 0, y: index * row });
+  const settled = useRef(index);
+  function align() {
+    if (!dragging.current && !animating.current)
+      ref.current?.scrollTo({ y: target.current * row, animated: false });
+  }
   useEffect(() => () => clearTimeout(timer.current), []);
 
   function finish(i: number) {
@@ -35,7 +40,10 @@ function Wheel({ label, options, index, select, moving }: {
     target.current = i;
     highlight(i);
     ref.current?.scrollTo({ y: i * row, animated: false });
-    if (i !== index) select(i);
+    if (i !== settled.current) {
+      settled.current = i;
+      select(i);
+    }
     moving(false);
   }
   function track(offset: number) {
@@ -43,6 +51,10 @@ function Wheel({ label, options, index, select, moving }: {
     highlight(target.current);
     clearTimeout(timer.current);
     if (!dragging.current) {
+      if (!animating.current && Math.abs(offset - settled.current * row) < 0.5) {
+        moving(false);
+        return;
+      }
       moving(true);
       // Native momentum events may be omitted on a slow drag or web scroll.
       timer.current = setTimeout(() => {
@@ -70,10 +82,8 @@ function Wheel({ label, options, index, select, moving }: {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingVertical: radius * row }}
           contentOffset={initial.current}
-          onLayout={() => {
-            if (!dragging.current && !animating.current)
-              ref.current?.scrollTo({ y: target.current * row, animated: false });
-          }}
+          onLayout={align}
+          onContentSizeChange={align}
           snapToInterval={row}
           decelerationRate="fast"
           bounces={false}

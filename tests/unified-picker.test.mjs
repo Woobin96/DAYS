@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import {
-  allowedDay, clockValue, initialSelection, monthCells, rangeError,
+  allowedDay, boundedDay, clockValue, initialSelection, monthCells, rangeError,
   selectMonth, snapIndex, wheelHour, yearPage,
 } from "../src/utils/picker.ts";
 import { formatClock } from "../src/services/account/settings.ts";
@@ -52,6 +52,9 @@ test("range is inclusive, open-ended only when allowed, and never reversed", () 
   assert.ok(!allowedDay(day, "2028-03-01"));
   assert.ok(!allowedDay(day, undefined, "2028-02-28"));
   assert.ok(allowedDay(day, day, day));
+  assert.ok(!allowedDay("2027-02-29"));
+  assert.equal(boundedDay("2028-01-15", day), day);
+  assert.equal(boundedDay("2028-03-15", undefined, day), day);
 });
 
 test("civil time, DST gap and overlap use the existing event policy", () => {

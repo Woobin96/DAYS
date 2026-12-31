@@ -10,7 +10,7 @@ import { useSettings } from "@/features/account/Settings";
 import { formatClock } from "@/services/account/settings";
 import { localClock } from "@/utils/dates";
 import {
-  allowedDay, initialSelection, pickerLabel, rangeError, type PickerMode,
+  allowedDay, boundedDay, initialSelection, pickerLabel, rangeError, type PickerMode,
 } from "@/utils/picker";
 import brand from "@/constants/brand.json";
 import { DaysDatePicker } from "./picker/DaysDatePicker";
@@ -131,7 +131,10 @@ export function PickerDialog({
 }: Props & { mode: PickerMode; cancel: () => void }) {
   const { value: { hour12 }, pulse } = useSettings();
   const today = localClock(new Date(), zone).date;
-  const [pending, set] = useState(() => initialSelection(mode, value, today));
+  const [pending, set] = useState(() => {
+    const initial = initialSelection(mode, value, today);
+    return mode === "date" && !value ? boundedDay(initial, min, max) : initial;
+  });
   const [start, setStart] = useState(range?.start ?? "");
   const [end, setEnd] = useState(range?.end ?? "");
   const [side, edit] = useState<Range["side"]>(range?.side ?? "start");
@@ -141,9 +144,9 @@ export function PickerDialog({
   const [waiting, wait] = useState(false);
   const time = mode === "time";
   const lower = range && side === "end" ? start : min;
-  const upper = range && side === "start" && !range.suggestEnd && end ? end : max;
+  const upper = range && side === "start" && (!range.suggestEnd || editedEnd) && end ? end : max;
   const chosen = range ? (side === "start" ? start : end) : pending;
-  const cursor = chosen || (start > today ? start : today);
+  const cursor = allowedDay(chosen) ? chosen : boundedDay(today, lower, upper);
   const error = range ? rangeError(start, end, range.optional) :
     !time && !allowedDay(pending, min, max) ? "선택 가능한 날짜 범위를 확인해 주세요." :
     validate?.(pending) ?? "";
@@ -214,9 +217,21 @@ export function PickerField({
   const { colors } = useTheme();
   const [open, show] = useState(false);
   const { label, value, update } = props;
+  const [clear, askClear] = useState(false);
   const { value: { hour12 } } = useSettings();
   const display = time && value ? formatClock(value, hour12) : pickerLabel(value, time);
   const id = useRef(Symbol("picker"));
+  function launch(removing: boolean) {
+    if (owner) return;
+    owner = id.current;
+    Keyboard.dismiss();
+    askClear(removing);
+    show(true);
+  }
+  function close() {
+    if (owner === id.current) owner = undefined;
+    show(false);
+  }
   useEffect(() => {
     const key = id.current;
     return () => { if (owner === key) owner = undefined; };
@@ -240,12 +255,7 @@ export function PickerField({
           accessibilityLabel={label}
           accessibilityValue={{ text: display }}
           accessibilityState={{ expanded: open }}
-          onPress={() => {
-            if (owner) return;
-            owner = id.current;
-            Keyboard.dismiss();
-            show(true);
-          }}
+          onPress={() => launch(false)}
           style={{
             flex: 1,
             minHeight: 48,
@@ -271,15 +281,27 @@ export function PickerField({
           <AppIconButton
             icon="x"
             label={label + " 지우기"}
-            onPress={() => update("")}
+            onPress={() => launch(true)}
           />
         )}
       </Row>
-      {open && (
+      {open && (clear ? (
+        <DaysPickerModal
+          label={label} summary={time ? "시간 없음" : "날짜 없음"}
+          cancel={close} error="" waiting={false}
+          confirm={() => {
+            if (owner !== id.current) return;
+            close();
+            update("");
+          }}
+        >
+          <AppText>선택을 누르면 기존 값을 지워요.</AppText>
+        </DaysPickerModal>
+      ) : (
         <PickerDialog
           {...props}
           mode={time ? "time" : "date"}
-          cancel={() => { owner = undefined; show(false); }}
+          cancel={close}
         />
       )}
     </View>
