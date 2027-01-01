@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DAYS · FRIENDS 알림 미리보기</title>
+<style>
+@font-face{font-family:P;src:url(../../assets/Pretendard-Regular.otf)}
+@font-face{font-family:P;src:url(../../assets/Pretendard-SemiBold.otf);font-weight:600}
+*{box-sizing:border-box}
+body{margin:0;background:#f2efe9;color:#17181c;font:16px P,sans-serif}
+main{max-width:480px;margin:auto;padding:30px 20px}
+h1{font-size:24px;margin:0 0 6px}
+p{font-size:14px;color:#615f5c;line-height:1.5;margin:0}
+h2{font-size:14px;margin:26px 6px 9px;color:#494846}
+article{display:flex;align-items:center;border-radius:24px;background:#fff;padding:16px 20px;gap:14px}
+header{font-size:13px;color:#656460;display:flex;align-items:center;gap:6px;margin-bottom:7px}
+header img{width:18px;height:18px;border-radius:5px}
+b{font-size:17px;display:block;margin-bottom:4px}
+div{flex:1}
+.friend{width:58px;image-rendering:pixelated}
+section{margin-top:24px;display:flex;gap:5px;flex-wrap:wrap}
+button{background:transparent;border:1px solid transparent;border-radius:12px;padding:3px;min-width:48px;min-height:48px;font:14px P}
+button[aria-pressed=true]{border-color:#b14d15;background:#ffe5d1}
+button img{width:44px;vertical-align:middle;image-rendering:pixelated}
+</style>
+<main>
+<h1>FRIENDS 알림 미리보기</h1>
+<p>예시 화면입니다. 이미지 위치와 크기는 기기마다 달라요.</p>
+<h2>Android · Large Icon</h2>
+<article><div><header><img src="../../assets/brand/days-icon.png" alt="">DAYS · 지금</header><b>프로젝트 주간 회의</b><p>오전 10:00 · 10분 후 시작해요.</p></div><img class="friend" alt=""></article>
+<h2>iOS · 첨부 이미지</h2>
+<article><img width="40" style="border-radius:10px" src="../../assets/brand/days-icon.png" alt="DAYS"><div><b>프로젝트 주간 회의</b><p>오전 10:00 · 10분 후 시작해요.</p></div><img class="friend" alt=""></article>
+<section aria-label="미리 볼 캐릭터"></section>
+</main>
+<script>
+const choices = document.querySelector("section")
+for(const id of ["momo","dubu","bini","bam","pipi","peng","foxy","mung","bit","phoenix","draco","ghosty",""]){
+  const button=document.createElement("button")
+  const src="../../public/friends-push/v1/"+id+".png"
+  if(id){
+    const img=document.createElement("img")
+    img.src=src
+    img.alt=id
+    button.append(img)
+  }else button.textContent="끄기"
+  button.onclick=()=>{
+    for(const item of choices.children)item.setAttribute('aria-pressed',String(item===button))
+    for(const img of document.querySelectorAll(".friend")){
+      img.hidden=!id
+      if(id)img.src=src
+    }
+  }
+  choices.append(button)
+}
+choices.firstElementChild.click()
+</script>
+</html>

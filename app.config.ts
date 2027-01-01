@@ -8,11 +8,11 @@ const config: ExpoConfig = {
   version: require("./package.json").version,
   icon: "./assets/brand/days-icon.png",
   userInterfaceStyle: "automatic",
-  ios: { buildNumber: "17", bundleIdentifier: brand.identifier },
+  ios: { buildNumber: "18", bundleIdentifier: brand.identifier },
   android: {
     package: brand.identifier,
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
-    versionCode: 18,
+    versionCode: 19,
     permissions: ["android.permission.POST_NOTIFICATIONS"],
     adaptiveIcon: {
       foregroundImage: "./assets/brand/days-adaptive-foreground.png",
@@ -25,6 +25,7 @@ const config: ExpoConfig = {
   plugins: [
     "./plugins/days-widget/withDaysWidget",
     "./plugins/withNoticeHistory",
+    "./plugins/friends-push/withFriendsPush",
     [
       "expo-notifications",
       { icon: "./assets/brand/days-notification.png", color: "#FF9355" },

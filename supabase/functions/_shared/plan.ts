@@ -3,6 +3,7 @@ import { occurs } from "./occurs.ts";
 export const defaults = {
   enabled: true,
   hide_content: false,
+  show_friend: true,
   calendar: true,
   dday: true,
   task: true,

@@ -177,4 +177,38 @@ const after = await db.exec(
 assert.deepEqual(after[1].rows[0], { signed_in: true, anonymous: false });
 assert.equal(Number(after.at(-1).rows[0].duplicate_routes), 0);
 console.log("PASS preflight, postflight, multiple sessions and rotation");
+await db.exec(
+  readFileSync("supabase/migrations/202701010001_friends_push.sql", "utf8"),
+);
+await as(a);
+const before = await settings();
+assert.equal(before.show_friend, true);
+await q(
+  "insert into notification_preferences(user_id,show_friend) values ($1,false) on conflict(user_id) do update set show_friend = excluded.show_friend",
+  [a],
+);
+const updated = await settings();
+assert.deepEqual(updated, { ...before, show_friend: false });
+assert.equal(
+  (
+    await q(
+      "update notification_preferences set show_friend=false where user_id=$1 returning user_id",
+      [b],
+    )
+  ).length,
+  0,
+);
+await as(b);
+assert.equal((await settings()).show_friend, true);
+assert.equal((await settings()).enabled, false);
+await db.exec("reset role");
+await q(
+  "update auth.sessions set not_after=now()-interval '1 minute' where id=$1",
+  [a],
+);
+await as(a);
+assert.equal(await settings(), undefined);
+console.log(
+  "PASS FRIENDS default, preference-only cutoff, owner isolation and expired session",
+);
 await db.close();

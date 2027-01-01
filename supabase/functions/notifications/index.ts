@@ -1,3 +1,4 @@
+import { friendArtwork } from "../_shared/friends-push.ts";
 import { identity } from "../_shared/gc-security.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import {
@@ -93,6 +94,22 @@ async function sharedSources(uid: string, routine = false) {
     return [];
   }
 }
+function artwork(user: string, enabled: boolean | undefined) {
+  return friendArtwork(
+    user,
+    enabled,
+    Deno.env.get("FRIENDS_IMAGE_ORIGIN"),
+    async (recipient, signal) => {
+      const { data, error } = await db
+        .from("profiles")
+        .select("id,character_id,character_enabled")
+        .eq("id", recipient)
+        .abortSignal(signal)
+        .maybeSingle();
+      return error ? null : data;
+    },
+  );
+}
 async function dispatch(
   user_id: string,
   p: Preferences,
@@ -100,6 +117,7 @@ async function dispatch(
   device: string,
   token: string,
   history: string,
+  image: Awaited<ReturnType<typeof artwork>>,
 ) {
   const { data: prior } = await jobs()
     .select("*")
@@ -182,6 +200,7 @@ async function dispatch(
   // Never retry an ambiguous network outcome. A ticket only indicates queueing.
   try {
     const data = await expo("send", {
+      ...image,
       to: token,
       title: n.title,
       body: n.detail,
@@ -336,6 +355,7 @@ async function testPush(req: Request, action: string) {
   if (body.channelId !== channelId) return reply({ error: "channel" });
   if (!Deno.env.get("NOTIFICATION_CRON_SECRET"))
     return reply({ error: "setup" });
+  const image = artwork(uid, p.show_friend);
   const claimedAt = new Date().toISOString();
   const cutoff = new Date(Date.now() - 60000).toISOString();
   const claim = await db
@@ -349,6 +369,7 @@ async function testPush(req: Request, action: string) {
   if (claim.error) return reply({ error: "setup" });
   if (!claim.data) return reply({ error: "limit" });
   const data = await expo("send", {
+    ...(await image),
     to: target.token,
     title: "DAYS",
     body: "서버 푸시 테스트 · " + id.slice(0, 8),
@@ -447,6 +468,11 @@ Deno.serve(async (req) => {
             .rpc("days_notice_targets")
             .eq("user_id", uid);
           if (bad) throw bad;
+          // One optional lookup per due recipient, concurrent with source revalidation.
+          // No cache across users or Cron invocations. Recheck the latest opt-out below.
+          const image = devices.length
+            ? artwork(uid, p.show_friend)
+            : undefined;
           for (const candidate of due) {
             // Re-read only due accounts before claiming a delivery. Never send a stale edit or cancelled occurrence.
             const [
@@ -537,7 +563,15 @@ Deno.serve(async (req) => {
             if (h && !h.read_at)
               for (const d of devices)
                 if (Date.parse(d.registered_at) <= Date.parse(n.scheduled_at))
-                  await dispatch(uid, latest, n, d.id, d.token, h.id);
+                  await dispatch(
+                    uid,
+                    latest,
+                    n,
+                    d.id,
+                    d.token,
+                    h.id,
+                    latest.show_friend === true ? await image : undefined,
+                  );
           }
         } catch (e) {
           diagnostic("schedule", (e as { code?: string })?.code);

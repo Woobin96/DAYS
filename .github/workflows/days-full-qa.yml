@@ -1,7 +1,7 @@
 name: DAYS QA
 on:
   push:
-    branches: [fix/days-full-qa]
+    branches: [fix/days-full-qa, feature/days-calendar-friends-push]
 permissions:
   contents: read
 jobs:
@@ -23,6 +23,8 @@ jobs:
       - run: npm run typecheck
       - if: always() && steps.deps.outcome == 'success'
         run: npm test
+      - if: always() && steps.deps.outcome == 'success'
+        run: node tests/sql/notification-dispatch.mjs
       - if: always() && steps.deps.outcome == 'success'
         run: npx --no-install expo export --platform ios --output-dir dist/ios
       - if: always() && steps.deps.outcome == 'success'

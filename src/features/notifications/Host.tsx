@@ -726,6 +726,13 @@ export function NoticeSettings() {
         toggle={(google) => void n.save({ google })}
       />
       <Item
+        label="FRIENDS 캐릭터 표시"
+        selected={p.show_friend}
+        muted={blocked}
+        toggle={(show_friend) => void n.save({ show_friend })}
+      />
+      <Hint>선택한 FRIENDS 캐릭터를 알림에 함께 표시합니다.</Hint>
+      <Item
         label="알림 내용 숨기기"
         selected={p.hide_content}
         muted={blocked}

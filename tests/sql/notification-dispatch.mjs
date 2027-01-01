@@ -36,6 +36,7 @@ const device = {
   registered_at: new Date(now - 3600000).toISOString(),
 };
 const config = {
+  FRIENDS_IMAGE_ORIGIN: "https://static.invalid",
   SUPABASE_URL: "https://mock.invalid",
   SUPABASE_ANON_KEY: "fixture",
   SUPABASE_SERVICE_ROLE_KEY: "fixture",
@@ -63,6 +64,15 @@ globalThis.fetch = async (input, init) => {
     case "user":
       return json({ id: "user" });
     case "profiles":
+      if (url.searchParams.get("select")?.includes("character_id")) {
+        assert.equal(url.searchParams.get("id"), "eq.user");
+        if (routine) return new Response(null, { status: 403 });
+        return json({
+          id: "user",
+          character_id: together ? "draco" : "momo",
+          character_enabled: true,
+        });
+      }
       return json({ id: "user" });
     case "notification_preferences": {
       const prefs = {
@@ -78,6 +88,7 @@ globalThis.fetch = async (input, init) => {
         vibration: true,
         zone: "Asia/Seoul",
         hide_content: privacy,
+        show_friend: !privacy,
       };
       return json(single ? prefs : [prefs]);
     }
@@ -200,6 +211,12 @@ cancel = false;
 privacy = true;
 await tick();
 assert.equal(packets[1].title, "DAYS");
+assert.equal(
+  packets[0].richContent.image,
+  "https://static.invalid/friends-push/v1/momo.png",
+);
+assert.equal(packets[0].mutableContent, true);
+assert.equal(packets[1].richContent, undefined);
 console.log(
   "PASS mock Expo payload, fresh title, ticket, duplicate, cancellation and privacy",
 );
@@ -223,6 +240,10 @@ job = null;
 unlinked = false;
 await tick();
 assert.equal(packets[2].title, "커플 일정 등록");
+assert.equal(
+  packets[2].richContent.image,
+  "https://static.invalid/friends-push/v1/draco.png",
+);
 assert.equal(packets[2].body, "OUR DAYS");
 await tick();
 assert.equal(packets.length, 3);
@@ -239,6 +260,7 @@ job = null;
 cancel = false;
 await tick();
 assert.equal(packets[3].title, "산책");
+assert.equal(packets[3].richContent, undefined);
 assert.equal(packets[3].body, "루틴을 실천할 시간이에요.");
 await tick();
 assert.equal(packets.length, 4);
@@ -249,6 +271,11 @@ console.log(
 assert.equal(packets.length, 4);
 for (const packet of packets) {
   assert.equal(packet.channelId, "days-011");
+  assert.equal(packet.ttl, 300);
+  assert.equal(
+    packet.data.url,
+    "days://notification?history=" + packet.data.history,
+  );
   assert.equal(packet.priority, "high");
   assert.equal(packet.sound, null);
 }
