@@ -5,7 +5,7 @@ import {
   useLinkBuilder,
 } from "expo-router/react-navigation";
 import { type ComponentProps, useEffect } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   ReduceMotion,
   useAnimatedStyle,
@@ -18,6 +18,10 @@ import { dark } from "@/theme/tokens";
 import { liquidFrame } from "./metrics";
 import { useTabLayout } from "./TabLayout";
 
+// PlatformPressable creates a default Android ripple even without pressColor.
+// Keep its link handling on web only. The liquid indicator owns selection.
+const TabButton = Platform.OS === "web" ? PlatformPressable : Pressable;
+
 const capsuleColors = {
   light: {
     surface: "#FFFFFF",
@@ -27,7 +31,6 @@ const capsuleColors = {
     inactive: "#8C8782",
     activeLabel: "#AA4818",
     inactiveLabel: "#6F6964",
-    ripple: "#D9773926",
     shadow: "0px 3px 10px rgba(0,0,0,0.08)",
   },
   dark: {
@@ -38,7 +41,6 @@ const capsuleColors = {
     inactive: "#A6A6AA",
     activeLabel: "#FF9355",
     inactiveLabel: "#A6A6AA",
-    ripple: "#FF935526",
     shadow: "0px 3px 10px rgba(0,0,0,0.18)",
   },
 } as const;
@@ -156,16 +158,17 @@ export function FloatingTabs({
           const title = options.title ?? route.name;
           const color = focused ? paint.active : paint.inactive;
           return (
-            <PlatformPressable
+            <TabButton
               key={route.key}
               role="tab"
               accessibilityRole="tab"
               accessibilityLabel={options.tabBarAccessibilityLabel ?? title}
               accessibilityState={{ selected: focused }}
               aria-selected={focused}
-              href={buildHref(route.name, route.params)}
-              pressOpacity={0.72}
-              pressColor={paint.ripple}
+              {...(Platform.OS === "web" && {
+                href: buildHref(route.name, route.params),
+                pressOpacity: 1,
+              })}
               onPress={() => {
                 const event = emitter.emit({
                   type: "tabPress",
@@ -181,6 +184,9 @@ export function FloatingTabs({
                 emitter.emit({ type: "tabLongPress", target: route.key })
               }
               style={{
+                backgroundColor: "transparent",
+                ...(Platform.OS === "web" && { WebkitTapHighlightColor: "transparent" }),
+                ...(Platform.OS === "ios" && { cursor: "pointer" }),
                 flex: 1,
                 minWidth: 0,
                 alignItems: "center",
@@ -209,7 +215,7 @@ export function FloatingTabs({
               >
                 {title}
               </Text>
-            </PlatformPressable>
+            </TabButton>
           );
         })}
       </View>

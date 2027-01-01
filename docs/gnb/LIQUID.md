@@ -1,5 +1,28 @@
 # DAYS 플로팅 캡슐 복원
 
+## 2027-01-02 공통 탭 터치 피드백 수정
+
+다섯 탭의 `PlatformPressable`에 모드별 `pressColor`와 눌림 불투명도 0.72가 지정돼 있었다. 설치된 Expo Router의 React Navigation 구현은 Android에서 색상을 생략해도 기본 Ripple을 만든다. 이 경로는 원형 Liquid와 별도로 탭 영역을 칠한다. iOS에서는 불투명도 변화가 적용됐다.
+
+`FloatingTabs`의 공통 버튼은 네이티브에서 Ripple 설정 없이 React Native `Pressable`을 사용한다. 웹은 기존 링크 동작을 위해 `PlatformPressable`을 유지하고 눌림 불투명도를 1로 고정했다. 브라우저 탭 하이라이트와 버튼 배경은 투명하다. 포커스 외곽선은 유지했다. 캡슐, 스프링, 아이콘·라벨, 터치 영역, 선택 상태, 이동 허용 검사, 햅틱과 길게 누르기 이벤트는 변경하지 않았다.
+
+두 테마 각각에서 확인했다. P는 아래에 명시한 로컬 환경에서 통과한 항목이다.
+
+| 탭 | 일반·미선택 | 선택 재터치 | 길게 누르기 | 빠른 연속 터치 | 영역 밖 이동 | Liquid 이동 중 재선택 | Android 실기기 | iOS 실기기 |
+|---|---|---|---|---|---|---|---|---|
+| Home | P | P | P | P | P | P | N/T | N/T |
+| Calendar | P | P | P | P | P | P | N/T | N/T |
+| D-Day | P | P | P | P | P | P | N/T | N/T |
+| To-Do | P | P | P | P | P | P | N/T | N/T |
+| MY | P | P | P | P | P | P | N/T | N/T |
+
+- Chrome 개발 Preview 390×844, 단일 웹 번들에서 터치 입력을 모의했다. 선택된 버튼을 560ms 누른 화면과 직전 탭 영역의 PNG가 10개 조합 모두 일치했다. 이동 중 가로 배율 1.02 초과를 확인하고 각 탭으로 다시 이동한 뒤 원형 복원과 중심 오차 1px 미만을 확인했다. Tab·Shift+Tab 포커스 표시와 Enter 이동도 통과했다.
+- Android·iOS 모의 검사에서 설치된 React Native의 Pressable, Pressability 및 Ripple 처리 코드를 실행했다. 네이티브 뷰와 측정, 애니메이션은 대체했다. 일반·재선택·길게 누르기·연속 터치·영역 이탈·취소 시 별도 Ripple 속성과 눌림 배경이 없었다. 실제 모션 중 재선택은 웹에서 검사했다.
+- `tests/tab-feedback.test.mjs`는 세 플랫폼과 두 테마의 선택·비선택 조합, 단일 인디케이터, 접근성, 링크, 이벤트 취소와 햅틱 호출 조건을 검사한다. TypeScript와 전체 테스트 161/161 통과. Android·iOS Metro Hermes 번들은 각각 1개 생성했다.
+- 연결된 Android 시험 기기와 iOS 실행 환경이 없어 OS 화면, 실제 진동, TalkBack·VoiceOver 및 시스템 딥 링크는 N/T다. APK, IPA, EAS 빌드는 실행하지 않았다.
+
+---
+
 [기존 구현 4c96dfc](https://github.com/Woobin96/DAYS/blob/4c96dfc/src/navigation/FloatingTabs.tsx)과 [당시 사양](../FLOATING_GNB.md)을 기준으로 캡슐과 아이콘·라벨 배치를 복원했다. 직전 리뉴얼 [bc22e38](https://github.com/Woobin96/DAYS/commit/bc22e38)의 다섯 탭과 본문은 유지했다. 당시 캡슐은 한 칸 너비의 선택 배경이 210ms 동안 이동했다. 이번에는 정지할 때 원형이 되고 이동 중에 가로로 늘어난다.
 
 ## 전후 비교
