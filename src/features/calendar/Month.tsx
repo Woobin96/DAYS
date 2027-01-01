@@ -7,6 +7,8 @@ import {
 } from "react-native";
 import type { ReactNode } from "react";
 import { Selection } from "@/components/Motion";
+import { gridMetrics } from "@/services/calendar/grid";
+import { brandColors } from "@/theme/tokens";
 import { AppText, Row } from "@/components";
 import { useTheme } from "@/theme";
 import { weekdays, weekdayOf, dateLabel } from "@/utils/dates";
@@ -63,124 +65,213 @@ export function Month({
   byDay,
   display,
   reveal,
-}: GridProps) {
+  available,
+}: GridProps & { available?: number }) {
   const { colors } = useTheme();
   const { open } = useCalendar();
-  const { width, height, fontScale } = useWindowDimensions();
-  const step = Math.ceil(
-    { normal: 23, wide: 30, dense: 19 }[display.spacing] *
-      Math.min(1.35, Math.max(1, fontScale)),
+  const { fontScale } = useWindowDimensions();
+  const {
+    header,
+    date: dateHeight,
+    step,
+    height,
+    capacity,
+  } = gridMetrics(
+    available,
+    Math.ceil(days.length / 7),
+    fontScale,
+    display.spacing,
   );
-  const capacity = Math.max(
-    1,
-    Math.min(
-      width >= 650 ? 6 : 4,
-      Math.floor((height / Math.ceil(days.length / 7) - 70) / step),
-    ),
-  );
-  const rows = weeks(days, byDay, capacity);
+  const rows = weeks(days, byDay, capacity, true);
+  const line = colors.calendarGrid;
   return (
-    <View>
-      <Row style={{ gap: 0 }}>
+    <View
+      style={{
+        borderWidth: 1,
+        borderColor: line,
+        marginHorizontal: available === undefined ? 0 : -8,
+        overflow: "hidden",
+      }}
+    >
+      <Row
+        style={{
+          gap: 0,
+          height: header,
+          borderBottomWidth: 1,
+          borderColor: line,
+        }}
+      >
         {days.slice(0, 7).map((d) => (
           <AppText
             key={d}
-            variant="caption"
+            variant="label"
+            maxFontSizeMultiplier={1.5}
             style={{
               flex: 1,
               textAlign: "center",
               color: colors[weekdayColor(d)],
-              paddingVertical: 8,
             }}
           >
             {weekdays[weekdayOf(d)]}
           </AppText>
         ))}
       </Row>
-      {rows.map(({ dates, bars, hidden }) => (
-        <View key={dates[0]} style={{ paddingBottom: 4 }}>
-          <View style={{ flexDirection: "row" }}>
-            {dates.map((date) => {
-              const dim = date.slice(0, 7) !== selected.slice(0, 7);
-              const chosen = date === selected;
-              const current = date === today;
-              const events = byDay[date] ?? [];
-              const tasks = taskDays?.has(date);
-              const hearts = special?.[date]?.length;
-              if (dim && !display.adjacent)
-                return <View key={date} style={{ flex: 1 }} />;
-              return (
-                <Pressable
-                  key={date}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    dateLabel(date, true) +
-                    (current ? ", 오늘" : "") +
-                    ", 일정 " +
-                    events.length +
-                    "개" +
-                    (tasks ? ", 할 일 있음" : "") +
-                    (hearts ? ", 디데이 " + hearts + "개" : "")
-                  }
-                  accessibilityState={{ selected: chosen }}
-                  onPress={() => pick(date)}
-                  style={{
-                    flex: 1,
-                    minHeight: 48,
-                    alignItems: "center",
-                    opacity: dim ? 0.78 : 1,
-                  }}
-                >
-                  <Selection
-                    active={chosen}
+      {rows.map(({ dates, bars, hidden }, row) => {
+        const last = dates.map(() => -1);
+        for (const bar of bars)
+          for (let i = bar.left; i <= bar.right; i++)
+            last[i] = Math.max(last[i], bar.lane);
+        const compact = available === undefined;
+        const occupied = Math.max(
+          0,
+          ...last.map((end, i) => end + 1 + Number(!!hidden[i])),
+        );
+        return (
+          <View
+            key={dates[0]}
+            style={{
+              height: compact
+                ? Math.max(48, dateHeight + occupied * step + 1)
+                : height,
+              borderBottomWidth: row === rows.length - 1 ? 0 : 1,
+              borderColor: line,
+            }}
+          >
+            <View style={{ flexDirection: "row", flex: 1 }}>
+              {dates.map((date, i) => {
+                const dim =
+                  !compact && date.slice(0, 7) !== selected.slice(0, 7);
+                const chosen = date === selected,
+                  current = date === today;
+                const events = byDay[date] ?? [],
+                  tasks = taskDays?.has(date),
+                  hearts = special?.[date]?.length;
+                const cell = {
+                  flex: 1,
+                  borderLeftWidth: i ? 1 : 0,
+                  borderColor: line,
+                };
+                if (dim && !display.adjacent)
+                  return <View key={date} style={cell} />;
+                return (
+                  <Pressable
+                    key={date}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: chosen }}
+                    accessibilityLabel={
+                      dateLabel(date, true) +
+                      (current ? ", 오늘" : "") +
+                      ", 일정 " +
+                      events.length +
+                      "개" +
+                      (tasks ? ", 할 일 있음" : "") +
+                      (hearts ? ", 디데이 " + hearts + "개" : "")
+                    }
+                    onPress={() => pick(date)}
                     style={{
-                      borderRadius: 20,
-                      minWidth: 32,
-                      minHeight: 32,
+                      ...cell,
                       alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: chosen ? colors.text : "transparent",
-                      borderWidth: current ? 2 : 0,
-                      borderColor: colors.accent,
+                      paddingTop: 1,
+                      backgroundColor: chosen ? colors.selected : undefined,
                     }}
                   >
-                    <AppText
-                      variant="large"
-                      maxFontSizeMultiplier={1.35}
+                    <Selection
+                      active={chosen}
                       style={{
-                        color: chosen
-                          ? colors.background
-                          : current
-                            ? colors.primary
+                        width: dateHeight - 2,
+                        height: dateHeight - 2,
+                        borderRadius: dateHeight,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: current
+                          ? colors.accent
+                          : "transparent",
+                        borderWidth: chosen ? 1.5 : 0,
+                        borderColor: current ? colors.text : colors.primary,
+                        opacity: dim && !current ? 0.55 : 1,
+                      }}
+                    >
+                      <AppText
+                        variant="label"
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.5}
+                        style={{
+                          lineHeight: 17,
+                          color: current
+                            ? brandColors.midnight
                             : events.some(isHoliday)
                               ? colors.error
                               : colors[weekdayColor(date)],
-                      }}
+                        }}
+                      >
+                        {Number(date.slice(-2))}
+                      </AppText>
+                    </Selection>
+                    <View
+                      style={{ position: "absolute", right: 2, top: 4, gap: 3 }}
                     >
-                      {Number(date.slice(-2))}
-                    </AppText>
-                  </Selection>
-                  {(tasks || !!hearts) && (
-                    <AppText
-                      variant="caption"
-                      numberOfLines={1}
-                      style={{
-                        color: hearts ? colors.primary : colors.success,
-                      }}
-                    >
-                      {tasks ? "☑" : ""}
-                      {hearts ? "♥" : ""}
-                    </AppText>
-                  )}
+                      {tasks && (
+                        <View
+                          style={{
+                            width: 5,
+                            height: 5,
+                            borderRadius: 1,
+                            backgroundColor: colors.success,
+                          }}
+                        />
+                      )}
+                      {!!hearts && (
+                        <View
+                          style={{
+                            width: 5,
+                            height: 5,
+                            borderRadius: 3,
+                            backgroundColor: colors.primary,
+                          }}
+                        />
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {dates.map((date, i) =>
+              hidden[i] ? (
+                <Pressable
+                  key={date}
+                  accessibilityRole="button"
+                  onPress={() => reveal(date)}
+                  accessibilityLabel={
+                    dateLabel(date) +
+                    " 숨긴 일정 " +
+                    hidden[i] +
+                    "개 포함 전체 보기"
+                  }
+                  style={{
+                    position: "absolute",
+                    top: dateHeight + (last[i] + 1) * step,
+                    bottom: 0,
+                    left: `${(100 * i) / dates.length}%`,
+                    width: `${100 / dates.length}%`,
+                    alignItems: "center",
+                  }}
+                >
+                  <AppText
+                    variant="label"
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.5}
+                    style={{
+                      color: colors.primary,
+                      fontSize: 12,
+                      lineHeight: 16,
+                    }}
+                  >
+                    +{hidden[i]}
+                  </AppText>
                 </Pressable>
-              );
-            })}
-          </View>
-          <View
-            style={{
-              height: step * Math.max(0, ...bars.map((b) => b.lane + 1)),
-            }}
-          >
+              ) : null,
+            )}
+            {/* Paint an opaque base over cell dividers before tinting a continuous span. */}
             {bars.map(({ event, left, right, lane }) => {
               const color =
                 event.google?.color ?? colors[event.color ?? "primary"];
@@ -192,69 +283,47 @@ export function Month({
                   onPress={() => open({ date: dates[left], event })}
                   style={{
                     position: "absolute",
-                    top: lane * step,
-                    height: step - 2,
+                    top: dateHeight + lane * step,
+                    height: step - (display.spacing === "wide" ? 3 : 2),
                     left: `${(100 * left) / dates.length}%`,
-                    width: `${(100 * (right - left + 1)) / dates.length}%`,
-                    backgroundColor: color + "1C",
-                    borderLeftWidth: 3,
-                    borderLeftColor: color,
-                    borderRadius: 4,
-                    paddingHorizontal: 2,
-                    justifyContent: "center",
+                    right: `${(100 * (dates.length - 1 - right)) / dates.length}%`,
+                    marginHorizontal: 1,
+                    borderRadius: 3,
                     overflow: "hidden",
+                    backgroundColor: colors.background,
                   }}
                 >
-                  <AppText
-                    variant="caption"
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.35}
+                  <View
                     style={{
-                      color:
-                        display.contrast || event.google ? colors.text : color,
-                      lineHeight: 16,
+                      flex: 1,
+                      backgroundColor: color + (display.contrast ? "10" : "26"),
+                      borderLeftWidth: 2,
+                      borderLeftColor: color,
+                      justifyContent: "center",
+                      paddingHorizontal: 2,
                     }}
                   >
-                    {event.shared ? "우리 · " : ""}
-                    {event.title}
-                  </AppText>
+                    <AppText
+                      variant={display.contrast ? "label" : "caption"}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      maxFontSizeMultiplier={1.5}
+                      style={{
+                        fontSize: 12,
+                        lineHeight: 15,
+                        includeFontPadding: false,
+                      }}
+                    >
+                      {event.shared ? "우리 · " : ""}
+                      {event.title}
+                    </AppText>
+                  </View>
                 </Pressable>
               );
             })}
           </View>
-          {hidden.some(Boolean) && (
-            <View style={{ flexDirection: "row" }}>
-              {dates.map((date, i) =>
-                hidden[i] ? (
-                  <Pressable
-                    key={date}
-                    accessibilityRole="button"
-                    onPress={() => reveal(date)}
-                    accessibilityLabel={
-                      dateLabel(date) +
-                      " 숨긴 일정 " +
-                      hidden[i] +
-                      "개 포함 전체 보기"
-                    }
-                    style={{
-                      flex: 1,
-                      minHeight: 48,
-                      justifyContent: "center",
-                      alignItems: "center",
-                    }}
-                  >
-                    <AppText variant="caption" numberOfLines={1}>
-                      +{hidden[i]}
-                    </AppText>
-                  </Pressable>
-                ) : (
-                  <View key={date} style={{ flex: 1 }} />
-                ),
-              )}
-            </View>
-          )}
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }

@@ -18,10 +18,16 @@ import { TaskLine, TaskFailure } from "../task/Rows";
 import { useDays } from "../dday/Store";
 import { calendarDays } from "@/services/dday/calculate";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppState, FlatList, Pressable, ScrollView, View } from "react-native";
+import { AppState, FlatList, Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNetworkState } from "expo-network";
-import { useDisplay, density } from "@/storage/calendarDisplay";
+import { Filters } from "./Filters";
+import {
+  readSources,
+  eventSource,
+  encodeSources,
+} from "@/services/calendar/filters";
+import { useDisplay } from "@/storage/calendarDisplay";
 import { selectMonth } from "@/utils/picker";
 import { indexEvents, occurrenceKey } from "@/services/calendar/layout";
 import { Timeline } from "./Timeline";
@@ -30,7 +36,6 @@ import Feather from "@expo/vector-icons/Feather";
 import {
   AppText,
   AppButton,
-  AppChip,
   AppIconButton,
   Row,
   EmptyState,
@@ -164,9 +169,13 @@ export default function Calendar() {
   const network = useNetworkState();
   const offline =
     network.isConnected === false || network.isInternetReachable === false;
-  const filter = source === "커플" && !pair ? "전체" : source;
-  const includeDays = settings.days && ["전체", "D-Day"].includes(filter),
-    includeTasks = settings.tasks && ["전체", "Task"].includes(filter);
+  const [viewport, measure] = useState(0);
+  const [toolbar, measureToolbar] = useState(0);
+  const paired = !!pair;
+  const sources = useMemo(() => readSources(source, paired), [source, paired]);
+  const filter = encodeSources(sources, paired);
+  const includeDays = settings.days && sources.includes("D-Day");
+  const includeTasks = settings.tasks && sources.includes("Task");
   const { colors } = useTheme();
   const [now, tick] = useState(() => new Date());
   const today = localClock(now, zone).date;
@@ -311,9 +320,9 @@ export default function Calendar() {
         denied
           ? rows.map((r) => (r.linked ? { ...r, linked: false } : r))
           : rows,
-        filter,
+        eventSource(sources),
       ),
-      ...(pair && ["전체", "커플"].includes(filter)
+      ...(pair && sources.includes("커플")
         ? togetherEvents(pair, from, to, zone, true)
         : []),
     ];
@@ -321,7 +330,7 @@ export default function Calendar() {
     snapshot,
     key,
     categories,
-    filter,
+    sources,
     pair,
     from,
     to,
@@ -382,180 +391,88 @@ export default function Calendar() {
     reveal: (day: string) => {
       pick(day);
       chooseMode("day");
+      top.current?.scrollToOffset({ offset: 0, animated: false });
     },
   };
   const header = (
-    <View style={{ gap: 4 }}>
-      <Row style={{ gap: 0 }}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => pick(today)}
-          style={{ minWidth: 48, minHeight: 48, justifyContent: "center" }}
-        >
-          <AppText variant="large" style={{ color: colors.primary }}>
-            오늘
-          </AppText>
-        </Pressable>
-        <AppText variant="caption" style={{ flex: 1, color: colors.muted }}>
-          {dateLabel(selected)}
-        </AppText>
-        <AppIconButton
-          icon="chevron-left"
-          label="이전 기간"
-          onPress={() => move(-1)}
-        />
-        <AppIconButton
-          icon="chevron-right"
-          label="다음 기간"
-          onPress={() => move(1)}
-        />
-      </Row>
-      {searching && (
-        <Reveal style={{ gap: 8 }}>
-          <AppTextInput
-            autoFocus
-            accessibilityLabel="일정 검색어"
-            placeholder="제목, 장소, 메모 검색"
-            value={query}
-            onChangeText={type}
-          />
-          <AppText variant="caption" style={{ color: colors.muted }}>
-            현재 보기 · {from} ~ {visible.at(-1)}
-          </AppText>
-        </Reveal>
-      )}
-      {jump && (
-        <PickerDialog
-          mode="month"
-          label="연월 선택"
-          zone={zone}
-          value={selected}
-          update={(value) => {
-            if (validDay(value))
-              pick((day) =>
-                selectMonth(
-                  day,
-                  Number(value.slice(0, 4)),
-                  Number(value.slice(5, 7)),
-                ),
-              );
-          }}
-          cancel={() => showJump(false)}
-        />
-      )}
-      <Segments
-        labels={modesList.map((m) => modes[m])}
-        index={modesList.indexOf(mode)}
-        select={(i) => chooseMode(modesList[i])}
-      />
-      {warning ? <AppText>{warning}</AppText> : null}
-      {options && (
-        <View style={{ gap: 8 }}>
-          <AppText>시작 보기</AppText>
-          <Row style={{ flexWrap: "wrap" }}>
-            <AppChip
-              label="마지막 보기"
-              selected={display.initial === "last"}
-              onPress={() => configure({ initial: "last" })}
-            />
-            {(Object.keys(modes) as Mode[]).map((m) => (
-              <AppChip
-                key={m}
-                label={modes[m]}
-                selected={display.initial === m}
-                onPress={() => configure({ initial: m })}
-              />
-            ))}
-          </Row>
-          <Row style={{ flexWrap: "wrap" }}>
-            {([0, 1] as const).map((start) => (
-              <AppChip
-                key={start}
-                label={start ? "월요일 시작" : "일요일 시작"}
-                selected={display.start === start}
-                onPress={() => configure({ start })}
-              />
-            ))}
-            <AppChip
-              label="인접 월 표시"
-              selected={display.adjacent}
-              onPress={() => configure({ adjacent: !display.adjacent })}
-            />
-            <AppChip
-              label="글자 대비 높이기"
-              selected={display.contrast}
-              onPress={() => configure({ contrast: !display.contrast })}
-            />
-          </Row>
-          <AppText>월간 일정 간격</AppText>
-          <Row style={{ flexWrap: "wrap" }}>
-            {(Object.keys(density) as (keyof typeof density)[]).map(
-              (spacing) => (
-                <AppChip
-                  key={spacing}
-                  label={density[spacing]}
-                  selected={display.spacing === spacing}
-                  onPress={() => configure({ spacing })}
-                />
-              ),
-            )}
-          </Row>
-        </View>
-      )}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 4, flexGrow: 1 }}
-      >
-        {[
-          "전체",
-          "DAYS",
-          ...(pair ? ["커플"] : []),
-          "Google Calendar",
-          "D-Day",
-          "Task",
-        ].map((x) => (
+    <View>
+      <View onLayout={(e) => measureToolbar(e.nativeEvent.layout.height)}>
+        <Row style={{ gap: 0 }}>
           <Pressable
-            accessibilityRole="radio"
-            accessibilityState={{ selected: filter === x }}
-            accessibilityLabel={
-              x === "DAYS" ? "개인" : x === "Task" ? "To-Do" : x
-            }
-            key={x}
-            onPress={() => selectSource(x)}
-            style={{
-              minHeight: 48,
-              minWidth: 48,
-              flexGrow: 1,
-              justifyContent: "center",
-            }}
+            accessibilityRole="button"
+            onPress={() => pick(today)}
+            style={{ minWidth: 48, minHeight: 48, justifyContent: "center" }}
           >
-            <View
-              style={{
-                borderRadius: 12,
-                backgroundColor: x === filter ? colors.selected : "transparent",
-                paddingVertical: 8,
-                paddingHorizontal: 8,
-                alignItems: "center",
-              }}
-            >
-              <AppText
-                variant={x === filter ? "label" : "caption"}
-                style={{ color: x === filter ? colors.primary : colors.muted }}
-              >
-                {x === "DAYS" ? "개인" : x === "Task" ? "To-Do" : x}
-              </AppText>
-            </View>
+            <AppText variant="large" style={{ color: colors.primary }}>
+              오늘
+            </AppText>
           </Pressable>
-        ))}
-      </ScrollView>
-      <SyncStatus showDisconnected={filter === "Google Calendar"} />
+          <AppText variant="caption" style={{ flex: 1, color: colors.muted }}>
+            {dateLabel(selected)}
+          </AppText>
+          <AppIconButton
+            icon="chevron-left"
+            label="이전 기간"
+            onPress={() => move(-1)}
+          />
+          <AppIconButton
+            icon="chevron-right"
+            label="다음 기간"
+            onPress={() => move(1)}
+          />
+        </Row>
+        {searching && (
+          <Reveal style={{ gap: 8 }}>
+            <AppTextInput
+              autoFocus
+              accessibilityLabel="일정 검색어"
+              placeholder="제목, 장소, 메모 검색"
+              value={query}
+              onChangeText={type}
+            />
+            <AppText variant="caption" style={{ color: colors.muted }}>
+              현재 보기 · {from} ~ {visible.at(-1)}
+            </AppText>
+          </Reveal>
+        )}
+        {jump && (
+          <PickerDialog
+            mode="month"
+            label="연월 선택"
+            zone={zone}
+            value={selected}
+            update={(value) => {
+              if (validDay(value))
+                pick((day) =>
+                  selectMonth(
+                    day,
+                    Number(value.slice(0, 4)),
+                    Number(value.slice(5, 7)),
+                  ),
+                );
+            }}
+            cancel={() => showJump(false)}
+          />
+        )}
+        <Segments
+          labels={modesList.map((m) => modes[m])}
+          index={modesList.indexOf(mode)}
+          select={(i) => chooseMode(modesList[i])}
+        />
+        {warning ? <AppText>{warning}</AppText> : null}
+        <SyncStatus showDisconnected={filter === "Google Calendar"} />
+      </View>
       {!term && mode !== "agenda" && (
         <Swipe move={move}>
-          <Month {...grid} />
+          <Month
+            {...grid}
+            available={
+              mode === "month" ? viewport - toolbar - 4 : undefined
+            }
+          />
         </Swipe>
       )}
-      <Row>
+      <Row style={{ marginTop: 12 }}>
         <View style={{ flex: 1 }}>
           <SectionHeader>
             {term
@@ -662,8 +579,7 @@ export default function Calendar() {
         <View
           style={{
             paddingHorizontal: page.gutter,
-            paddingTop: 8,
-            paddingBottom: 4,
+            paddingTop: 2,
           }}
         >
           <Row style={{ gap: 0, flexWrap: "wrap" }}>
@@ -705,27 +621,59 @@ export default function Calendar() {
                 type("");
               }}
             />
-            <AppIconButton
-              icon="sliders"
-              label="표시 설정"
-              onPress={() => {
-                top.current?.scrollToOffset({ offset: 0, animated: false });
-                showOptions((v) => !v);
-              }}
-            />
+            <View>
+              <AppIconButton
+                icon="sliders"
+                label={
+                  filter === "전체"
+                    ? "일정 필터 및 표시 설정"
+                    : "일정 필터 적용 중 · 표시 설정"
+                }
+                onPress={() => showOptions(true)}
+              />
+              {filter !== "전체" && (
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: "absolute",
+                    right: 7,
+                    top: 7,
+                    width: 9,
+                    height: 9,
+                    borderRadius: 5,
+                    backgroundColor: colors.accent,
+                  }}
+                />
+              )}
+            </View>
             <AddAction
               label="일정 추가"
               onPress={() => open({ date: selected, zone })}
             />
           </Row>
         </View>
+        {options && (
+          <Filters
+            display={display}
+            paired={paired}
+            sources={sources}
+            close={() => showOptions(false)}
+            apply={(value, next) => {
+              if (value !== filter) selectSource(value);
+              if (next !== display) configure(next);
+              showOptions(false);
+              top.current?.scrollToOffset({ offset: 0, animated: false });
+            }}
+          />
+        )}
         <FlatList
+          onLayout={(e) => measure(e.nativeEvent.layout.height)}
           ref={top}
-          style={{ flex: 1 }}
+          style={{ flex: 1, marginBottom: inset }}
           contentContainerStyle={{
             paddingHorizontal: page.gutter,
             paddingTop: 0,
-            paddingBottom: inset + 24,
+            paddingBottom: 24,
           }}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}

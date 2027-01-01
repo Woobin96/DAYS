@@ -39,7 +39,7 @@ export function indexEvents(rows: Occurrence[], dates: string[], zone: string) {
 type Bar = { key: string; event: Occurrence; left: number; right: number; lane: number };
 
 // Reserve one lane for the entire clipped span, including any interior gaps.
-export function weeks(days: string[], byDay: Record<string, Occurrence[]>, limit: number) {
+export function weeks(days: string[], byDay: Record<string, Occurrence[]>, limit: number, reserveMore = false) {
   const result = [];
   let previous = new Map<string, number>();
   for (let offset = 0; offset < days.length; offset += 7) {
@@ -56,6 +56,10 @@ export function weeks(days: string[], byDay: Record<string, Occurrence[]>, limit
     const bars: Bar[] = [];
     const masks = Array(limit).fill(0);
     const hidden = dates.map(d => byDay[d]?.length ?? 0);
+    // Preoccupy the last lane only on dates that need an overflow action.
+    if (reserveMore) hidden.forEach((count, i) => {
+      if (count > limit) masks[limit - 1] |= 1 << i;
+    });
     const next = new Map<string, number>();
     for (const bar of [...spans.values()].sort((a, b) =>
       Number(previous.has(b.key)) - Number(previous.has(a.key)) ||

@@ -13,7 +13,6 @@ export type Display = {
 const defaults: Display = {
   start: 0, adjacent: true, contrast: false, spacing: "normal", initial: "last",
 };
-const sources = ["전체", "DAYS", "커플", "Google Calendar", "D-Day", "Task"];
 
 export function useDisplay(user: string, widget: boolean) {
   const [display, setDisplay] = useState(defaults);
@@ -30,7 +29,7 @@ export function useDisplay(user: string, widget: boolean) {
     Promise.all([key, modeKey, sourceKey].map(k => AsyncStorage.getItem(k)))
       .then(([raw, last, saved]) => {
         if (!active) return;
-        if (saved && sources.includes(saved) && !changed.current.has(sourceKey))
+        if (saved && !changed.current.has(sourceKey))
           select(saved);
         if (last && Object.hasOwn(modes, last) && !changed.current.has(modeKey))
           setMode(last as Mode);
