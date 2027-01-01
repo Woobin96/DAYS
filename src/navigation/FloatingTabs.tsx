@@ -1,21 +1,59 @@
+import { BlurView } from "expo-blur";
 import type { Tabs } from "expo-router";
 import {
   PlatformPressable,
   useLinkBuilder,
 } from "expo-router/react-navigation";
 import { type ComponentProps, useEffect } from "react";
-import { Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, {
-  Easing,
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from "react-native-reanimated";
 import { useSettings } from "@/features/account/Settings";
 import { useTheme } from "@/theme";
-import { motion } from "@/theme/tokens";
+import { dark } from "@/theme/tokens";
+import { liquidFrame } from "./metrics";
 import { useTabLayout } from "./TabLayout";
+
+const capsuleColors = {
+  light: {
+    surface: "#FFFFFF",
+    border: "#E9E3DC",
+    pill: "#FFE9DA",
+    active: "#D97739",
+    inactive: "#8C8782",
+    activeLabel: "#AA4818",
+    inactiveLabel: "#6F6964",
+    ripple: "#D9773926",
+    shadow: "0px 3px 10px rgba(0,0,0,0.08)",
+  },
+  dark: {
+    surface: "#24262C",
+    border: "#35373D",
+    pill: "#493125",
+    active: "#FF9355",
+    inactive: "#A6A6AA",
+    activeLabel: "#FF9355",
+    inactiveLabel: "#A6A6AA",
+    ripple: "#FF935526",
+    shadow: "0px 3px 10px rgba(0,0,0,0.18)",
+  },
+} as const;
+
+// Critically damped. Retarget the same two springs, including their velocity.
+function glide(index: number, frequency: number) {
+  return withSpring(index, {
+    mass: 1,
+    stiffness: frequency ** 2,
+    damping: 2 * frequency,
+    energyThreshold: 0.0001,
+    overshootClamping: true,
+    reduceMotion: ReduceMotion.System,
+  });
+}
 
 type Props = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
@@ -27,28 +65,28 @@ export function FloatingTabs({
 }: Props) {
   const layout = useTabLayout();
   const { colors, fonts } = useTheme();
-  const paint = {
-    active: colors.text,
-    inactive: colors.muted,
-    ripple: colors.selected,
-  };
+  const paint = colors === dark ? capsuleColors.dark : capsuleColors.light;
   const { pulse } = useSettings();
   const { buildHref } = useLinkBuilder();
   const index = state.index;
   // Animate in tab units so a fold/resize immediately uses the new geometry.
-  const position = useSharedValue(index);
+  const head = useSharedValue(index);
+  const tail = useSharedValue(index);
   const slot = layout?.slot ?? 0;
+  const diameter = layout?.diameter ?? 0;
   useEffect(() => {
-    position.value = withTiming(index, {
-      duration: motion.change,
-      easing: Easing.out(Easing.cubic),
-      reduceMotion: ReduceMotion.System,
-    });
-  }, [index, position]);
-  const slide = useAnimatedStyle(
-    () => ({ transform: [{ translateX: position.value * slot }] }),
-    [position, slot],
-  );
+    head.value = glide(index, 48);
+    tail.value = glide(index, 34);
+  }, [index, head, tail]);
+  const slide = useAnimatedStyle(() => {
+    const { translateX, scaleX, scaleY } = liquidFrame(
+      head.value,
+      tail.value,
+      slot,
+      diameter,
+    );
+    return { transform: [{ translateX }, { scaleX }, { scaleY }] };
+  }, [head, tail, slot, diameter]);
   if (!layout || layout.hidden) return null;
   const { height, width, bottom, padding, label, scale } = layout;
   return (
@@ -56,25 +94,45 @@ export function FloatingTabs({
       pointerEvents="box-none"
       style={{
         position: "absolute",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: height + bottom,
-        paddingBottom: bottom,
-        alignItems: "center",
-        backgroundColor: colors.surface,
-        borderTopWidth: 1,
-        borderColor: colors.border,
+        alignSelf: "center",
+        bottom,
+        width,
+        height,
+        padding,
+        borderRadius: height / 2,
+        borderWidth: 1,
+        borderColor: paint.border,
+        boxShadow: paint.shadow,
       }}
     >
       <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { borderRadius: height / 2, overflow: "hidden" },
+        ]}
+      >
+        {Platform.OS !== "android" && (
+          <BlurView
+            style={StyleSheet.absoluteFill}
+            tint={colors === dark ? "dark" : "light"}
+            intensity={38}
+          />
+        )}
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor:
+                paint.surface + (Platform.OS === "android" ? "F0" : "CE"),
+            },
+          ]}
+        />
+      </View>
+      <View
         role="tablist"
         pointerEvents="box-none"
-        style={{
-          width: width - 2 * (padding + 1),
-          flex: 1,
-          flexDirection: "row",
-        }}
+        style={{ flex: 1, flexDirection: "row" }}
       >
         <Animated.View
           testID="tab-indicator"
@@ -82,12 +140,12 @@ export function FloatingTabs({
           style={[
             {
               position: "absolute",
-              left: (slot - 28) / 2,
-              top: 0,
-              height: 3,
-              width: 28,
-              borderRadius: 2,
-              backgroundColor: colors.accent,
+              left: (slot - diameter) / 2,
+              top: (height - 2 * (padding + 1) - diameter) / 2,
+              width: diameter,
+              height: diameter,
+              borderRadius: diameter / 2,
+              backgroundColor: paint.pill,
             },
             slide,
           ]}
@@ -127,8 +185,8 @@ export function FloatingTabs({
                 minWidth: 0,
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 4,
-                borderRadius: 8,
+                gap: 2,
+                borderRadius: height / 2,
                 overflow: "hidden",
               }}
             >
@@ -139,7 +197,7 @@ export function FloatingTabs({
                 adjustsFontSizeToFit
                 style={{
                   fontSize: label,
-                  color,
+                  color: focused ? paint.activeLabel : paint.inactiveLabel,
                   includeFontPadding: false,
                   fontFamily: fonts
                     ? focused

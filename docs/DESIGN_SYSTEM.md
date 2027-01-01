@@ -27,7 +27,7 @@
 - Pretendard와 시스템 폴백을 사용한다. 제목은 32·28·22·18, 본문은 16·15, 보조 텍스트는 13이다. 시간과 수치에는 고정폭 숫자를 사용한다. 날짜와 탭처럼 열 수가 고정된 곳은 배율 상한 또는 자동 맞춤을 사용한다.
 - 간격은 4·8·12·16·20·24·32·40·48dp를 기준으로 한다. Safe Area를 뺀 폭이 360 미만이면 좌우 16, 600 미만이면 20, 그 이상이면 32를 쓴다. 가용 폭이 800 × max(1, 글자 배율) 이상이면 Columns에서 두 열로 전환한다.
 - [공통 UI](../src/components/index.tsx)의 AppScreen·AppHeader·AppButton·AppIconButton·AppCard·AppChip·AppTextInput·Segments·EmptyState·AppSkeleton·Toast·BottomSheet를 활용한다. 설정 행은 account/Parts의 Group과 Item, 고정 추가는 AddAction, 공통 모달과 전환은 Motion에 있다.
-- PickerField에서 DaysDatePicker와 DaysTimePicker를 호출한다. 선택 범위, 선택 확정, 선택 취소와 삭제를 분리한다. 기존 탭 파일인 FloatingTabs는 고정 바를 그리며 기존 경로, 리스너와 키보드·하단 여백 계산을 재사용한다.
-- 선택과 완료는 약 160ms, 탭 표시와 등장 전환은 210ms다. 탭 화면과 모달은 Router·플랫폼의 전환 시간을 사용하며 동작 줄이기 설정을 반영한다. 인트로와 픽셀 캐릭터의 기존 재생 설정을 유지한다.
+- PickerField에서 DaysDatePicker와 DaysTimePicker를 호출한다. 선택 범위, 선택 확정, 선택 취소와 삭제를 분리한다. FloatingTabs는 [플로팅 캡슐](./gnb/LIQUID.md)을 표시한다. 기존 경로, 리스너와 키보드·하단 여백 계산을 재사용한다.
+- 선택과 완료는 약 160ms, 등장 전환은 210ms다. 탭 인디케이터는 약 210ms 동안 늘어났다가 원형으로 돌아온다. 탭 화면과 모달은 Router·플랫폼의 전환 시간을 사용하며 동작 줄이기 설정을 반영한다. 인트로와 픽셀 캐릭터의 기존 재생 설정을 유지한다.
 
 [실제 비교 이미지와 한계](redesign/README.md)
