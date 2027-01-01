@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { monthDays } from "../src/services/calendar/dates.ts";
-import { gridMetrics } from "../src/services/calendar/grid.ts";
+import { gridMetrics, monthParts } from "../src/services/calendar/grid.ts";
 import { weeks } from "../src/services/calendar/layout.ts";
 import { encodeSources, eventSource, readSources } from "../src/services/calendar/filters.ts";
 
@@ -37,4 +37,33 @@ test("CAL-009..011 overflow reserves only affected cells and preserves spans",()
  assert.deepEqual(week.hidden,[2,0,0,0,0,0,0]);
  assert.equal(week.bars[0].right,1);
  assert.equal(week.bars.filter(x=>x.left===0).length,2);
+});
+
+test("Month boundary paint follows the displayed year and month, never the device date", () => {
+  const dates = monthDays("2027-01-02").slice(0, 7);
+  assert.deepEqual(monthParts(dates, 2, 6, "2027-01"), [
+    { outside: true, days: 3 }, { outside: false, days: 2 },
+  ]);
+  assert.deepEqual(monthParts(dates, 2, 6, "2026-12"), [
+    { outside: false, days: 3 }, { outside: true, days: 2 },
+  ]);
+  assert.deepEqual(monthParts(dates, 4, 4, "2027-01"), [{ outside: true, days: 1 }]);
+  assert.deepEqual(monthParts(dates, 5, 6, "2026-01"), [{ outside: true, days: 2 }]);
+  assert.deepEqual(monthParts(dates, 0, 6), [{ outside: false, days: 7 }]);
+});
+
+test("A mixed-month bar keeps its original event, lane, count and one touch target", () => {
+  const dates = monthDays("2026-12-15", 1).slice(-7);
+  const event = { id: "trip", sourceId: "personal", color: "blue" };
+  const byDay = Object.fromEntries(dates.map(d => [d, [event]]));
+  const [week] = weeks(dates, byDay, 2, true);
+  assert.equal(week.bars.length, 1);
+  const [bar] = week.bars;
+  assert.deepEqual(monthParts(dates, bar.left, bar.right, "2026-12"), [
+    { outside: false, days: 4 }, { outside: true, days: 3 },
+  ]);
+  assert.equal(bar.lane, 0);
+  assert.equal(bar.event, event);
+  assert.ok(week.hidden.every(n => n === 0));
+  assert.ok(dates.every(d => byDay[d][0] === event));
 });

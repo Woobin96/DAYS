@@ -1,5 +1,6 @@
 import { usePage } from "@/components/Layout";
-import { Segments, AppTextInput } from "@/components";
+import { AppTextInput } from "@/components";
+import { CalendarControls } from "./CalendarControls";
 import { Reveal } from "@/components/Motion";
 import { useTogether } from "../together/Store";
 import { togetherEvents } from "@/services/together/model";
@@ -51,11 +52,9 @@ import {
   localClock,
 } from "@/utils/dates";
 import {
-  modes,
   monthDays,
   advance,
   fields,
-  type Mode,
 } from "@/services/calendar/dates";
 import type { Occurrence } from "@/services/calendar/types";
 
@@ -164,7 +163,6 @@ export default function Calendar() {
   const [searching, search] = useState(false),
     [query, type] = useState("");
   const term = query.trim().toLocaleLowerCase();
-  const modesList = Object.keys(modes) as Mode[];
   const [options, showOptions] = useState(false);
   const network = useNetworkState();
   const offline =
@@ -397,30 +395,8 @@ export default function Calendar() {
   const header = (
     <View>
       <View onLayout={(e) => measureToolbar(e.nativeEvent.layout.height)}>
-        <Row style={{ gap: 0 }}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => pick(today)}
-            style={{ minWidth: 48, minHeight: 48, justifyContent: "center" }}
-          >
-            <AppText variant="large" style={{ color: colors.primary }}>
-              오늘
-            </AppText>
-          </Pressable>
-          <AppText variant="caption" style={{ flex: 1, color: colors.muted }}>
-            {dateLabel(selected)}
-          </AppText>
-          <AppIconButton
-            icon="chevron-left"
-            label="이전 기간"
-            onPress={() => move(-1)}
-          />
-          <AppIconButton
-            icon="chevron-right"
-            label="다음 기간"
-            onPress={() => move(1)}
-          />
-        </Row>
+        <CalendarControls mode={mode} choose={chooseMode} move={move}
+          today={() => pick(today)} selected={selected} />
         {searching && (
           <Reveal style={{ gap: 8 }}>
             <AppTextInput
@@ -454,11 +430,6 @@ export default function Calendar() {
             cancel={() => showJump(false)}
           />
         )}
-        <Segments
-          labels={modesList.map((m) => modes[m])}
-          index={modesList.indexOf(mode)}
-          select={(i) => chooseMode(modesList[i])}
-        />
         {warning ? <AppText>{warning}</AppText> : null}
         <SyncStatus showDisconnected={filter === "Google Calendar"} />
       </View>
@@ -571,7 +542,7 @@ export default function Calendar() {
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
-      style={{ flex: 1, backgroundColor: colors.background }}
+      style={{ flex: 1, backgroundColor: colors.calendarBackground }}
     >
       <View
         style={{ flex: 1, width: "100%", alignSelf: "center", maxWidth: 900 }}
@@ -579,7 +550,6 @@ export default function Calendar() {
         <View
           style={{
             paddingHorizontal: page.gutter,
-            paddingTop: 2,
           }}
         >
           <Row style={{ gap: 0, flexWrap: "wrap" }}>
@@ -601,6 +571,7 @@ export default function Calendar() {
                 <AppText
                   accessibilityRole="header"
                   variant={page.narrow ? "h3" : page.compact ? "h2" : "h1"}
+                  style={{ fontSize: page.narrow ? 19 : page.compact ? 22 : 26 }}
                 >
                   {page.narrow
                     ? selected.slice(0, 7).replace("-", ". ")

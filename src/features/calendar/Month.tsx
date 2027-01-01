@@ -1,5 +1,6 @@
 import {
   Platform,
+  StyleSheet,
   PanResponder,
   Pressable,
   View,
@@ -7,14 +8,14 @@ import {
 } from "react-native";
 import type { ReactNode } from "react";
 import { Selection } from "@/components/Motion";
-import { gridMetrics } from "@/services/calendar/grid";
+import { gridMetrics, monthParts } from "@/services/calendar/grid";
 import { brandColors } from "@/theme/tokens";
 import { AppText, Row } from "@/components";
 import { useTheme } from "@/theme";
 import { weekdays, weekdayOf, dateLabel } from "@/utils/dates";
 import { isHoliday, weekdayColor } from "@/services/calendar/dates";
 import type { Occurrence } from "@/services/calendar/types";
-import { weeks, occurrenceKey } from "@/services/calendar/layout";
+import { weeks } from "@/services/calendar/layout";
 import type { Display } from "@/storage/calendarDisplay";
 import { useCalendar } from "./Store";
 
@@ -83,12 +84,13 @@ export function Month({
     display.spacing,
   );
   const rows = weeks(days, byDay, capacity, true);
-  const line = colors.calendarGrid;
+  const compact = available === undefined;
+  const month = compact ? undefined : selected.slice(0, 7);
+  const outside = (date: string) => month !== undefined && date.slice(0, 7) !== month;
+  const contentOpacity = (date: string) => outside(date) ? 0.25 : 1;
   return (
     <View
       style={{
-        borderWidth: 1,
-        borderColor: line,
         marginHorizontal: available === undefined ? 0 : -8,
         overflow: "hidden",
       }}
@@ -98,7 +100,7 @@ export function Month({
           gap: 0,
           height: header,
           borderBottomWidth: 1,
-          borderColor: line,
+          borderColor: colors.calendarWeek,
         }}
       >
         {days.slice(0, 7).map((d) => (
@@ -121,7 +123,6 @@ export function Month({
         for (const bar of bars)
           for (let i = bar.left; i <= bar.right; i++)
             last[i] = Math.max(last[i], bar.lane);
-        const compact = available === undefined;
         const occupied = Math.max(
           0,
           ...last.map((end, i) => end + 1 + Number(!!hidden[i])),
@@ -133,26 +134,20 @@ export function Month({
               height: compact
                 ? Math.max(48, dateHeight + occupied * step + 1)
                 : height,
-              borderBottomWidth: row === rows.length - 1 ? 0 : 1,
-              borderColor: line,
+              borderBottomWidth: 1,
+              borderColor: row === rows.length - 1 ? "transparent" : colors.calendarWeek,
             }}
           >
             <View style={{ flexDirection: "row", flex: 1 }}>
               {dates.map((date, i) => {
-                const dim =
-                  !compact && date.slice(0, 7) !== selected.slice(0, 7);
-                const chosen = date === selected,
-                  current = date === today;
-                const events = byDay[date] ?? [],
-                  tasks = taskDays?.has(date),
-                  hearts = special?.[date]?.length;
-                const cell = {
-                  flex: 1,
-                  borderLeftWidth: i ? 1 : 0,
-                  borderColor: line,
-                };
+                const dim = outside(date);
+                const chosen = date === selected;
+                const current = date === today;
+                const events = byDay[date] ?? [];
+                const tasks = taskDays?.has(date);
+                const hearts = special?.[date]?.length;
                 if (dim && !display.adjacent)
-                  return <View key={date} style={cell} />;
+                  return <View key={date} style={{ flex: 1 }} />;
                 return (
                   <Pressable
                     key={date}
@@ -169,35 +164,35 @@ export function Month({
                     }
                     onPress={() => pick(date)}
                     style={{
-                      ...cell,
+                      flex: 1,
                       alignItems: "center",
-                      paddingTop: 1,
-                      backgroundColor: chosen ? colors.selected : undefined,
+                      paddingTop: 3,
+                      opacity: contentOpacity(date),
                     }}
                   >
                     <Selection
                       active={chosen}
                       style={{
-                        width: dateHeight - 2,
-                        height: dateHeight - 2,
+                        width: dateHeight - 6,
+                        height: dateHeight - 6,
                         borderRadius: dateHeight,
                         alignItems: "center",
                         justifyContent: "center",
-                        backgroundColor: current
+                        backgroundColor: current && !dim
                           ? colors.accent
-                          : "transparent",
-                        borderWidth: chosen ? 1.5 : 0,
-                        borderColor: current ? colors.text : colors.primary,
-                        opacity: dim && !current ? 0.55 : 1,
+                          : chosen ? colors.selected : "transparent",
                       }}
                     >
                       <AppText
-                        variant="label"
+                        variant="large"
                         numberOfLines={1}
                         maxFontSizeMultiplier={1.5}
                         style={{
-                          lineHeight: 17,
-                          color: current
+                          fontSize: 14,
+                          lineHeight: 18,
+                          letterSpacing: 0,
+                          includeFontPadding: false,
+                          color: current && !dim
                             ? brandColors.midnight
                             : events.some(isHoliday)
                               ? colors.error
@@ -208,7 +203,7 @@ export function Month({
                       </AppText>
                     </Selection>
                     <View
-                      style={{ position: "absolute", right: 2, top: 4, gap: 3 }}
+                      style={{ position: "absolute", right: 3, top: 6, gap: 3 }}
                     >
                       {tasks && (
                         <View
@@ -235,6 +230,21 @@ export function Month({
                 );
               })}
             </View>
+            {/* Separate rules stay at full opacity even when adjacent dates are hidden. */}
+            {dates.slice(1).map((date, i) => (
+              <View
+                key={date}
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  top: 3,
+                  bottom: 3,
+                  left: `${(100 * (i + 1)) / dates.length}%`,
+                  width: StyleSheet.hairlineWidth,
+                  backgroundColor: colors.calendarDay,
+                }}
+              />
+            ))}
             {dates.map((date, i) =>
               hidden[i] ? (
                 <Pressable
@@ -250,6 +260,7 @@ export function Month({
                   style={{
                     position: "absolute",
                     top: dateHeight + (last[i] + 1) * step,
+                    opacity: contentOpacity(date),
                     bottom: 0,
                     left: `${(100 * i) / dates.length}%`,
                     width: `${100 / dates.length}%`,
@@ -271,13 +282,12 @@ export function Month({
                 </Pressable>
               ) : null,
             )}
-            {/* Paint an opaque base over cell dividers before tinting a continuous span. */}
-            {bars.map(({ event, left, right, lane }) => {
-              const color =
-                event.google?.color ?? colors[event.color ?? "primary"];
+            {bars.map(({ key, event, left, right, lane }) => {
+              const color = event.google?.color ?? colors[event.color ?? "primary"];
+              const parts = monthParts(dates, left, right, month);
               return (
                 <Pressable
-                  key={occurrenceKey(event)}
+                  key={key}
                   accessibilityRole="button"
                   accessibilityLabel={event.title + " 상세"}
                   onPress={() => open({ date: dates[left], event })}
@@ -287,37 +297,54 @@ export function Month({
                     height: step - (display.spacing === "wide" ? 3 : 2),
                     left: `${(100 * left) / dates.length}%`,
                     right: `${(100 * (dates.length - 1 - right)) / dates.length}%`,
-                    marginHorizontal: 1,
-                    borderRadius: 3,
+                    flexDirection: "row",
+                    marginHorizontal: 1.5,
+                    borderRadius: 4,
                     overflow: "hidden",
-                    backgroundColor: colors.background,
+                    backgroundColor: colors.calendarBackground,
                   }}
                 >
-                  <View
-                    style={{
-                      flex: 1,
-                      backgroundColor: color + (display.contrast ? "10" : "26"),
-                      borderLeftWidth: 2,
-                      borderLeftColor: color,
-                      justifyContent: "center",
-                      paddingHorizontal: 2,
-                    }}
-                  >
-                    <AppText
-                      variant={display.contrast ? "label" : "caption"}
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                      maxFontSizeMultiplier={1.5}
+                  {parts.map((part, i) => (
+                    <View
+                      key={i}
                       style={{
-                        fontSize: 12,
-                        lineHeight: 15,
-                        includeFontPadding: false,
+                        flex: part.days,
+                        minWidth: 0,
+                        justifyContent: "center",
+                        opacity: part.outside ? 0.25 : 1,
                       }}
                     >
-                      {event.shared ? "우리 · " : ""}
-                      {event.title}
-                    </AppText>
-                  </View>
+                      <View style={{
+                        ...StyleSheet.absoluteFill,
+                        backgroundColor: color,
+                        opacity: display.contrast ? 0.07 : 0.14,
+                      }} />
+                      {i === 0 && (
+                        <View style={{
+                          position: "absolute", top: 2, bottom: 2, left: 1,
+                          width: 2, borderRadius: 1, backgroundColor: color,
+                        }} />
+                      )}
+                      {(!part.outside || parts.length === 1) && (
+                        <AppText
+                          variant={display.contrast ? "label" : "large"}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                          maxFontSizeMultiplier={1.5}
+                          style={{
+                            fontSize: 11,
+                            lineHeight: 15,
+                            paddingLeft: i === 0 ? 5 : 3,
+                            paddingRight: 2,
+                            includeFontPadding: false,
+                          }}
+                        >
+                          {event.shared ? "우리 · " : ""}
+                          {event.title}
+                        </AppText>
+                      )}
+                    </View>
+                  ))}
                 </Pressable>
               );
             })}

@@ -1,5 +1,13 @@
 export const updates = [
   {
+    version: "0.2.9",
+    title: "월간 캘린더",
+    notes: [
+      "오늘은 주황색 원으로, 선택한 날은 옅은 원으로 표시해요.",
+      "이전·다음 달의 날짜와 일정은 흐리게 표시해 이번 달 일정을 구분하기 쉬워졌어요.",
+    ],
+  },
+  {
     version: "0.2.8",
     title: "캘린더와 FRIENDS 알림",
     notes: [
