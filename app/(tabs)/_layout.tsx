@@ -1,3 +1,6 @@
+import { DaysToastProvider, DaysToastHost } from "@/components/DaysToast";
+import { DeveloperProvider } from "@/features/developer/Mode";
+import { useSession } from "@/features/auth/Session";
 import { RoutineProvider } from "@/features/routine/Store";
 import { RewardHost } from "@/features/friends/Secrets";
 import { FriendsProvider } from "@/features/friends/Store";
@@ -23,18 +26,22 @@ const tabs = [
   ["my", "MY", "user"],
 ] as const;
 export default function Navigation() {
+  const { state } = useSession();
   return (
-    <CalendarProvider>
-      <SettingsProvider>
-        <FriendsProvider>
-          <Onboarding>
-            <TabLayout>
-              <TabBar />
-            </TabLayout>
-          </Onboarding>
-        </FriendsProvider>
-      </SettingsProvider>
-    </CalendarProvider>
+    <DaysToastProvider key={state.account?.id ?? "preview"}>
+      <TabLayout>
+        <CalendarProvider>
+          <SettingsProvider>
+            <FriendsProvider>
+              <Onboarding>
+                <TabBar />
+              </Onboarding>
+            </FriendsProvider>
+          </SettingsProvider>
+        </CalendarProvider>
+        <DaysToastHost />
+      </TabLayout>
+    </DaysToastProvider>
   );
 }
 function TabBar() {
@@ -45,34 +52,38 @@ function TabBar() {
       <TaskProvider>
         <RoutineProvider>
           <NoticeHost>
-            <RewardHost />
-            {widgets && <WidgetHost />}
-            <Tabs
-              tabBar={(props) => <FloatingTabs {...props} />}
-              screenOptions={{
-                headerShown: false,
-                animation: reduce ? "none" : "fade",
-                sceneStyle: { backgroundColor: colors.background },
-              }}
-            >
-              {tabs.map(([name, title, icon]) => (
-                <Tabs.Screen
-                  key={name}
-                  name={name}
-                  options={{
-                    title,
-                    tabBarIcon: ({ color, size }) => (
-                      <Feather
-                        name={icon}
-                        size={size}
-                        color={typeof color === "string" ? color : colors.muted}
-                        allowFontScaling={false}
-                      />
-                    ),
-                  }}
-                />
-              ))}
-            </Tabs>
+            <DeveloperProvider>
+              <RewardHost />
+              {widgets && <WidgetHost />}
+              <Tabs
+                tabBar={(props) => <FloatingTabs {...props} />}
+                screenOptions={{
+                  headerShown: false,
+                  animation: reduce ? "none" : "fade",
+                  sceneStyle: { backgroundColor: colors.background },
+                }}
+              >
+                {tabs.map(([name, title, icon]) => (
+                  <Tabs.Screen
+                    key={name}
+                    name={name}
+                    options={{
+                      title,
+                      tabBarIcon: ({ color, size }) => (
+                        <Feather
+                          name={icon}
+                          size={size}
+                          color={
+                            typeof color === "string" ? color : colors.muted
+                          }
+                          allowFontScaling={false}
+                        />
+                      ),
+                    }}
+                  />
+                ))}
+              </Tabs>
+            </DeveloperProvider>
           </NoticeHost>
         </RoutineProvider>
       </TaskProvider>

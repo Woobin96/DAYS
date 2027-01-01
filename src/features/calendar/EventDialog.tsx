@@ -1,3 +1,5 @@
+import { TogetherError } from "@/services/together/api";
+import { useDaysToast } from "@/components/DaysToast";
 import { AppModal } from "@/components/Motion";
 import { useTogether } from "../together/Store";
 import { encode } from "@/services/calendar/repository";
@@ -60,6 +62,7 @@ const scopes: Record<Scope, string> = {
   all: "전체 반복 일정",
 };
 export function EventDialog({ selection }: { selection: Selection }) {
+  const toast = useDaysToast();
   const { event, date, hour } = selection;
   const { pair, run } = useTogether();
 
@@ -236,8 +239,10 @@ export function EventDialog({ selection }: { selection: Selection }) {
         requestId: event.master.id,
         revision: event.master.revision,
       });
+      toast.success("일정이 저장되었습니다.");
       open(undefined);
     } catch (e) {
+      toast.error("일정을 저장하지 못했습니다.");
       await handle(e);
     } finally {
       lock.current = false;
@@ -295,6 +300,15 @@ export function EventDialog({ selection }: { selection: Selection }) {
     lock.current = true;
     wait(true);
     const original = duplicate ? undefined : event?.master;
+    const success = remove
+      ? "일정이 삭제되었습니다."
+      : shared
+        ? "공유 일정이 저장되었습니다."
+        : transfer
+          ? "일정이 저장되었습니다."
+          : event && !duplicate
+            ? "일정이 수정되었습니다."
+            : "일정이 등록되었습니다.";
     try {
       if (googleWrite) {
         if (!writers.some((c) => c.calendar_id === dest))
@@ -352,13 +366,14 @@ export function EventDialog({ selection }: { selection: Selection }) {
           etag: target?.externalRevision,
           value,
         });
+        toast.success(success);
         changed.forEach((refresh) => refresh());
         open(undefined);
         return;
       }
       if (shared || (!duplicate && event?.shared)) {
         if (!pair || remote || (sharedPair && sharedPair !== pair.id))
-          throw Error("커플 연결을 확인해 주세요.");
+          throw new TogetherError("커플 연결을 확인해 주세요.");
         await run("event", {
           id: original?.id ?? id,
           revision: original?.revision ?? 0,
@@ -368,6 +383,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
           transfer: transfer ? (shared ? "share" : "private") : undefined,
         });
         if (transfer) invalidate();
+        toast.success(success);
         changed.forEach((refresh) => refresh());
         open(undefined);
         return;
@@ -379,14 +395,26 @@ export function EventDialog({ selection }: { selection: Selection }) {
         day: event?.originalDay ?? date,
         value,
       });
+      toast.success(success);
       changed.forEach((refresh) => refresh());
     } catch (e) {
+      toast.error(
+        remove
+          ? "일정을 삭제하지 못했습니다."
+          : selection.quick
+            ? "일정을 등록하지 못했습니다."
+            : "일정을 저장하지 못했습니다.",
+      );
       if (googleWrite) {
         await handle(e);
         return;
       }
       if (e instanceof Error && (shared || event?.shared)) {
-        fail(e.message);
+        fail(
+          e instanceof TogetherError
+            ? e.message
+            : "공유 일정과 네트워크 연결을 확인해 주세요.",
+        );
         return;
       }
       fail(

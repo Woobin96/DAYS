@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import {
   createContext,
   useContext,
@@ -29,6 +30,9 @@ export function SettingsProvider({ children }: PropsWithChildren) {
     path = usePathname();
   const [value, set] = useState<Settings>(),
     [failed, fail] = useState(false);
+  const toast = useDaysToast();
+  const saved = useRef(defaults);
+  const revision = useRef(0);
   const queue = useRef(Promise.resolve());
   useEffect(() => {
     let live = true;
@@ -38,7 +42,10 @@ export function SettingsProvider({ children }: PropsWithChildren) {
         return defaults;
       })
       .then((v) => {
-        if (live) set(v);
+        if (live) {
+          saved.current = v;
+          set(v);
+        }
       });
     return () => {
       live = false;
@@ -59,13 +66,30 @@ export function SettingsProvider({ children }: PropsWithChildren) {
   }
   function change(patch: Partial<Settings>) {
     const next = { ...value!, ...patch };
+    if (
+      Object.entries(patch).every(([k, v]) => value![k as keyof Settings] === v)
+    )
+      return;
+    const request = ++revision.current;
     set(next);
     pulse(next.haptic);
     queue.current = queue.current
       .then(() => savePreferences(userId, next))
       .then(
-        () => fail(false),
-        () => fail(true),
+        () => {
+          saved.current = next;
+          if (request === revision.current) {
+            fail(false);
+            toast.success("설정이 변경되었습니다.");
+          }
+        },
+        () => {
+          if (request === revision.current) {
+            set(saved.current);
+            fail(true);
+            toast.error("설정을 저장하지 못했습니다.");
+          }
+        },
       );
   }
   return (

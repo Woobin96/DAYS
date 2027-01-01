@@ -192,7 +192,7 @@ export function RoutineCard({
   shared?: boolean;
   full?: boolean;
 }) {
-  const { list, ready, today, preview, toast, error, refresh, open } =
+  const { list, ready, today, preview, milestone, error, refresh, open } =
       useRoutine(),
     { colors } = useTheme(),
     { id } = useFriends();
@@ -236,14 +236,14 @@ export function RoutineCard({
           />
         </Row>
       )}
-      {!!toast && (
+      {!!milestone && (
         <Row>
           {id && <Sprite id={id} pose="COMPLETE" size={48} />}
           <AppText
             accessibilityLiveRegion="polite"
             style={{ flex: 1, color: colors.primary }}
           >
-            {toast}
+            {milestone}
           </AppText>
         </Row>
       )}

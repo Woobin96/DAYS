@@ -1,3 +1,4 @@
+import { DaysToastHost } from "./DaysToast";
 import { useEffect, type ReactNode } from "react";
 import { Modal, type ModalProps, type ViewProps } from "react-native";
 import Animated, {
@@ -14,7 +15,12 @@ import { motion } from "@/theme/tokens";
 
 export function AppModal({ animationType = "slide", ...props }: ModalProps) {
   const reduced = useReducedMotion();
-  return <Modal {...props} animationType={reduced ? "none" : animationType} />;
+  return (
+    <Modal {...props} animationType={reduced ? "none" : animationType}>
+      {props.children}
+      {props.visible !== false && <DaysToastHost modal />}
+    </Modal>
+  );
 }
 export function Reveal({ children, style, ...rest }: ViewProps) {
   return (

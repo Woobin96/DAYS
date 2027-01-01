@@ -1,4 +1,6 @@
-import {AppModal} from "@/components/Motion";
+import { TogetherError } from "@/services/together/api";
+import { useDaysToast } from "@/components/DaysToast";
+import { AppModal } from "@/components/Motion";
 import { useState, useEffect } from "react";
 import { Share, View, Platform, Image } from "react-native";
 import {
@@ -46,6 +48,7 @@ export function People({ people }: { people: Person[] }) {
   );
 }
 export function useAction() {
+  const toast = useDaysToast();
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
   async function act(fn: () => Promise<unknown>) {
@@ -55,8 +58,9 @@ export function useAction() {
     try {
       await fn();
     } catch (e) {
+      toast.error("요청을 처리하지 못했습니다. 연결을 확인해 주세요.");
       fail(
-        e instanceof Error && e.message
+        e instanceof TogetherError && e.message
           ? e.message
           : "처리하지 못했습니다. 다시 시도해 주세요.",
       );
@@ -247,7 +251,7 @@ function Connect({ initial, close }: { initial: string; close: () => void }) {
                         { code },
                       );
                       if (!p?.name)
-                        throw Error(
+                        throw new TogetherError(
                           p?.error === "limit"
                             ? "10분 후 다시 시도해 주세요."
                             : "본인의 코드이거나 만료된 초대입니다.",
@@ -263,6 +267,7 @@ function Connect({ initial, close }: { initial: string; close: () => void }) {
   );
 }
 function Profile({ pair, close }: { pair: Pair; close: () => void }) {
+  const toast = useDaysToast();
   const { run, today } = useTogether(),
     { act, busy, status } = useAction();
   const [nickname, name] = useState(pair.nickname),
@@ -280,7 +285,12 @@ function Profile({ pair, close }: { pair: Pair; close: () => void }) {
       <Item
         label="내 공유 알림"
         selected={pair.notifications}
-        toggle={(enabled) => void act(() => run("preferences", { enabled }))}
+        toggle={(enabled) =>
+          void act(async () => {
+            await run("preferences", { enabled });
+            toast.success("알림 설정이 저장되었습니다.");
+          })
+        }
       />
       <AppButton
         label="저장"
@@ -295,6 +305,7 @@ function Profile({ pair, close }: { pair: Pair; close: () => void }) {
                     revision: pair.revision,
                     show_dates: pair.show_dates,
                   });
+                  toast.success("프로필이 저장되었습니다.");
                   close();
                 })
         }

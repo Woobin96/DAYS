@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { useNetworkState } from "expo-network";
@@ -18,6 +19,7 @@ import {
 import { remote } from "@/services/friends/remote";
 
 export function usePreferences(owner: string, preview: boolean) {
+  const toast = useDaysToast();
   const net = useNetworkState();
   const offline =
     net.isConnected === false || net.isInternetReachable === false;
@@ -31,6 +33,8 @@ export function usePreferences(owner: string, preview: boolean) {
   const [error, fail] = useState("");
   const [request, tick] = useState(0);
   const retry = useCallback(() => tick((v) => v + 1), []);
+  // Only the current user edit may produce a confirmation, never a replay.
+  const confirmation = useRef<string | undefined>(undefined);
   const latest = useRef<Snapshot | null>(null);
   const lock = useRef(false);
   const attempt = useRef(0);
@@ -84,6 +88,19 @@ export function usePreferences(owner: string, preview: boolean) {
             );
       if (next === latest.current) return true;
       if (!preview) await AsyncStorage.setItem(key, JSON.stringify(next));
+      const before = latest.current?.value ?? initial;
+      const message =
+        next.value.character_id !== before.character_id
+          ? "FRIENDS 캐릭터가 변경되었습니다."
+          : next.value.character_widget_enabled !==
+              before.character_widget_enabled
+            ? "위젯 설정이 저장되었습니다."
+            : "설정이 변경되었습니다.";
+      confirmation.current = undefined;
+      if (preview || !next.pending) toast.success(message);
+      else if (offline)
+        toast.warning("기기에 저장했습니다. 연결 후 동기화됩니다.");
+      else confirmation.current = message;
       latest.current = next;
       setRecord(next);
       setConflict(undefined);
@@ -98,6 +115,8 @@ export function usePreferences(owner: string, preview: boolean) {
       retry();
       return true;
     } catch {
+      confirmation.current = undefined;
+      toast.error("FRIENDS 설정을 저장하지 못했습니다.");
       fail(
         "이 기기에 저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요.",
       );
@@ -109,6 +128,7 @@ export function usePreferences(owner: string, preview: boolean) {
     }
   }
   useEffect(() => {
+    if (offline || !active) confirmation.current = undefined;
     if (offline) {
       attempt.current = 0;
       checkedServer(true);
@@ -125,6 +145,11 @@ export function usePreferences(owner: string, preview: boolean) {
         if (!live()) return;
         if (result.conflict) {
           // An explicit server decision wins at entry. Keep the local draft for MY.
+          if (confirmation.current)
+            toast.warning(
+              "다른 변경이 있습니다. FRIENDS 설정을 확인해 주세요.",
+            );
+          confirmation.current = undefined;
           setConflict(result.conflict);
           checkedServer(true);
           return;
@@ -134,6 +159,10 @@ export function usePreferences(owner: string, preview: boolean) {
             key,
             JSON.stringify(result.snapshot),
           ).catch(() => {
+            if (live() && confirmation.current) {
+              confirmation.current = undefined;
+              toast.error("기기에 설정을 저장하지 못했습니다.");
+            }
             fail("계정 설정은 확인했지만 이 기기에 보관하지 못했어요.");
           });
           if (!live()) return;
@@ -142,9 +171,19 @@ export function usePreferences(owner: string, preview: boolean) {
         }
         attempt.current = 0;
         checkedServer(true);
+        if (
+          confirmation.current &&
+          original?.pending &&
+          !result.snapshot.pending
+        )
+          toast.success(confirmation.current);
+        confirmation.current = undefined;
         report("계정과 동기화됨");
       } catch {
         if (!live()) return;
+        if (confirmation.current)
+          toast.warning("기기에 저장했지만 계정과 동기화하지 못했습니다.");
+        confirmation.current = undefined;
         checkedServer(true);
         report(
           original?.pending
@@ -162,7 +201,18 @@ export function usePreferences(owner: string, preview: boolean) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [owner, key, preview, ready, offline, active, conflict, request, retry]);
+  }, [
+    owner,
+    key,
+    preview,
+    ready,
+    offline,
+    active,
+    conflict,
+    request,
+    retry,
+    toast,
+  ]);
 
   const value = record?.value ?? initial;
   const entry = entryState(

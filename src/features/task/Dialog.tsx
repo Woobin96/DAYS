@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { AppModal } from "@/components/Motion";
 import { useRule } from "../notifications/RuleEditor";
 import { useLayoutEffect, useState, useRef } from "react";
@@ -39,6 +40,7 @@ export function TaskDialog({
   const { drafts } = useSession();
   const prior = drafts.get("taskForm") as Draft | undefined;
   const fresh = panel.kind === "new";
+  const toast = useDaysToast();
   const [row, setRow] = useState<TaskRow | undefined>(
     fresh ? undefined : panel.row,
   );
@@ -90,6 +92,7 @@ export function TaskDialog({
     try {
       await operation();
     } catch (e) {
+      toast.error("할 일 변경을 저장하지 못했습니다.");
       fail(
         (e as Error).message === "stale"
           ? "다른 변경이 있어요. 닫고 최신 내용을 확인해 주세요."
@@ -120,7 +123,10 @@ export function TaskDialog({
       : change(row!, value, series || !row?.day ? "save" : "override");
     void run(async () => {
       await write(request);
-      await reminder.save(request.id);
+      if (await reminder.save(request.id))
+        toast.success(
+          fresh ? "할 일이 등록되었습니다." : "할 일이 수정되었습니다.",
+        );
       if (again) create(value.due_date, value.list_id);
       else open();
     });
@@ -133,6 +139,7 @@ export function TaskDialog({
   function remove(op: "skip" | "truncate" | "delete") {
     void run(async () => {
       await write(change(row!, op === "skip" ? row! : null, op));
+      toast.success("할 일이 삭제되었습니다.");
       open();
     });
   }

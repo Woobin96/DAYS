@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useRef,
   type PropsWithChildren,
 } from "react";
 import { useColorScheme, View, Text } from "react-native";
@@ -18,7 +19,7 @@ const key = "days.theme";
 const Theme = createContext<{
   colors: typeof dark;
   mode: Mode;
-  setMode: (v: Mode) => void;
+  setMode: (v: Mode) => Promise<boolean>;
   fonts: boolean;
 } | null>(null);
 export function useTheme() {
@@ -27,6 +28,9 @@ export function useTheme() {
   return theme;
 }
 export function ThemeProvider({ children }: PropsWithChildren) {
+  const revision = useRef(0);
+  const queue = useRef(Promise.resolve());
+  const saved = useRef<Mode | undefined>(undefined);
   const system = useColorScheme();
   const [mode, select] = useState<Mode>();
   const [fallback, setFallback] = useState(false);
@@ -71,11 +75,21 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     );
   const night = (mode === "system" ? system : mode) === "dark";
   const colors = night ? dark : light;
-  function setMode(value: Mode) {
+  async function setMode(value: Mode) {
+    const request = ++revision.current;
+    saved.current ??= mode;
     select(value);
-    AsyncStorage.setItem(key, value).catch(() =>
-      console.warn("테마 저장 실패"),
-    );
+    const write = queue.current.then(() => AsyncStorage.setItem(key, value));
+    queue.current = write.catch(() => {});
+    try {
+      await write;
+      saved.current = value;
+      return revision.current === request;
+    } catch (error) {
+      if (revision.current !== request) return false;
+      select(saved.current);
+      throw error;
+    }
   }
   return (
     <Theme.Provider value={{ mode, setMode, colors, fonts }}>

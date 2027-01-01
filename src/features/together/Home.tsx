@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { Segments } from "@/components";
 import { Columns } from "@/components/Layout";
 import { Reveal } from "@/components/Motion";
@@ -33,6 +34,7 @@ export function Modes() {
   );
 }
 export function OurDays() {
+  const toast = useDaysToast();
   const { pair, today, run, refresh, now } = useTogether(),
     { zone, open } = useCalendar(),
     { colors } = useTheme();
@@ -130,14 +132,15 @@ export function OurDays() {
                 label="Calendar에 표시"
                 selected={pair.show_dates}
                 toggle={(show_dates) =>
-                  void act(() =>
-                    run("profile", {
+                  void act(async () => {
+                    await run("profile", {
                       nickname: pair.nickname,
                       since: pair.since,
                       revision: pair.revision,
                       show_dates,
-                    }),
-                  )
+                    });
+                    toast.success("설정이 변경되었습니다.");
+                  })
                 }
               />
               {status}

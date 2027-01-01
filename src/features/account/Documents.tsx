@@ -56,9 +56,9 @@ export function Document({ kind }: { kind: keyof typeof legal }) {
           }
         />
       )}
-      {error && (
+      {!!error && (
         <Hint error>
-          기록하지 못했습니다. 연결과 서버 설정을 확인하고 다시 시도해 주세요.
+          기록하지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.
         </Hint>
       )}
     </>

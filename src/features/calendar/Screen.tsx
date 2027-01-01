@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { usePage } from "@/components/Layout";
 import { AppTextInput } from "@/components";
 import { CalendarControls } from "./CalendarControls";
@@ -125,6 +126,7 @@ function EventLine({ event, zone }: { event: Occurrence; zone: string }) {
   );
 }
 export default function Calendar() {
+  const toast = useDaysToast();
   const inset = useTabInset();
   const { value: settings } = useSettings();
   const google = useGoogle();
@@ -630,8 +632,13 @@ export default function Calendar() {
             sources={sources}
             close={() => showOptions(false)}
             apply={(value, next) => {
-              if (value !== filter) selectSource(value);
-              if (next !== display) configure(next);
+              const writes = [];
+              if (value !== filter) writes.push(selectSource(value));
+              if (next !== display) writes.push(configure(next));
+              if (writes.length) void Promise.all(writes).then(
+                () => toast.success("설정이 변경되었습니다."),
+                () => toast.error("캘린더 설정을 저장하지 못했습니다."),
+              );
               showOptions(false);
               top.current?.scrollToOffset({ offset: 0, animated: false });
             }}

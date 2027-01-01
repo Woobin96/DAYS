@@ -114,7 +114,7 @@ export function PersonalData() {
     return (
       <>
         <Hint error>
-          데이터를 읽지 못했습니다. 연결과 서버 설정을 확인해 주세요.
+          데이터를 읽지 못했습니다. 네트워크 연결을 확인해 주세요.
         </Hint>
         <AppButton label="다시 시도" onPress={() => bump((n) => n + 1)} />
       </>

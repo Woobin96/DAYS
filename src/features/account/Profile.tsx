@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { useState, useEffect } from "react";
 import { Platform, View } from "react-native";
 import { AppButton, AppText, AppTextInput, Row } from "@/components";
@@ -20,6 +21,7 @@ async function thumbnail() {
   return "data:image/jpeg;base64," + btoa(raw);
 }
 export function Profile() {
+  const toast = useDaysToast();
   const { state, drafts, updateProfile } = useSession(),
     account = state.account!;
   const { busy, error, run } = useRequest();
@@ -108,15 +110,18 @@ export function Profile() {
                       account.id,
                       value.nickname,
                       value.avatar,
-                    );
+                    ).catch((error) => {
+                      toast.error("프로필을 저장하지 못했습니다.");
+                      throw error;
+                    });
                     updateProfile(account.id, profile);
                     drafts.delete("myProfile");
-                    tell("프로필을 저장했어요.");
+                    toast.success("프로필이 저장되었습니다.");
                   })
           }
         />
       </View>
-      {(error || notice) && (
+      {!!(error || notice) && (
         <Hint error={!!error}>
           {error
             ? "처리하지 못했어요. 연결과 입력값을 확인하고 다시 시도해 주세요."

@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import {
   createContext,
   useContext,
@@ -30,6 +31,7 @@ import type { Occurrence } from "@/services/calendar/types";
 
 type Command = Record<string, unknown>;
 function useStore(uid: string, preview: boolean) {
+  const toast = useDaysToast();
   const { drafts } = useSession();
   const [state, set] = useState<State>(empty),
     [busy, mark] = useState(false),
@@ -127,6 +129,7 @@ function useStore(uid: string, preview: boolean) {
       pending.current = true;
       if (!automatic) fail("");
       mark(true);
+      let completed = false;
       try {
         await serial(async () => {
           const action = body.action;
@@ -134,13 +137,14 @@ function useStore(uid: string, preview: boolean) {
             if (action === "connect") {
               // Session revalidation on browser return can remount this provider.
               const returning = connect(uid).then(async (ticket) => {
-                if (!ticket) return;
+                if (!ticket) return false;
                 drafts.set("lastCalendarReturn", ticket);
                 await finish(uid, ticket);
+                return true;
               });
               drafts.set("gcReturning", returning);
               try {
-                await returning;
+                if (!(await returning)) return;
               } finally {
                 drafts.delete("gcReturning");
               }
@@ -187,8 +191,26 @@ function useStore(uid: string, preview: boolean) {
             }
           }
           await reload();
+          completed = true;
           fail("");
         });
+        if (completed && !automatic && live.current) {
+          switch (body.action) {
+            case "sync":
+              toast.success("캘린더가 동기화되었습니다.");
+              break;
+            case "settings":
+              toast.success("설정이 변경되었습니다.");
+              break;
+            case "connect":
+            case "finish":
+              toast.success("Google Calendar가 연결되었습니다.");
+              break;
+            case "disconnect":
+              toast.success("연결이 해제되었습니다.");
+              break;
+          }
+        }
         if (
           ["sync", "settings", "finish", "connect"].includes(
             String(body.action),
@@ -198,6 +220,8 @@ function useStore(uid: string, preview: boolean) {
           void flushDays();
         return true;
       } catch (e) {
+        if (!automatic && live.current)
+          toast.error("Google Calendar 연결과 권한을 확인해 주세요.");
         fail(reason(e));
         await reload().catch(() => init(true));
         return false;
@@ -206,7 +230,7 @@ function useStore(uid: string, preview: boolean) {
         mark(false);
       }
     },
-    [uid, preview, serial, reload, drafts, flushDays],
+    [uid, preview, serial, reload, drafts, flushDays, toast],
   );
   const auto = useCallback(() => {
     if (
@@ -221,13 +245,22 @@ function useStore(uid: string, preview: boolean) {
   }, [run, drafts]);
   useEffect(() => {
     live.current = true;
-    const returning = drafts.get("gcReturning") as Promise<void> | undefined;
+    const returning = drafts.get("gcReturning") as Promise<boolean> | undefined;
     if (!preview && returning) {
       pending.current = true;
       mark(true);
       void returning
-        .catch((e) => fail(reason(e)))
-        .then(reload)
+        .catch((e) => {
+          if (live.current)
+            toast.error("Google Calendar 연결과 권한을 확인해 주세요.");
+          fail(reason(e));
+          return false;
+        })
+        .then(async (connected) => {
+          const result = await reload();
+          if (connected && live.current && result.connection)
+            toast.success("Google Calendar가 연결되었습니다.");
+        })
         .catch(() => {
           init(true);
           fail("database");
@@ -248,7 +281,7 @@ function useStore(uid: string, preview: boolean) {
     return () => {
       live.current = false;
     };
-  }, [uid, preview, auto, reload, drafts]);
+  }, [uid, preview, auto, reload, drafts, toast]);
   useEffect(() => {
     if (path === "/calendar") auto();
   }, [path, auto]);
@@ -307,7 +340,10 @@ function useStore(uid: string, preview: boolean) {
           queue.delete(key);
           // An unread cache is not an empty calendar. Let the outer range
           // evict this request and keep the last successful snapshot.
-          if (!cacheRead || ["session", "permission", "reauth", "revoke"].includes(code))
+          if (
+            !cacheRead ||
+            ["session", "permission", "reauth", "revoke"].includes(code)
+          )
             throw e;
         }
         // Render the existing D-Day card instead of a second editable mirror.

@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import {AppModal} from "@/components/Motion";
 import { useState, useRef } from "react";
 import { View } from "react-native";
@@ -40,6 +41,7 @@ export function ListChoices({
   );
 }
 export function ListDialog() {
+  const toast = useDaysToast();
   const { colors } = useTheme();
   const { lists, userId, open, repo, refresh, loadLists } = useTasks();
   const [draft, set] = useState<TaskList>(),
@@ -86,7 +88,9 @@ export function ListDialog() {
       await loadLists();
       refresh();
       edit();
+      toast.success(moving ? "목록이 삭제되었습니다." : "목록이 저장되었습니다.");
     } catch (e) {
+      toast.error("목록을 변경하지 못했습니다.");
       fail(
         (e as Error).message === "name"
           ? "이미 사용 중인 목록 이름이에요."

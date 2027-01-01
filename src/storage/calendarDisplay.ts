@@ -59,17 +59,18 @@ export function useDisplay(user: string, widget: boolean) {
   }, [widget, sourceKey]);
   function save(k: string, value: string) {
     changed.current.add(k);
-    writes.current = writes.current.then(() => AsyncStorage.setItem(k, value))
-      .catch(() => warn("표시 설정 저장 실패 · 설정을 다시 선택해 주세요."));
+    const write = writes.current.then(() => AsyncStorage.setItem(k, value));
+    writes.current = write.catch(() => warn("표시 설정 저장 실패 · 설정을 다시 선택해 주세요."));
+    return write;
   }
   return {
     mode, source, display, warning,
     chooseMode(m: Mode) { setMode(m); save(modeKey, m); },
-    selectSource(s: string) { select(s); save(sourceKey, s); },
+    selectSource(s: string) { select(s); return save(sourceKey, s); },
     configure(patch: Partial<Display>) {
       const next = { ...display, ...patch };
       setDisplay(next);
-      save(key, JSON.stringify(next));
+      return save(key, JSON.stringify(next));
     },
   };
 }

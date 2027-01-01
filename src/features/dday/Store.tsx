@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { useDayDraft } from "./draft";
 import {
   createContext,
@@ -29,6 +30,7 @@ import { swatches } from "@/theme/tokens";
 import { DayDialog } from "./Dialog";
 
 function useDayStore(user: string, preview: boolean, zone: string) {
+  const toast = useDaysToast();
   const { flushDays } = useGoogle();
   const repo = useMemo(() => dayRepository(user, preview), [user, preview]);
   const [items, set] = useState<DayItem[]>();
@@ -47,19 +49,25 @@ function useDayStore(user: string, preview: boolean, zone: string) {
   const key = "days.dday.view." + user;
   const [order, setOrder] = useState(orders[0]);
   const sorted = useRef(false);
+  const saveView = useCallback((name: string, value: string) => {
+    void AsyncStorage.setItem(name, value).then(
+      () => toast.success("설정이 변경되었습니다."),
+      () => toast.error("D-Day 표시 설정을 저장하지 못했습니다."),
+    );
+  }, [toast]);
   const sort = useCallback(
     (o: string) => {
       sorted.current = true;
       setOrder(o);
-      void AsyncStorage.setItem(key + ".sort", o).catch(() => {});
+      saveView(key + ".sort", o);
     },
-    [key],
+    [key, saveView],
   );
   const touched = useRef(false);
   function view(v: Layout) {
     touched.current = true;
     choose(v);
-    void AsyncStorage.setItem(key, v).catch(() => {});
+    saveView(key, v);
   }
   const load = useCallback(async () => {
     const ticket = ++generation.current;
@@ -145,7 +153,13 @@ function useDayStore(user: string, preview: boolean, zone: string) {
     open(undefined);
   }
   async function reorder(ids: string[]) {
-    await repo.reorder(ids);
+    try {
+      await repo.reorder(ids);
+      toast.success("D-Day 순서가 변경되었습니다.");
+    } catch (error) {
+      toast.error("D-Day 순서를 저장하지 못했습니다.");
+      throw error;
+    }
     generation.current++;
     const positions = new Map(ids.map((id, i) => [id, i + 1]));
     set((list) =>

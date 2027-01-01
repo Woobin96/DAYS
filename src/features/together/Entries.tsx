@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { AppModal } from "@/components/Motion";
 import { Image, View } from "react-native";
 import { useState, useEffect } from "react";
@@ -212,6 +213,7 @@ function Editor({
     [confirm, ask] = useState(false);
   const tasks = kind === "todo" || kind === "bucket";
   const key = { id: old?.id, revision: old?.revision };
+  const toast = useDaysToast();
   return (
     <AppModal visible animationType="slide" onRequestClose={close}>
       <AppScreen full>
@@ -300,6 +302,21 @@ function Editor({
                       assignee: assignee || null,
                       photo: path,
                     });
+                    toast.success(
+                      kind === "anniversary"
+                        ? "기념일이 저장되었습니다."
+                        : kind === "diary"
+                          ? path
+                            ? "사진 기록이 저장되었습니다."
+                            : "기록이 저장되었습니다."
+                          : kind === "bucket"
+                            ? old
+                              ? "버킷리스트가 수정되었습니다."
+                              : "버킷리스트가 등록되었습니다."
+                            : old
+                              ? "할 일이 수정되었습니다."
+                              : "할 일이 등록되었습니다.",
+                    );
                     close();
                   })
           }
@@ -315,6 +332,11 @@ function Editor({
                     : () =>
                         void act(async () => {
                           await run("delete", key);
+                          toast.success(
+                            kind === "todo"
+                              ? "할 일이 삭제되었습니다."
+                              : "공유 기록이 삭제되었습니다.",
+                          );
                           close();
                         })
                 }

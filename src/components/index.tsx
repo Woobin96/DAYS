@@ -422,11 +422,6 @@ export interface ConfirmDialogProps extends BottomSheetProps {
   title: string;
   onConfirm: () => void;
 }
-export interface ToastProps {
-  message: string;
-  kind: "success" | "error";
-  onDismiss: () => void;
-}
 export function EmptySection({
   title,
   icon,
@@ -517,31 +512,6 @@ export function Segments({
         </Pressable>
       ))}
     </Row>
-  );
-}
-export function Toast({ message, kind, onDismiss }: ToastProps) {
-  const { colors } = useTheme();
-  return (
-    <Reveal accessibilityLiveRegion="polite">
-      <Row
-        style={{
-          backgroundColor: colors.secondary,
-          borderRadius: radius.large,
-          paddingLeft: 16,
-        }}
-      >
-        <AppText
-          accessibilityRole={kind === "error" ? "alert" : undefined}
-          style={{
-            flex: 1,
-            color: kind === "error" ? colors.error : colors.success,
-          }}
-        >
-          {message}
-        </AppText>
-        <AppIconButton label="알림 닫기" icon="x" onPress={onDismiss} />
-      </Row>
-    </Reveal>
   );
 }
 export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {

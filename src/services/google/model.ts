@@ -141,8 +141,8 @@ export function reason(e: unknown) {
 export const messages: Record<string, string> = {
   target:
     "MY → Google Calendar에서 쓰기 가능한 기본 저장 캘린더를 선택하거나 기존 대상의 동기화를 켜 주세요.",
-  setup: "Google Calendar 서버 설정을 확인해 주세요.",
-  database: "연결 정보를 불러오지 못했습니다. 서버 설정을 확인해 주세요.",
+  setup: "지금은 Google Calendar를 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+  database: "연결 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
   denied: "캘린더 권한 요청을 취소했거나 거부했습니다.",
   expired: "연결 요청이 만료되었습니다. 다시 연결해 주세요.",
   session: "로그인이 만료됐습니다. 다시 로그인해 주세요.",
@@ -150,7 +150,7 @@ export const messages: Record<string, string> = {
   permission: "캘린더 접근 권한이 없습니다. 목록을 새로고침해 주세요.",
   missing: "Google에서 일정이나 캘린더가 삭제되었습니다. 동기화해 주세요.",
   gone: "Google 기록이 만료되거나 삭제되었습니다. 다시 동기화해 주세요.",
-  network: "연결에 실패했습니다. 네트워크와 서버 배포 상태를 확인해 주세요.",
+  network: "연결에 실패했습니다. 네트워크 연결를 확인해 주세요.",
   upstream: "Google 서비스가 일시적으로 응답하지 않습니다.",
   limit: "Google 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.",
   busy: "다른 기기에서 동기화 중입니다. 잠시 후 다시 시도해 주세요.",

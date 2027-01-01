@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { useTabInset } from "@/navigation/TabLayout";
 import { useFriends } from "../friends/Store";
 import {
@@ -39,6 +40,7 @@ export type Panel =
   | { kind: "lists" };
 type Notice = { text: string; undo?: Write; retry?: () => void };
 function useStore() {
+  const toast = useDaysToast();
   const { react, collection, offline, active } = useFriends();
   const { userId, preview, zone } = useCalendar();
   const { drafts } = useSession();
@@ -67,8 +69,9 @@ function useStore() {
     touched.current = true;
     sortBy(order);
     show(done);
-    void AsyncStorage.setItem(pref, JSON.stringify([order, done])).catch(
-      () => {},
+    void AsyncStorage.setItem(pref, JSON.stringify([order, done])).then(
+      () => toast.success("설정이 변경되었습니다."),
+      () => toast.error("할 일 표시 설정을 저장하지 못했습니다."),
     );
   }
   const refresh = useCallback(() => bump((n) => n + 1), []);

@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import {
   createContext,
   useState,
@@ -13,6 +14,7 @@ import { useNetworkState } from "expo-network";
 import { AppState } from "react-native";
 import { validDay } from "@/utils/dates";
 import {
+  RoutineError,
   readRoutines,
   writeRoutine,
   type Action,
@@ -32,6 +34,7 @@ import { useFriends } from "../friends/Store";
 import { widgets } from "../widgets/bridge";
 
 function useStore() {
+  const toast = useDaysToast();
   const { user, today, now, pair, signal } = useTogether(),
     pairId = pair?.id;
   const { preview } = useCalendar(),
@@ -46,7 +49,7 @@ function useStore() {
     [focus, select] = useState<{ id?: string; day?: string; shared?: boolean }>(
       {},
     );
-  const [toast, show] = useState("");
+  const [milestone, show] = useState("");
   const seq = useRef(0),
     writing = useRef(false),
     live = useRef(true);
@@ -79,7 +82,7 @@ function useStore() {
               stats(newlyDone.r, today).current,
               !prior.items.some((x) => stats(x, today).total),
               visible.total > 0 && visible.done === visible.total,
-            ) || "루틴 달성!",
+            ),
           );
           react("COMPLETE");
         }
@@ -92,7 +95,9 @@ function useStore() {
       if (n === seq.current && live.current) {
         previous.current = null;
         set(undefined);
-        fail(e instanceof Error ? e.message : "루틴을 불러오지 못했어요.");
+        fail(
+          e instanceof RoutineError ? e.message : "루틴을 불러오지 못했어요.",
+        );
       }
     }
   }, [user, preview, today, react]);
@@ -110,14 +115,15 @@ function useStore() {
     return () => clearTimeout(timer);
   }, [signal, pairId, refresh, now, isConnected]);
   useEffect(() => {
-    if (toast) {
+    if (milestone) {
       const timer = setTimeout(() => show(""), 3000);
       return () => clearTimeout(timer);
     }
-  }, [toast]);
+  }, [milestone]);
   async function save(action: Action, r?: Indexed, values: object = {}) {
     if (writing.current || preview || !live.current) return false;
     if (isConnected === false) {
+      toast.warning("네트워크 연결 후 다시 시도해 주세요.");
       fail("오프라인이에요. 연결 후 다시 시도해 주세요.");
       return false;
     }
@@ -133,11 +139,24 @@ function useStore() {
       await refresh();
       if (!live.current) return false;
       pulse();
+      if (action !== "mark")
+        toast.success(
+          action === "create"
+            ? "루틴이 등록되었습니다."
+            : action === "delete"
+              ? "루틴이 삭제되었습니다."
+              : action === "subscribe"
+                ? "알림 설정이 저장되었습니다."
+                : "루틴이 수정되었습니다.",
+        );
       return true;
     } catch (e) {
+      toast.error("루틴 변경을 저장하지 못했습니다.");
       await refresh();
       if (live.current)
-        fail(e instanceof Error ? e.message : "저장 상태를 확인해 주세요.");
+        fail(
+          e instanceof RoutineError ? e.message : "저장 상태를 확인해 주세요.",
+        );
       return false;
     } finally {
       writing.current = false;
@@ -163,7 +182,7 @@ function useStore() {
     busy,
     refresh,
     save,
-    toast,
+    milestone,
     active,
     setActive,
     focus: focus.shared && !pairId ? {} : focus,

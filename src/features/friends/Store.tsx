@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import {
   createContext,
   useCallback,
@@ -19,6 +20,7 @@ import { readCollection } from "@/services/friends/remote";
 import { available } from "@/services/friends/collection";
 import type { FriendId } from "@/services/friends/registry";
 function useStore() {
+  const toast = useDaysToast();
   const { userId, preview } = useCalendar();
   const settings = usePreferences(userId, preview);
   const { active } = settings;
@@ -29,8 +31,10 @@ function useStore() {
   async function start(id: FriendId, keep: boolean) {
     try {
       await readCollection(userId, id, keep);
+      toast.success("FRIENDS 캐릭터가 변경되었습니다.");
       return true;
     } catch {
+      toast.error("FRIENDS 캐릭터를 변경하지 못했습니다.");
       return false;
     } finally {
       collection.refresh();

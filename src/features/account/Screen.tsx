@@ -10,8 +10,9 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { View, Pressable, Platform } from "react-native";
 import { useState, useEffect } from "react";
 import Feather from "@expo/vector-icons/Feather";
-import * as Application from "expo-application";
-import Constants from "expo-constants";
+import { useDaysToast } from "@/components/DaysToast";
+import { version } from "../developer/build";
+import { useDeveloper } from "../developer/Mode";
 import {
   AppScreen,
   AppHeader,
@@ -51,18 +52,6 @@ const titles = {
   logout: "로그아웃",
 };
 type Panel = keyof typeof titles;
-const native =
-  Platform.OS !== "web" && Constants.executionEnvironment !== "storeClient";
-const version =
-  (native && Application.nativeApplicationVersion) ||
-  Constants.expoConfig?.version ||
-  "확인 불가";
-const build = native
-  ? (Application.nativeBuildVersion ?? "확인 불가")
-  : Platform.OS === "web"
-    ? "웹 · 해당 없음"
-    : "Expo Go · 해당 없음";
-
 function Logout({ close }: { close: () => void }) {
   const { logout, preview } = useSession();
   const { busy, error, run } = useRequest();
@@ -87,7 +76,7 @@ function Logout({ close }: { close: () => void }) {
               ? "미리보기 기록은 사라집니다."
               : "이 기기의 로그인 세션을 종료합니다. 서버에 저장된 기록은 유지됩니다."}
           </Hint>
-          {error && <Hint error>{error}</Hint>}
+          {!!error && <Hint error>{error}</Hint>}
           <AppButton
             label={busy ? "처리 중…" : preview ? "미리보기 종료" : "로그아웃"}
             onPress={busy ? undefined : () => void run(logout)}
@@ -105,6 +94,7 @@ function Details({
   panel: Exclude<Panel, "logout">;
   close: () => void;
 }) {
+  const toast = useDaysToast();
   const { mode, setMode } = useTheme();
   const { value, change } = useSettings();
   const [locked, lock] = useState(false);
@@ -124,7 +114,15 @@ function Details({
                 }
                 label={labels[m]}
                 selected={mode === m}
-                onPress={() => setMode(m)}
+                onPress={() => {
+                  if (mode !== m)
+                    void setMode(m).then(
+                      (latest) => {
+                        if (latest) toast.success("테마가 변경되었습니다.");
+                      },
+                      () => toast.error("테마를 저장하지 못했습니다."),
+                    );
+                }}
               />
             ))}
           </Group>
@@ -199,6 +197,7 @@ function Details({
   );
 }
 export default function Account() {
+  const developer = useDeveloper();
   const google = useGoogle();
   const { gc, friends } = useLocalSearchParams<{
     gc?: string;
@@ -327,7 +326,7 @@ export default function Account() {
               <Item
                 icon="bell"
                 label="알림 설정"
-                value="권한 · 푸시 진단"
+                value="권한 · 수신 설정"
                 onPress={() => open("notifications")}
               />
             </Group>
@@ -427,7 +426,6 @@ export default function Account() {
             <Group title="앱 정보">
               <Item icon="info" label="앱 이름" value={brand.name} />
               <Item icon="package" label="앱 버전" value={version} />
-              <Item icon="layers" label="빌드 번호" value={build} />
               <Item
                 icon="book-open"
                 label="오픈소스 라이선스"
@@ -442,6 +440,9 @@ export default function Account() {
           </>
         }
       />
+      {developer.enabled && (
+        <Item icon="tool" label="Developer Mode" onPress={developer.open} />
+      )}
       <View>
         <TextAction
           label={preview ? "미리보기 종료" : "로그아웃"}

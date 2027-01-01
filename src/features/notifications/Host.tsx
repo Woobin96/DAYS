@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { AppModal } from "@/components/Motion";
 import { PushDiagnosis } from "./PushDiagnosis";
 import { useRoutine } from "../routine/Store";
@@ -63,6 +64,7 @@ import {
 type Entry = Notice & { id: string; read_at: string | null };
 const filters = ["전체", "Calendar", "D-Day", "Task"];
 function useNotices() {
+  const toast = useDaysToast();
   const { pair, switchMode } = useTogether();
   const routine = useRoutine();
   const cal = useCalendar(),
@@ -204,7 +206,7 @@ function useNotices() {
       })
       .catch(() => {
         if (live)
-          fail("알림을 갱신하지 못했습니다. 연결과 서버 설정을 확인해 주세요.");
+          fail("알림을 갱신하지 못했습니다. 네트워크 연결을 확인해 주세요.");
       });
     return () => {
       live = false;
@@ -245,12 +247,12 @@ function useNotices() {
         await selectDelivery(uid, push);
       set(p);
       refresh();
-    } catch (e) {
-      setSaveError(
-        e instanceof Error && e.message === "project"
-          ? "서버 푸시에 EAS 프로젝트 설정이 필요합니다."
-          : "알림 설정을 적용하지 못했습니다. 권한과 서버 설정을 확인해 주세요.",
-      );
+      toast.success("알림 설정이 저장되었습니다.");
+    } catch {
+      const message =
+        "알림 설정을 저장하지 못했습니다. 권한과 연결을 확인해 주세요.";
+      setSaveError(message);
+      toast.error(message);
     } finally {
       wait(false);
     }
@@ -263,8 +265,13 @@ function useNotices() {
       .eq("user_id", uid)
       .is("read_at", null);
     if (id) q = q.eq("id", id);
-    if ((await q).error) fail("읽음 상태를 저장하지 못했어요.");
-    else refresh();
+    if ((await q).error) {
+      fail("읽음 상태를 저장하지 못했어요.");
+      if (!id) toast.error("읽음 상태를 저장하지 못했습니다.");
+    } else {
+      if (!id) toast.success("모든 알림을 읽음으로 표시했습니다.");
+      refresh();
+    }
   }
   useEffect(() => {
     if (
@@ -608,6 +615,25 @@ function TimeField({
     </View>
   );
 }
+export function DeveloperPushTools() {
+  const n = useContext(Context)!;
+  if (n.preview || Platform.OS === "web")
+    return (
+      <Hint>
+        서버 푸시 진단과 테스트 알림은 로그인한 모바일 기기에서 이용할 수
+        있습니다.
+      </Hint>
+    );
+  if (!n.status)
+    return n.error ? (
+      <AppButton label="다시 시도" onPress={n.refresh} />
+    ) : (
+      <LoadingIndicator />
+    );
+  return (
+    <PushDiagnosis key={n.uid} uid={n.uid} p={n.prefs} refresh={n.refresh} />
+  );
+}
 export function NoticeSettings() {
   const n = useContext(Context)!,
     p = n.prefs;
@@ -664,7 +690,6 @@ export function NoticeSettings() {
             label="기기 설정 열기"
             onPress={() => void Linking.openSettings().catch(() => {})}
           />
-          <PushDiagnosis key={n.uid} uid={n.uid} p={p} refresh={n.refresh} />
           {!n.remote &&
             !n.deliveryError &&
             n.status === "granted" &&

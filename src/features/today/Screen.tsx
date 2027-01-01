@@ -116,7 +116,7 @@ function Dashboard() {
           action={
             <QuickAdd
               routes={{
-                "event/new": () => calendarStore.open({ date: today }),
+                "event/new": () => calendarStore.open({ date: today, quick: true }),
                 "dday/new": create,
                 "task/new": () => tasks.create(selected),
               }}

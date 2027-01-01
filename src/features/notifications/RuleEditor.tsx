@@ -1,6 +1,7 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { PickerField } from "@/components/PickerField";
 import { useState, useEffect, useRef } from "react";
-import { Alert, Platform, View } from "react-native";
+import { View } from "react-native";
 import { AppButton, AppText, AppChip, SectionHeader } from "@/components";
 import { Field } from "../calendar/Inputs";
 import { useSession } from "../auth/Session";
@@ -19,6 +20,7 @@ export function useRule(
     state: { account },
   } = useSession();
   const touched = useRef(false);
+  const toast = useDaysToast();
   const [inherited, inherit] = useState(false);
   const [value, set] = useState<Rule>(),
     [dirty, mark] = useState(false),
@@ -77,20 +79,25 @@ export function useRule(
       value.offsets.length > 16)
       ? "알림 날짜와 시간, 개수(최대 16개)를 확인해 주세요."
       : "";
-  async function save(id = source) {
-    if (!value || !dirty || !account || error) return;
+  async function save(id?: string) {
+    if (!dirty) return true;
+    if (!value || !account || error) return false;
     try {
       const { error: e } = await supabase()
         .from("notification_rules")
-        .upsert({ ...value, user_id: account.id, source: id });
+        .upsert({ ...value, user_id: account.id, source: id ?? source });
       if (e) throw e;
       mark(false);
       changed.forEach((f) => f());
+      if (!id) toast.success("알림 설정이 저장되었습니다.");
+      return true;
     } catch {
-      const msg =
-        "알림 규칙을 저장하지 못했어요. 서버 설정 확인 후 다시 설정해 주세요.";
-      if (Platform.OS === "web") window.alert(msg);
-      else Alert.alert(msg);
+      toast.error(
+        id
+          ? "내용은 저장됐지만 알림 설정을 저장하지 못했습니다."
+          : "알림 설정을 저장하지 못했습니다.",
+      );
+      return false;
     }
   }
   if (!account || !value) return { save, error, ui: null };

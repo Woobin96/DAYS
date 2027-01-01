@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { Image } from "expo-image";
 import { Pressable, View } from "react-native";
-import { BrandMark } from "@/components/BrandMark";
+import { HomeLogo } from "../developer/Mode";
 import { BottomSheet } from "@/components";
 import Feather from "@expo/vector-icons/Feather";
 import { useRouter } from "expo-router";
@@ -34,7 +34,7 @@ export function Header({ action }: { action: ReactNode }) {
   const initial = Array.from(account?.nickname.trim() ?? "")[0];
   return (
     <Row style={{ gap: 8 }}>
-      <BrandMark size={narrow ? 24 : 32} light={colors === light} />
+      <HomeLogo size={narrow ? 24 : 32} light={colors === light} />
       <View style={{ flex: 1 }}>
         <AppHeader
           title={brand.name}

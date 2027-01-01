@@ -1,5 +1,6 @@
+import { AppModal } from "@/components/Motion";
 import { useEffect, useRef, useState } from "react";
-import { Image, Modal, Platform, Pressable, View } from "react-native";
+import { Image, Platform, Pressable, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { AppButton, AppCard, AppScreen, AppText, Row } from "@/components";
 import { useTheme } from "@/theme";
@@ -123,7 +124,7 @@ export function Totals() {
                 )}
                 {data.admin && (
                   <Hint>
-                    개발자 이용 권한 · 실제 획득 기록과 별도로 표시돼요.
+                    이용 권한이 있는 친구는 직접 획득한 기록과 구분해 표시돼요.
                   </Hint>
                 )}
               </>
@@ -404,7 +405,7 @@ function Reward({ id, defer }: { id: FriendId; defer: () => void }) {
     }
   }
   return (
-    <Modal
+    <AppModal
       visible
       animationType="none"
       onRequestClose={() => (reveal ? void finish(false) : show(true))}
@@ -490,6 +491,6 @@ function Reward({ id, defer }: { id: FriendId; defer: () => void }) {
           )}
         </View>
       </AppScreen>
-    </Modal>
+    </AppModal>
   );
 }

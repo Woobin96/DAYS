@@ -1,3 +1,4 @@
+import { useDaysToast } from "@/components/DaysToast";
 import { AppModal } from "@/components/Motion";
 import { useRule } from "../notifications/RuleEditor";
 import { useDayDraft } from "./draft";
@@ -86,6 +87,7 @@ function Timeline({ d, today }: { d: DayItem; today: string }) {
 }
 
 export function DayDialog({ original }: { original: DayItem }) {
+  const toast = useDaysToast();
   const { today, open, save, remove, items } = useDays();
   const { react } = useFriends();
   const { current, drafts } = useDayDraft();
@@ -201,9 +203,21 @@ export function DayDialog({ original }: { original: DayItem }) {
           copy && d.background_image_path ? d.background_image_path : undefined,
           !edit,
         );
-      if (!deleting) await reminder.save(d.id);
+      if (deleting || (await reminder.save(d.id)))
+        toast.success(
+          deleting
+            ? "D-Day가 삭제되었습니다."
+            : d.revision
+              ? "D-Day가 수정되었습니다."
+              : "D-Day가 등록되었습니다.",
+        );
       if (!deleting && !original.revision) react("DDAY", d.id);
     } catch (e) {
+      toast.error(
+        deleting
+          ? "D-Day를 삭제하지 못했습니다."
+          : "D-Day를 저장하지 못했습니다.",
+      );
       react("ERROR");
       const reason = (e as Error).message;
       fail(
@@ -308,7 +322,7 @@ export function DayDialog({ original }: { original: DayItem }) {
                 <SectionHeader>Google Calendar</SectionHeader>
                 <AppText>
                   {google.daySetupError
-                    ? "서버 설정을 확인해 주세요."
+                    ? "잠시 후 다시 시도해 주세요."
                     : !destination
                       ? "MY에서 쓰기 가능한 기본 캘린더 또는 기존 대상을 선택해 주세요."
                       : edit

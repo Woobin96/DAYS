@@ -1,5 +1,6 @@
 import { supabase } from "../auth/client";
 import { indexRoutine, type Routine } from "./model";
+export class RoutineError extends Error {}
 export type Action =
   | "create"
   | "edit"
@@ -16,9 +17,9 @@ async function request(account: string, action: Action | "read", data: object) {
     p: { ...data, account },
   });
   if (error)
-    throw Error(
+    throw new RoutineError(
       error.code === "PGRST202"
-        ? "루틴 서버 설정이 필요합니다."
+        ? "지금은 루틴을 이용할 수 없습니다. 잠시 후 다시 시도해 주세요."
         : error.code === "P0002"
           ? "다른 변경이 있어요. 최신 기록을 확인해 주세요."
           : error.code === "42501"
