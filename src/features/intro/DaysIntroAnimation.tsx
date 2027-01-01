@@ -2,14 +2,14 @@ import { Component, useCallback, useEffect, useLayoutEffect, useReducer, useRef,
 import { AccessibilityInfo, AppState, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import * as Splash from "expo-splash-screen";
 import { isLoaded } from "expo-font";
-import { BrandMark } from "@/components/BrandMark";
+import { brandColors } from "@/theme/tokens";
 import Animated, {
   cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useDerivedValue,
   useReducedMotion, useSharedValue, withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { initial, transition, type Event } from "./machine";
-import { duration, frame, geometry } from "./motion";
+import { revealEnd, total, frame, geometry } from "./motion";
 
 export type Startup = "loading" | "routing" | "ready" | "error";
 type Props = { startup: Startup; finish: () => void };
@@ -36,12 +36,8 @@ export class DaysIntroAnimation extends Component<Props> {
 }
 
 const timeline = {
-  SIDE_VIEW: [300, "INITIAL_FRAME_READY"],
-  TURN_AND_BOUNCE: [2150, "ROTATION_FINISHED"],
-  IMPACT: [2250, "IMPACT_FINISHED"],
-  SETTLE: [2450, "SETTLE_FINISHED"],
-  BRAND_REVEAL: [2800, "REVEAL_FINISHED"],
-  EXIT: [3000, "EXIT_FINISHED"],
+  FADE_IN: [revealEnd, revealEnd, "REVEAL_FINISHED"],
+  EXIT: [total, total - revealEnd, "EXIT_FINISHED"],
 } as const;
 
 function Playback({ startup, finish }: Props) {
@@ -51,8 +47,7 @@ function Playback({ startup, finish }: Props) {
   const [broken, setBroken] = useState(false);
   const [laidOut, layout] = useState(false);
   const reduced = useReducedMotion();
-  const ms = useSharedValue(reduced ? 2800 : 0);
-  const dotMs = useSharedValue(reduced ? 1850 : 0);
+  const ms = useSharedValue(reduced ? revealEnd : 0);
   const mounted = useRef(false);
   const owner = useRef(false);
   const introCompleted = useRef(false);
@@ -97,7 +92,7 @@ function Playback({ startup, finish }: Props) {
     }
   }, [startup, emit]);
 
-  const playing = phase in timeline && phase !== "EXIT";
+  const playing = phase === "FADE_IN";
   const preparing = phase === "PREPARE";
   const exiting = phase === "EXIT";
   useLayoutEffect(() => {
@@ -106,7 +101,7 @@ function Playback({ startup, finish }: Props) {
     const timer = setTimeout(() => {
       if (preparing) setBroken(true);
       emit("ANIMATION_TIMEOUT");
-    }, exiting ? 1000 : 4500);
+    }, exiting ? 1000 : preparing ? 4500 : revealEnd + 1000);
     return () => clearTimeout(timer);
   }, [playing, exiting, preparing, emit]);
 
@@ -135,8 +130,7 @@ function Playback({ startup, finish }: Props) {
       return;
     }
     if (phase === "FALLBACK" || phase === "SUSPENDED" || phase === "READY_GATE") {
-      ms.value = 2800;
-      dotMs.value = 1850;
+      ms.value = revealEnd;
       hideSplash();
       if (phase === "FALLBACK") emit("FALLBACK_READY", animationRunId);
       if (phase === "READY_GATE")
@@ -148,60 +142,44 @@ function Playback({ startup, finish }: Props) {
     const done = (event: Event) => {
       if (activeAnimation) emit(event, animationRunId);
     };
-    const [target, event] = timeline[phase];
-    const config = { duration: duration[phase], easing: Easing.linear, reduceMotion: ReduceMotion.Never };
+    const [target, duration, event] = timeline[phase];
+    const config = { duration, easing: Easing.linear, reduceMotion: ReduceMotion.Never };
     try {
       ms.value = withTiming(target, config, finished => {
         if (finished) scheduleOnRN(done, event);
       });
-      if (phase === "TURN_AND_BOUNCE") {
-        dotMs.value = withTiming(1850, config, finished => {
-          if (finished) scheduleOnRN(done, "BOUNCE_FINISHED");
-        });
-      }
+
     } catch {
       done("ANIMATION_ERROR");
     }
     return () => {
       activeAnimation = false;
       cancelAnimation(ms);
-      cancelAnimation(dotMs);
     };
-  }, [phase, animationRunId, ms, dotMs, emit, finish]);
+  }, [phase, animationRunId, ms, emit, finish]);
 
   const { width, height } = useWindowDimensions();
   const g = geometry(width, height);
-  const pose = useDerivedValue(() => frame(ms.value, dotMs.value, g));
-  const overlay = useAnimatedStyle(() => ({ opacity: pose.value.opacity }));
-  const logo = useAnimatedStyle(() => ({
-    transform: [{ perspective: g.perspective }, { rotateY: pose.value.rotation + "deg" },
-      { scale: pose.value.scale }],
-  }));
-  const point = useAnimatedStyle(() => ({
-    opacity: pose.value.visible ? 1 : 0,
-    transform: [{ translateX: pose.value.x }, { translateY: pose.value.y },
-      { scaleX: 1 + pose.value.squash }, { scaleY: 1 - pose.value.squash }],
-  }));
-  const brand = useAnimatedStyle(() => ({
-    opacity: pose.value.reveal, transform: [{ translateY: 8 * (1 - pose.value.reveal) }],
-  }));
+  const pose = useDerivedValue(() => frame(ms.value));
+  const overlay = useAnimatedStyle(() => ({ opacity: pose.value.overlay }));
+  const logo = useAnimatedStyle(() => ({ opacity: pose.value.logo }));
+  const brand = useAnimatedStyle(() => ({ opacity: pose.value.name }));
 
   return (
     <Animated.View accessibilityViewIsModal accessibilityLabel="DAYS" accessible
       onLayout={() => layout(true)} style={[styles.overlay, overlay]}>
-      {broken ? <BrandMark size={g.size} /> : (
-        <>
-          <Animated.Image source={require("../../../assets/brand/intro-d.png")}
-            fadeDuration={0} onLoad={() => load(true)}
-            onError={() => { setBroken(true); emit("ANIMATION_ERROR"); }}
-            style={[{ width: g.size, height: g.size }, logo]} />
-          <Animated.View style={[styles.dot, {
-            width: 2 * g.radius, height: 2 * g.radius, borderRadius: g.radius,
-          }, point]} />
-        </>
+      {!broken && (
+        <Animated.Image
+          accessible={false}
+          source={require("../../../assets/brand/days-splash.png")}
+          fadeDuration={0}
+          onLoad={() => load(true)}
+          onError={() => { setBroken(true); emit("ANIMATION_ERROR"); }}
+          style={[{ width: g.image, height: g.image }, logo]}
+        />
       )}
-      <Animated.View style={[{ position: "absolute", top: "50%", marginTop: g.size * 0.55 }, brand]}>
-        <Text allowFontScaling={false} style={[styles.name, { fontSize: g.size * 0.21 },
+      <Animated.View style={[!broken && { position: "absolute", top: "50%", marginTop: g.nameTop }, brand]}>
+        <Text allowFontScaling={false} style={[styles.name, { fontSize: g.fontSize },
           isLoaded("Bold") ? { fontFamily: "Bold" } : { fontWeight: "700" }]}>DAYS</Text>
       </Animated.View>
     </Animated.View>
@@ -209,8 +187,7 @@ function Playback({ startup, finish }: Props) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: "#17181C",
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: brandColors.midnight,
     justifyContent: "center", alignItems: "center", overflow: "hidden" },
-  dot: { position: "absolute", backgroundColor: "#FFF5EB" },
-  name: { color: "#FFF5EB", letterSpacing: 3, paddingLeft: 3 },
+  name: { color: brandColors.ivory, letterSpacing: 3, paddingLeft: 3 },
 });
