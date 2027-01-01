@@ -1,106 +1,152 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initial, transition } from "../src/features/intro/machine.ts";
-import { frame, geometry, revealEnd, total } from "../src/features/intro/motion.ts";
+import { readFileSync } from "node:fs";
+import { initial, startupEvent, transition } from "../src/features/intro/machine.ts";
+import { frame, geometry, revealMs, exitMs } from "../src/features/intro/motion.ts";
+import { observeLaunchTap } from "../src/services/intro/launch.ts";
+import { brandColors } from "../src/theme/tokens.ts";
 
 const run = (s, ...events) => events.reduce((state, event) => transition(state, { event }), s);
-const prepare = run(initial, "INTRO_REQUIRED");
+const prepare = run(initial, "START");
 const fade = run(prepare, "RESOURCES_READY");
-const gate = run(fade, "REVEAL_FINISHED");
+const gate = run(fade, "FADE_FINISHED");
+const exit = run(fade, "READY");
 
-test("FSM-001/004 early startup still visits every animation phase and gate", () => {
-  let state = run(initial, "INTRO_REQUIRED", "APP_READY", "ROUTE_RESOLVED");
-  for (const [event, expected] of [
-    ["RESOURCES_READY", "FADE_IN"],
-    ["REVEAL_FINISHED", "READY_GATE"], ["CHECK_GATE", "EXIT"], ["EXIT_FINISHED", "COMPLETED"],
-  ]) {
-    state = run(state, event);
-    assert.equal(state.phase, expected);
-  }
-  assert.equal(total, 1200);
-  assert.equal(run(initial, "INTRO_NOT_REQUIRED", "INTRO_REQUIRED").phase, "COMPLETED");
+test("Cold start has no minimum reveal, hold or wait for a late image", () => {
+  assert.equal(prepare.phase, "PREPARE");
+  assert.equal(fade.phase, "SOFT_FADE");
+  assert.equal(run(prepare, "READY").phase, "COMPLETED");
+  assert.equal(exit.phase, "EXIT");
+  assert.equal(run(exit, "EXIT_FINISHED").phase, "COMPLETED");
+  assert.equal(run(exit, "FADE_FINISHED", "READY"), exit);
+  assert.equal(revealMs, 400);
+  assert.equal(exitMs, 150);
 });
 
-test("FSM-002/003/009 stale and out-of-order fade callbacks cannot dismiss startup", () => {
-  assert.equal(run(fade, "RESOURCES_READY", "EXIT_FINISHED", "CHECK_GATE"), fade);
-  assert.equal(transition(fade,{event:"REVEAL_FINISHED",runId:prepare.animationRunId}),fade);
-  assert.equal(run(gate,"REVEAL_FINISHED"),gate);
-});
-
-test("FSM-005/014 app readiness and route resolution are independent", () => {
+test("Loading and routing keep the overlay opaque until the destination is ready", () => {
   assert.equal(gate.phase, "READY_GATE");
-  assert.equal(run(gate, "CHECK_GATE", "APP_READY", "ROUTE_PENDING").phase, "READY_GATE");
-  assert.equal(run(gate, "ROUTE_RESOLVED").phase, "READY_GATE");
-  assert.equal(run(gate, "APP_READY", "ROUTE_RESOLVED").phase, "EXIT");
-  assert.equal(run(gate, "ROUTE_RESOLVED", "APP_READY").phase, "EXIT");
-});
-
-test("FSM-006/007/010 suspend cancels old completions and resumes at final frame", () => {
-  const paused = run(fade, "APP_BACKGROUND", "APP_READY", "ROUTE_RESOLVED", "ANIMATION_TIMEOUT");
-  assert.equal(paused.phase, "SUSPENDED");
-  const resumed = run(paused, "APP_FOREGROUND", "APP_FOREGROUND");
-  assert.equal(resumed.phase, "READY_GATE");
-  assert.equal(transition(resumed, {event:"CHECK_GATE", runId:fade.animationRunId}), resumed);
-  assert.equal(run(resumed, "CHECK_GATE").phase, "EXIT");
-});
-
-test("FSM-011/012/013 animation failure, reduced motion and initialization failures", () => {
-  for (const event of ["ANIMATION_TIMEOUT", "REDUCE_MOTION", "ANIMATION_ERROR"]) {
-    const fallback = run(prepare, event);
-    assert.equal(fallback.phase, "FALLBACK");
-    assert.equal(run(fallback, "FALLBACK_READY", "CHECK_GATE").phase, "READY_GATE");
-    assert.equal(run(fallback, "FALLBACK_READY", "APP_READY", "ROUTE_RESOLVED").phase,
-      "COMPLETED");
+  for (const startup of ["loading", "routing"]) {
+    assert.equal(run(gate, startupEvent(startup, false)), gate);
   }
-  assert.equal(run(gate, "ANIMATION_TIMEOUT"), gate);
-  assert.equal(run(gate, "APP_INIT_ERROR").phase, "FALLBACK");
-  assert.equal(run(gate, "APP_INIT_ERROR", "FALLBACK_READY", "CHECK_GATE").phase, "EXIT");
+  assert.equal(run(gate, startupEvent("ready", false)).phase, "EXIT");
+  assert.equal(run(gate, startupEvent("ready", true)), gate);
+  assert.equal(run(prepare, startupEvent("error", true)).phase, "COMPLETED");
 });
 
-test("FSM-016 interrupted or repeated exit completes once", () => {
-  const exit = run(gate, "APP_READY", "ROUTE_RESOLVED");
+test("Old callbacks cannot finish or interrupt a new phase", () => {
+  for (const event of ["FADE_FINISHED", "ANIMATION_ERROR", "EXIT_FINISHED"]) {
+    assert.equal(transition(exit, { event, runId: fade.runId }), exit);
+  }
+  assert.equal(run(fade, "EXIT_FINISHED", "START", "RESOURCES_READY"), fade);
+  assert.equal(run(gate, "FADE_FINISHED"), gate);
+});
+
+test("Warm starts and repeated events do not replay the intro", () => {
   const done = run(exit, "EXIT_FINISHED");
-  assert.equal(run(done, "EXIT_FINISHED", "INTRO_REQUIRED", "APP_BACKGROUND"), done);
-  assert.equal(run(exit, "APP_BACKGROUND", "EXIT_FINISHED", "APP_FOREGROUND", "CHECK_GATE").phase, "COMPLETED");
-  assert.equal(run(exit, "ANIMATION_TIMEOUT", "FALLBACK_READY", "CHECK_GATE").phase, "COMPLETED");
+  assert.equal(run(done, "START", "BACKGROUND", "FOREGROUND", "READY", "EXIT_FINISHED"), done);
+  const remount = run(initial, "SKIP", "START", "RESOURCES_READY");
+  assert.equal(remount.skip, true);
+  assert.equal(run(remount, "READY").phase, "COMPLETED");
 });
 
-test("INTRO-002..008 Soft Fade ramps, holds and exits without a flash", () => {
-  assert.deepEqual(frame(-1), {logo:0,name:0,overlay:1});
-  assert.equal(frame(200).name,0);
-  assert.equal(frame(300).logo,0.5);
-  assert.equal(frame(480).name,0.5);
-  assert.deepEqual(frame(760), {logo:1,name:1,overlay:1});
-  assert.deepEqual(frame(revealEnd),frame(760));
-  assert.equal(frame(revealEnd+140).overlay,0.5);
-  assert.equal(frame(total+1).overlay,0);
-  for(let i=1;i<=total;i++){
-    const a=frame(i-1),b=frame(i);
-    assert.ok(a.logo<=b.logo && a.name<=b.name && b.name<=b.logo);
-    assert.ok(a.overlay>=b.overlay);
-    if(i<=revealEnd)assert.equal(b.overlay,1);
+test("Backgrounding interrupts playback and never restarts it on resume", () => {
+  for (const state of [prepare, fade, gate]) {
+    const paused = run(state, "BACKGROUND");
+    assert.equal(paused.phase, "SUSPENDED");
+    assert.equal(run(paused, "FADE_FINISHED", "BACKGROUND"), paused);
+    assert.equal(run(paused, "FOREGROUND", "RESOURCES_READY").phase, "FALLBACK");
+    assert.equal(run(paused, "FOREGROUND", "READY").phase, "COMPLETED");
+    assert.equal(run(paused, "READY", "FOREGROUND").phase, "COMPLETED");
+  }
+  assert.equal(run(exit, "BACKGROUND", "FOREGROUND").phase, "COMPLETED");
+});
+
+test("Reduced motion, image errors and animation timeouts never bypass route checks", () => {
+  for (const event of ["REDUCE_MOTION", "ANIMATION_ERROR"]) {
+    for (const state of [prepare, fade, gate]) {
+      const fallback = run(state, event, "RESOURCES_READY", "FADE_FINISHED", "PENDING");
+      assert.equal(fallback.phase, "FALLBACK");
+      assert.equal(run(fallback, "READY").phase, "COMPLETED");
+    }
+    assert.equal(run(exit, event).phase, "COMPLETED");
   }
 });
 
-test("FSM-008/017 logo and name remain centred and in bounds after resizing", () => {
-  for(const [w,h] of [[280,650],[720,840],[1024,768],[844,390],[320,280]]){
-    const g=geometry(w,h);
-    assert.ok(g.image<=w && g.image<=h);
-    assert.ok(g.nameTop+g.fontSize*1.5<h/2);
+test("Initialization errors release the existing recovery UI from every phase", () => {
+  for (const state of [prepare, fade, gate, exit, run(fade, "BACKGROUND"), run(prepare, "SKIP")]) {
+    assert.equal(run(state, "INIT_ERROR").phase, "COMPLETED");
   }
 });
 
-test("Reduce Motion during wait or suspend skips the exit and respects routing",()=>{
-  for (const paused of [gate,run(fade,"APP_BACKGROUND")]){
-    const reduced=run(paused,"REDUCE_MOTION","APP_FOREGROUND","APP_READY");
-    assert.equal(reduced.phase,"READY_GATE");
-    assert.equal(run(reduced,"ROUTE_RESOLVED").phase,"COMPLETED");
+test("Pending deep links cancel a crossfade and wait for resolution exactly once", () => {
+  const pending = run(exit, "PENDING", "EXIT_FINISHED", "PENDING");
+  assert.equal(pending.phase, "FALLBACK");
+  assert.equal(run(pending, "READY", "READY").phase, "COMPLETED");
+});
+
+test("Cold and late notification taps skip motion without consuming the response", () => {
+  for (const arrived of [true, false]) {
+    let state = prepare, notify, cleared = false, removed = false;
+    const unsubscribe = observeLaunchTap(() => { state = run(state, "SKIP"); }, {
+      addNotificationResponseReceivedListener(fn) {
+        notify = fn;
+        return { remove: () => { removed = true; } };
+      },
+      getLastNotificationResponse: () => arrived ? {} : null,
+      clearLastNotificationResponse: () => { cleared = true; },
+    });
+    if (!arrived) {
+      state = run(state, "RESOURCES_READY");
+      assert.equal(state.phase, "SOFT_FADE");
+      notify({});
+    }
+    assert.equal(state.skip, true);
+    assert.equal(run(state, "SKIP", "PENDING", "RESOURCES_READY"), state);
+    assert.equal(run(state, "READY").phase, "COMPLETED");
+    unsubscribe();
+    assert.equal(removed, true);
+    assert.equal(cleared, false);
   }
 });
 
-test("A pending deep link cancels the exit until the route resolves",()=>{
-  const exit=run(gate,"ROUTE_RESOLVED","APP_READY");
-  const waiting=run(exit,"ROUTE_PENDING","EXIT_FINISHED");
-  assert.equal(waiting.phase,"READY_GATE");
-  assert.equal(run(waiting,"ROUTE_RESOLVED").phase,"COMPLETED");
+test("Unavailable notification APIs do not hold up launch", () => {
+  let removed = false;
+  const stop = observeLaunchTap(() => assert.fail(), {
+    addNotificationResponseReceivedListener: () => ({ remove: () => { removed = true; } }),
+    getLastNotificationResponse() { throw Error("unavailable"); },
+  });
+  stop();
+  assert.equal(removed, true);
+});
+
+test("Single group eases out from 97% without overshoot or a delayed wordmark", () => {
+  assert.deepEqual(frame(-1), { opacity: 0, scale: 0.97 });
+  assert.deepEqual(frame(0), { opacity: 0, scale: 0.97 });
+  assert.equal(frame(200).opacity, 0.75);
+  assert.deepEqual(frame(400), { opacity: 1, scale: 1 });
+  assert.deepEqual(frame(6000), frame(400));
+  for (let ms = 1; ms <= revealMs; ms++) {
+    const a = frame(ms - 1), b = frame(ms);
+    assert.ok(a.opacity < b.opacity && b.opacity <= 1);
+    assert.ok(a.scale < b.scale && b.scale <= 1);
+    assert.equal(b.scale, 0.97 + 0.03 * b.opacity);
+  }
+});
+
+test("Fold sizes and rotations keep the visible brand centred without resetting time", () => {
+  for (const [w, h] of [[280, 650], [720, 840], [1024, 768], [844, 390], [320, 280]]) {
+    const g = geometry(w, h);
+    assert.ok(g.image <= w && g.groupHeight <= h);
+    const symbolTop = (h - g.groupHeight) / 2;
+    const symbolBottom = symbolTop + g.image - 2 * g.padding;
+    const nameBottom = (h + g.groupHeight) / 2;
+    assert.ok(symbolBottom < nameBottom - g.lineHeight);
+    assert.ok(Math.abs((symbolTop + nameBottom) / 2 - h / 2) < 1e-8);
+  }
+});
+
+test("Native splash and overlay use the same dark background in both themes", () => {
+  const config = readFileSync("app.config.ts", "utf8");
+  assert.match(config, /"expo-splash-screen",\s*\{\s*backgroundColor: "#17181C",\s*image: ".\/assets\/brand\/intro-blank.png"/);
+  assert.deepEqual(brandColors, { accent: "#FF9355", midnight: "#17181C", ivory: "#FFF5EB" });
 });

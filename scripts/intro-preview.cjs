@@ -2,10 +2,12 @@
 const sharp = require("sharp");
 const { createCanvas, GlobalFonts, loadImage } = require("@napi-rs/canvas");
 const { mkdirSync, readFileSync } = require("node:fs");
-const { geometry, frame, total } = require("../src/features/intro/motion.ts");
+const { geometry, frame, revealMs, exitMs } = require("../src/features/intro/motion.ts");
+const { brandColors } = require("../src/theme/tokens.ts");
 
 async function render() {
-  const width = 360, height = 680;
+  const home = await loadImage("docs/redesign/screens/dark-home.png");
+  const { width, height } = home;
   const g = geometry(width, height);
   const logo = await loadImage("assets/brand/days-splash.png");
   GlobalFonts.register(readFileSync("assets/Pretendard-Bold.otf"), "Pretendard");
@@ -13,26 +15,39 @@ async function render() {
   ctx.font = `bold ${g.fontSize}px Pretendard`;
   ctx.letterSpacing = "3px";
   ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  const frames = [];
-  const interval = 20;
-  for (let ms = 0; ms < total; ms += interval) {
-    const pose = frame(ms);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "#17181C";
-    ctx.fillRect(0, 0, width, height);
-    ctx.globalAlpha = pose.logo * pose.overlay;
-    ctx.drawImage(logo, (width - g.image) / 2, (height - g.image) / 2, g.image, g.image);
-    ctx.globalAlpha = pose.name * pose.overlay;
-    ctx.fillStyle = "#FFF5EB";
-    ctx.fillText("DAYS", width / 2 + 1.5, height / 2 + g.nameTop);
-    frames.push(Buffer.from(ctx.getImageData(0, 0, width, height).data));
-  }
+  ctx.textBaseline = "middle";
   mkdirSync("docs/intro", { recursive: true });
-  await sharp(Buffer.concat(frames), {
-    raw: { width, height: height * frames.length, pageHeight: height, channels: 4 },
-  })
-    .gif({ delay: frames.map(() => interval), loop: 0, dither: 0, keepDuplicateFrames: true })
-    .toFile("docs/intro/soft-fade.gif");
+
+  for (const [name, ready] of [["soft-fade", revealMs], ["early-ready", 160]]) {
+    const frames = [], delay = [];
+    const end = ready + exitMs;
+    for (let ms = 0; ms <= end;) {
+      const pose = frame(Math.min(ms, ready));
+      const crossfade = Math.max(0, (ms - ready) / exitMs);
+      ctx.fillStyle = brandColors.midnight;
+      ctx.fillRect(0, 0, width, height);
+      ctx.save();
+      ctx.translate(width / 2, height / 2);
+      ctx.scale(pose.scale, pose.scale);
+      ctx.globalAlpha = pose.opacity;
+      ctx.drawImage(logo, -g.image / 2, -g.groupHeight / 2 - g.padding, g.image, g.image);
+      ctx.fillStyle = brandColors.ivory;
+      ctx.fillText("DAYS", 1.5, (g.groupHeight - g.lineHeight) / 2);
+      ctx.restore();
+      ctx.globalAlpha = crossfade;
+      ctx.drawImage(home, 0, 0);
+      ctx.globalAlpha = 1;
+      frames.push(Buffer.from(ctx.getImageData(0, 0, width, height).data));
+      // The 1s on the destination only separates GIF loops.
+      const step = ms === end ? 1000 : ms < ready ? 20 : 30;
+      delay.push(step);
+      ms += step;
+    }
+    await sharp(Buffer.concat(frames), {
+      raw: { width, height: height * frames.length, pageHeight: height, channels: 4 },
+    })
+      .gif({ delay, loop: 0, dither: 0, keepDuplicateFrames: true })
+      .toFile(`docs/intro/${name}.gif`);
+  }
 }
 render().catch(error => { console.error(error); process.exitCode = 1; });

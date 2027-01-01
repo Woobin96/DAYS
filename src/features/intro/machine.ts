@@ -1,75 +1,65 @@
-const steps = {
-  PREPARE: ["RESOURCES_READY", "FADE_IN"],
-  FADE_IN: ["REVEAL_FINISHED", "READY_GATE"],
-  EXIT: ["EXIT_FINISHED", "COMPLETED"],
-  FALLBACK: ["FALLBACK_READY", "READY_GATE"],
-} as const;
+export type Phase =
+  | "IDLE" | "PREPARE" | "SOFT_FADE" | "READY_GATE" | "EXIT" | "COMPLETED"
+  | "SUSPENDED" | "FALLBACK";
 
-export type Phase = keyof typeof steps | "IDLE" | "READY_GATE" | "SUSPENDED" | "COMPLETED";
-export type Event = typeof steps[keyof typeof steps][0]
-  | "INTRO_REQUIRED" | "INTRO_NOT_REQUIRED" | "APP_READY" | "ROUTE_RESOLVED" | "ROUTE_PENDING"
-  | "APP_INIT_ERROR" | "APP_BACKGROUND" | "APP_FOREGROUND"
-  | "ANIMATION_TIMEOUT" | "ANIMATION_ERROR" | "REDUCE_MOTION"
-  | "CHECK_GATE";
+export type Event =
+  | "START" | "RESOURCES_READY" | "FADE_FINISHED" | "EXIT_FINISHED"
+  | "READY" | "PENDING" | "INIT_ERROR" | "SKIP"
+  | "BACKGROUND" | "FOREGROUND" | "REDUCE_MOTION" | "ANIMATION_ERROR";
 
-export interface State {
+export type State = {
   phase: Phase;
-  animationRunId: number;
-  appReady: boolean;
-  initialRouteResolved: boolean;
-  initError: boolean;
-  exitStarted: boolean;
-  staticOnly: boolean;
-}
-
-export const initial: State = {
-  phase: "IDLE", animationRunId: 0,
-  appReady: false, initialRouteResolved: false, initError: false,
-  exitStarted: false, staticOnly: false,
+  runId: number;
+  skip: boolean;
 };
 
+export const initial: State = { phase: "IDLE", runId: 0, skip: false };
+
+export type Startup = "loading" | "routing" | "ready" | "error";
+
+export function startupEvent(startup: Startup, redirect: boolean): Event {
+  if (startup === "error") return "INIT_ERROR";
+  return startup === "ready" && !redirect ? "READY" : "PENDING";
+}
+
 function enter(s: State, phase: Phase): State {
-  return { ...s, phase, animationRunId: s.animationRunId + 1 };
+  return { ...s, phase, runId: s.runId + 1 };
 }
 
-// READY_GATE implies animationFinished. Inactive runs can only wait in SUSPENDED.
-// The existing loading/error UI is itself a valid destination on startup failure.
-function gate(s: State): State {
-  if (!s.appReady || !s.initialRouteResolved) return s;
-  if (s.initError) return enter({ ...s, initError: false }, "FALLBACK");
-  if (s.exitStarted || s.staticOnly) return enter(s, "COMPLETED");
-  return enter({ ...s, exitStarted: true }, "EXIT");
-}
-
+// READY comes from the mounted session gate after Router resolves the initial route.
+// It can interrupt preparation or the reveal. Only an already visible group fades out.
 export function transition(s: State, action: { event: Event; runId?: number }): State {
   const { event, runId } = action;
   const p = s.phase;
-  if (p === "COMPLETED" || (runId !== undefined && runId !== s.animationRunId)) return s;
-  if (event === "APP_READY" || event === "APP_INIT_ERROR" || event === "ROUTE_PENDING" || event === "ROUTE_RESOLVED") {
-    const failed = event === "APP_INIT_ERROR";
-    const next = {
-      ...s,
-      appReady: s.appReady || failed || event === "APP_READY",
-      initialRouteResolved: failed || event === "ROUTE_RESOLVED" ||
-        (event !== "ROUTE_PENDING" && s.initialRouteResolved),
-      initError: s.initError || failed,
-    };
-    if (p === "EXIT" && !next.initialRouteResolved) return enter(next, "READY_GATE");
-    return p === "READY_GATE" ? gate(next) : next;
+  if (p === "COMPLETED" || (runId !== undefined && runId !== s.runId)) return s;
+  switch (event) {
+    case "START":
+      return p === "IDLE" ? enter(s, "PREPARE") : s;
+    case "RESOURCES_READY":
+      return p === "PREPARE" ? enter(s, "SOFT_FADE") : s;
+    case "FADE_FINISHED":
+      return p === "SOFT_FADE" ? enter(s, "READY_GATE") : s;
+    case "READY":
+      if (p === "EXIT") return s;
+      return enter(s, p === "SOFT_FADE" || p === "READY_GATE" ? "EXIT" : "COMPLETED");
+    case "PENDING":
+      // A redirect during exit must cover the new route again, without a second exit.
+      return p === "EXIT" ? enter(s, "FALLBACK") : s;
+    case "SKIP":
+      if (s.skip) return s;
+      return enter({ ...s, skip: true }, p === "EXIT" ? "COMPLETED" : "FALLBACK");
+    case "BACKGROUND":
+      if (p === "SUSPENDED") return s;
+      return enter(s, p === "EXIT" ? "COMPLETED" : "SUSPENDED");
+    case "FOREGROUND":
+      return p === "SUSPENDED" ? enter(s, "FALLBACK") : s;
+    case "REDUCE_MOTION":
+    case "ANIMATION_ERROR":
+      if (p === "SUSPENDED" || p === "FALLBACK") return s;
+      return enter(s, p === "EXIT" ? "COMPLETED" : "FALLBACK");
+    case "EXIT_FINISHED":
+      return p === "EXIT" ? enter(s, "COMPLETED") : s;
+    case "INIT_ERROR":
+      return enter(s, "COMPLETED");
   }
-  if (p === "IDLE") {
-    if (event === "INTRO_REQUIRED") return enter(s, "PREPARE");
-    if (event === "INTRO_NOT_REQUIRED") return enter(s, "COMPLETED");
-    return s;
-  }
-  if (event === "REDUCE_MOTION" && (p === "SUSPENDED" || p === "READY_GATE"))
-    return { ...s, staticOnly: true };
-  if (p === "SUSPENDED") return event === "APP_FOREGROUND" ? enter(s, "READY_GATE") : s;
-  if (event === "APP_BACKGROUND") return enter(s, "SUSPENDED");
-  if (p === "READY_GATE") return event === "CHECK_GATE" ? gate(s) : s;
-  if (event === "ANIMATION_ERROR" || event === "ANIMATION_TIMEOUT" || event === "REDUCE_MOTION")
-    return p === "FALLBACK" ? s : enter({ ...s, staticOnly: true }, "FALLBACK");
-  const [expected, target] = steps[p];
-  if (expected !== event) return s;
-  return enter(s, target);
 }

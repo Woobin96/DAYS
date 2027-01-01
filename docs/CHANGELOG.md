@@ -2,7 +2,7 @@
 
 ## 0.2.8 · Calendar와 FRIENDS 알림
 
-- 시작할 때 완성된 로고와 DAYS 글자가 차례로 나타나는 [Soft Fade](intro/README.md)를 적용했다.
+- [Soft Fade](intro/README.md)에서 로고와 DAYS 글자가 400ms 동안 함께 나타난다. 앱이 먼저 준비되면 곧바로 전환하고 푸시로 열 때는 모션을 생략한다.
 - 월간 그리드와 일정 간격을 조정하고 우측 상단에 다중 필터와 표시 설정을 모았다. [화면 비교](calendar-friends/calendar.md)
 - 기존 서버 푸시에 수신자별 선택 이미지와 MY 표시 설정을 추가했다. Android Large Icon과 iOS 서비스 확장용 PNG 12종을 준비했다.
 - Android 19, iOS 18. 운영 DB·정적 리소스·함수·네이티브 배포 전 단계. [적용 절차와 검증](calendar-friends/README.md)

@@ -1,17 +1,21 @@
-import { Component, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import { AccessibilityInfo, AppState, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Component, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import {
+  AccessibilityInfo, AppState, Image, Platform, StyleSheet, Text, useWindowDimensions,
+} from "react-native";
+import { usePathname } from "expo-router";
 import * as Splash from "expo-splash-screen";
 import { isLoaded } from "expo-font";
+import { observeLaunchTap } from "@/services/intro/launch";
 import { brandColors } from "@/theme/tokens";
 import Animated, {
-  cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useDerivedValue,
-  useReducedMotion, useSharedValue, withTiming,
+  cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useReducedMotion,
+  useSharedValue, withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { initial, transition, type Event } from "./machine";
-import { revealEnd, total, frame, geometry } from "./motion";
+import { initial, startupEvent, transition, type Startup } from "./machine";
+import { exitMs, frame, geometry, revealMs } from "./motion";
 
-export type Startup = "loading" | "routing" | "ready" | "error";
+export type { Startup };
 type Props = { startup: Startup; finish: () => void };
 
 if (Platform.OS !== "web") void Splash.preventAutoHideAsync().catch(() => {});
@@ -35,153 +39,137 @@ export class DaysIntroAnimation extends Component<Props> {
   render() { return this.state.failed ? null : <Playback {...this.props} />; }
 }
 
-const timeline = {
-  FADE_IN: [revealEnd, revealEnd, "REVEAL_FINISHED"],
-  EXIT: [total, total - revealEnd, "EXIT_FINISHED"],
-} as const;
-
 function Playback({ startup, finish }: Props) {
-  const [state, send] = useReducer(transition, initial);
-  const { phase, animationRunId } = state;
-  const [loaded, load] = useState(false);
-  const [broken, setBroken] = useState(false);
-  const [laidOut, layout] = useState(false);
+  const [{ phase, runId, skip }, send] = useReducer(transition, initial);
+  const redirect = usePathname() === "/notification";
   const reduced = useReducedMotion();
-  const ms = useSharedValue(reduced ? revealEnd : 0);
-  const mounted = useRef(false);
   const owner = useRef(false);
-  const introCompleted = useRef(false);
-  const emit = useCallback((event: Event, runId?: number) => {
-    if (mounted.current) send({ event, runId });
-  }, []);
+  const completed = useRef(false);
+  const [image, setImage] = useState<"loading" | "loaded" | "failed">("loading");
+  const [laidOut, layout] = useState(false);
+  const elapsed = useSharedValue(0);
+  const opacity = useSharedValue(1);
 
   useLayoutEffect(() => {
-    mounted.current = true;
-    // A Strict Mode effect replay keeps this ref. A new root never replays the intro.
+    // Strict Mode replays effects on the same owner. A remounted root skips playback.
     if (!introStarted) {
       owner.current = true;
       introStarted = true;
     }
-    emit(owner.current ? "INTRO_REQUIRED" : "INTRO_NOT_REQUIRED");
-    const change = (status: string) => emit(status === "active" ? "APP_FOREGROUND" : "APP_BACKGROUND");
+    send({ event: owner.current ? "START" : "SKIP" });
+    const change = (status: string) => {
+      if (status === "active") send({ event: "FOREGROUND" });
+      if (status === "background") send({ event: "BACKGROUND" });
+    };
     const app = AppState.addEventListener("change", change);
     if (AppState.currentState) change(AppState.currentState);
     const motion = AccessibilityInfo.addEventListener("reduceMotionChanged", enabled => {
-      if (enabled) emit("REDUCE_MOTION");
+      if (enabled) send({ event: "REDUCE_MOTION" });
     });
+    const unsubscribe = observeLaunchTap(() => send({ event: "SKIP" }));
     return () => {
-      mounted.current = false;
+      unsubscribe();
       app.remove();
       motion.remove();
     };
-  }, [emit]);
+  }, []);
 
-  const waiting = startup === "loading" || startup === "routing";
+  useLayoutEffect(() => {
+    const event = startupEvent(startup, redirect);
+    if (event === "PENDING") send({ event });
+    if (redirect) send({ event: "SKIP" });
+    if (reduced) send({ event: "REDUCE_MOTION" });
+    if (event !== "PENDING") send({ event });
+  }, [startup, redirect, reduced]);
+
   useEffect(() => {
-    if (!waiting) return;
-    // Theme (8s) + session (25s) have their own recovery screens.
-    const initTimer = setTimeout(() => emit("APP_INIT_ERROR"), 35000);
-    return () => clearTimeout(initTimer);
-  }, [waiting, emit]);
-
-  useLayoutEffect(() => {
-    if (startup === "error") emit("APP_INIT_ERROR");
-    if (startup === "routing" || startup === "ready") {
-      emit(startup === "ready" ? "ROUTE_RESOLVED" : "ROUTE_PENDING");
-      emit("APP_READY");
-    }
-  }, [startup, emit]);
-
-  const playing = phase === "FADE_IN";
-  const preparing = phase === "PREPARE";
-  const exiting = phase === "EXIT";
-  useLayoutEffect(() => {
-    if (!playing && !exiting && !preparing) return;
-    // Gate waiting consumes no animation budget. Protect the exit separately.
-    const timer = setTimeout(() => {
-      if (preparing) setBroken(true);
-      emit("ANIMATION_TIMEOUT");
-    }, exiting ? 1000 : preparing ? 4500 : revealEnd + 1000);
+    // Existing theme/session recovery runs first (8s + 25s).
+    const timer = setTimeout(() => send({ event: "INIT_ERROR" }), 35000);
     return () => clearTimeout(timer);
-  }, [playing, exiting, preparing, emit]);
+  }, []);
 
   useLayoutEffect(() => {
-    if (!__DEV__ || (phase !== "PREPARE" && phase !== "READY_GATE")) return;
-    const start = performance.now();
-    return () => console.info("[DAYS intro]", phase, Math.round(performance.now() - start), "ms");
-  }, [phase]);
+    if (!laidOut || phase === "IDLE") return;
+    // The native blank splash and this opaque overlay have the same background.
+    hideSplash();
+    if (phase === "PREPARE" && image === "loaded") send({ event: "RESOURCES_READY", runId });
+  }, [phase, runId, laidOut, image]);
 
   useLayoutEffect(() => {
-    if (phase !== "PREPARE" || !loaded || !laidOut) return;
-    const id = requestAnimationFrame(() => {
+    if (phase === "COMPLETED" && !completed.current) {
+      completed.current = true;
       hideSplash();
-      emit(reduced ? "REDUCE_MOTION" : "RESOURCES_READY", animationRunId);
-    });
-    return () => cancelAnimationFrame(id);
-  }, [phase, loaded, laidOut, reduced, animationRunId, emit]);
+      finish();
+    }
+    if (phase === "FALLBACK" || phase === "SUSPENDED") {
+      opacity.value = 1;
+      elapsed.value = revealMs;
+    }
+    if (phase === "PREPARE") {
+      const timeout = setTimeout(() => {
+        setImage("failed");
+        send({ event: "ANIMATION_ERROR", runId });
+      }, 4500);
+      return () => clearTimeout(timeout);
+    }
+    if (phase !== "SOFT_FADE" && phase !== "EXIT") return;
 
-  useLayoutEffect(() => {
-    if (phase === "COMPLETED") {
-      if (!introCompleted.current) {
-        introCompleted.current = true;
-        hideSplash();
-        finish();
-      }
-      return;
-    }
-    if (phase === "FALLBACK" || phase === "SUSPENDED" || phase === "READY_GATE") {
-      ms.value = revealEnd;
-      hideSplash();
-      if (phase === "FALLBACK") emit("FALLBACK_READY", animationRunId);
-      if (phase === "READY_GATE")
-        emit(AppState.currentState === "active" ? "CHECK_GATE" : "APP_BACKGROUND", animationRunId);
-      return;
-    }
-    if (phase === "IDLE" || phase === "PREPARE") return;
-    let activeAnimation = true;
-    const done = (event: Event) => {
-      if (activeAnimation) emit(event, animationRunId);
+    // Cancelling the reveal leaves its current pose intact during the crossfade.
+    const exit = phase === "EXIT";
+    const clock = exit ? opacity : elapsed;
+    const duration = exit ? exitMs : revealMs;
+    let active = true;
+    const done = () => {
+      if (active) send({ event: exit ? "EXIT_FINISHED" : "FADE_FINISHED", runId });
     };
-    const [target, duration, event] = timeline[phase];
-    const config = { duration, easing: Easing.linear, reduceMotion: ReduceMotion.Never };
+    const fail = () => {
+      if (active) send({ event: "ANIMATION_ERROR", runId });
+    };
+    // A delayed UI-to-JS callback must not leave an invisible overlay blocking input.
+    const timeout = exit ? setTimeout(done, exitMs) : setTimeout(fail, revealMs + 250);
     try {
-      ms.value = withTiming(target, config, finished => {
-        if (finished) scheduleOnRN(done, event);
+      clock.value = withTiming(exit ? 0 : revealMs, {
+        duration, easing: Easing.linear, reduceMotion: ReduceMotion.System,
+      }, finished => {
+        if (finished) scheduleOnRN(done);
       });
-
     } catch {
-      done("ANIMATION_ERROR");
+      fail();
     }
     return () => {
-      activeAnimation = false;
-      cancelAnimation(ms);
+      active = false;
+      clearTimeout(timeout);
+      cancelAnimation(clock);
     };
-  }, [phase, animationRunId, ms, emit, finish]);
+  }, [phase, runId, elapsed, opacity, finish]);
 
   const { width, height } = useWindowDimensions();
   const g = geometry(width, height);
-  const pose = useDerivedValue(() => frame(ms.value));
-  const overlay = useAnimatedStyle(() => ({ opacity: pose.value.overlay }));
-  const logo = useAnimatedStyle(() => ({ opacity: pose.value.logo }));
-  const brand = useAnimatedStyle(() => ({ opacity: pose.value.name }));
-
+  const overlay = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const group = useAnimatedStyle(() => {
+    const pose = frame(elapsed.value);
+    return { opacity: pose.opacity, transform: [{ scale: pose.scale }] };
+  });
+  const broken = image === "failed";
   return (
     <Animated.View accessibilityViewIsModal accessibilityLabel="DAYS" accessible
       onLayout={() => layout(true)} style={[styles.overlay, overlay]}>
-      {!broken && (
-        <Animated.Image
-          accessible={false}
-          source={require("../../../assets/brand/days-splash.png")}
-          fadeDuration={0}
-          onLoad={() => load(true)}
-          onError={() => { setBroken(true); emit("ANIMATION_ERROR"); }}
-          style={[{ width: g.image, height: g.image }, logo]}
-        />
+      {!skip && phase !== "IDLE" && phase !== "COMPLETED" && (
+        <Animated.View style={[{ width: g.image, height: broken ? g.lineHeight : g.groupHeight }, group]}>
+          {!broken && (
+            <Image
+              accessible={false}
+              source={require("../../../assets/brand/days-splash.png")}
+              fadeDuration={0}
+              onLoad={() => setImage("loaded")}
+              onError={() => { setImage("failed"); send({ event: "ANIMATION_ERROR" }); }}
+              style={{ width: g.image, height: g.image, position: "absolute", top: -g.padding }}
+            />
+          )}
+          <Text allowFontScaling={false} style={[styles.name, { fontSize: g.fontSize, lineHeight: g.lineHeight },
+            isLoaded("Bold") ? { fontFamily: "Bold" } : { fontWeight: "700" }]}>DAYS</Text>
+        </Animated.View>
       )}
-      <Animated.View style={[!broken && { position: "absolute", top: "50%", marginTop: g.nameTop }, brand]}>
-        <Text allowFontScaling={false} style={[styles.name, { fontSize: g.fontSize },
-          isLoaded("Bold") ? { fontFamily: "Bold" } : { fontWeight: "700" }]}>DAYS</Text>
-      </Animated.View>
     </Animated.View>
   );
 }
@@ -189,5 +177,6 @@ function Playback({ startup, finish }: Props) {
 const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: brandColors.midnight,
     justifyContent: "center", alignItems: "center", overflow: "hidden" },
-  name: { color: brandColors.ivory, letterSpacing: 3, paddingLeft: 3 },
+  name: { position: "absolute", bottom: 0, width: "100%", textAlign: "center",
+    includeFontPadding: false, color: brandColors.ivory, letterSpacing: 3, paddingLeft: 3 },
 });

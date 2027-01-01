@@ -1,27 +1,21 @@
-// Use one clock so the symbol and wordmark stay in sync across JS stalls.
-const logoEnd = 600;
-const nameStart = 200;
-const nameEnd = 760;
-export const revealEnd = nameEnd + 160;
-export const total = revealEnd + 280;
+export const revealMs = 400;
+export const exitMs = 150;
 
+// The opaque rows of days-splash.png span 204..819 in the 1024px square.
+// Centre the visible symbol and line of text together, ignoring transparent padding.
 export function geometry(width: number, height: number) {
   const size = Math.min(width * 0.36, height * 0.32, 196);
-  // days-splash.png includes the dot and a larger transparent margin than intro-d.
-  return { image: size * 1.38, nameTop: size * 0.55, fontSize: size * 0.21 };
+  const image = size * 1.38;
+  const padding = image * (204 / 1024);
+  const lineHeight = Math.ceil(size * 0.26);
+  const groupHeight = image / 2 - padding + size * 0.55 + lineHeight;
+  return { image, padding, groupHeight, lineHeight, fontSize: size * 0.21 };
 }
 
-function fade(ms: number, start: number, end: number) {
+// The preview and the UI worklet share this quadratic ease-out curve.
+export function frame(elapsed: number) {
   "worklet";
-  const t = Math.min(1, Math.max(0, (ms - start) / (end - start)));
-  return t * t * (3 - 2 * t);
-}
-
-export function frame(ms: number) {
-  "worklet";
-  return {
-    logo: fade(ms, 0, logoEnd),
-    name: fade(ms, nameStart, nameEnd),
-    overlay: 1 - fade(ms, revealEnd, total),
-  };
+  const t = Math.min(1, Math.max(0, elapsed / revealMs));
+  const opacity = 1 - (1 - t) ** 2;
+  return { opacity, scale: 0.97 + 0.03 * opacity };
 }
