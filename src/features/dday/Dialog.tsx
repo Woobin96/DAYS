@@ -1,7 +1,8 @@
+import { AppModal } from "@/components/Motion";
 import { useRule } from "../notifications/RuleEditor";
 import { useDayDraft } from "./draft";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Modal, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import {
   AppHeader,
@@ -238,7 +239,7 @@ export function DayDialog({ original }: { original: DayItem }) {
   );
   const status = error ? <ErrorState message={error} /> : null;
   return (
-    <Modal visible animationType="slide" onRequestClose={close}>
+    <AppModal visible animationType="slide" onRequestClose={close}>
       <AppScreen full key={confirm ?? (edit ? "edit" : "detail")}>
         <AppHeader
           title={
@@ -341,6 +342,7 @@ export function DayDialog({ original }: { original: DayItem }) {
                 {reminder.ui}
                 {status}
                 <AppButton
+                  tone="accent"
                   label={busy ? "처리 중…" : "저장"}
                   onPress={busy ? undefined : () => void commit()}
                 />
@@ -357,6 +359,7 @@ export function DayDialog({ original }: { original: DayItem }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <AppButton
+                      tone="quiet"
                       label="복제"
                       onPress={
                         busy
@@ -416,6 +419,6 @@ export function DayDialog({ original }: { original: DayItem }) {
           </>
         )}
       </AppScreen>
-    </Modal>
+    </AppModal>
   );
 }

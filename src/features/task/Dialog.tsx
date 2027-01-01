@@ -1,6 +1,7 @@
+import { AppModal } from "@/components/Motion";
 import { useRule } from "../notifications/RuleEditor";
 import { useLayoutEffect, useState, useRef } from "react";
-import { Modal, View } from "react-native";
+import { View } from "react-native";
 import {
   AppButton,
   AppHeader,
@@ -175,7 +176,7 @@ export function TaskDialog({
               : "할 일 수정";
   const repeat = row?.master.recurrence_rule;
   return (
-    <Modal animationType="slide" onRequestClose={close}>
+    <AppModal animationType="slide" onRequestClose={close}>
       <AppScreen full key={step}>
         <AppHeader
           title={title}
@@ -193,11 +194,13 @@ export function TaskDialog({
               {reminder.ui}
               {!!error && <ErrorState message={error} />}
               <AppButton
+                tone="accent"
                 label={busy ? "저장 중…" : "저장"}
                 onPress={busy ? undefined : () => save()}
               />
               {fresh && (
                 <AppButton
+                  tone="quiet"
                   label="저장하고 계속 추가"
                   onPress={busy ? undefined : () => save(true)}
                 />
@@ -328,6 +331,6 @@ export function TaskDialog({
           )}
         </View>
       </AppScreen>
-    </Modal>
+    </AppModal>
   );
 }

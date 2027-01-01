@@ -1,3 +1,5 @@
+import { Columns } from "@/components/Layout";
+import { AppModal } from "@/components/Motion";
 import { updates } from "@/services/account/updates";
 import { Manage } from "../together/Manage";
 import { FriendEntry, FriendSettings } from "../friends/Settings";
@@ -5,7 +7,7 @@ import { NoticeSettings } from "../notifications/Host";
 import { useGoogle } from "../google/Store";
 import { GooglePanel } from "../google/Panel";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Modal, View, Pressable, Platform } from "react-native";
+import { View, Pressable, Platform } from "react-native";
 import { useState, useEffect } from "react";
 import Feather from "@expo/vector-icons/Feather";
 import * as Application from "expo-application";
@@ -66,14 +68,14 @@ function Logout({ close }: { close: () => void }) {
   const { busy, error, run } = useRequest();
   const { colors } = useTheme();
   return (
-    <Modal transparent onRequestClose={busy ? () => {} : close}>
+    <AppModal transparent onRequestClose={busy ? () => {} : close}>
       <View
         style={{
           flex: 1,
           alignItems: "center",
           justifyContent: "center",
           padding: 24,
-          backgroundColor: colors.background + "CC",
+          backgroundColor: colors.scrim,
         }}
       >
         <AppCard style={{ width: "100%", maxWidth: 380, padding: 24 }}>
@@ -93,7 +95,7 @@ function Logout({ close }: { close: () => void }) {
           <TextAction label="취소" muted onPress={busy ? undefined : close} />
         </AppCard>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 function Details({
@@ -175,7 +177,7 @@ function Details({
     }
   }
   return (
-    <Modal
+    <AppModal
       visible
       onRequestClose={locked ? () => {} : close}
       animationType="slide"
@@ -193,7 +195,7 @@ function Details({
         </Row>
         {content()}
       </AppScreen>
-    </Modal>
+    </AppModal>
   );
 }
 export default function Account() {
@@ -242,7 +244,7 @@ export default function Account() {
     void google.run({ action: "finish", ticket: gc });
   }, [gc, google.busy, preview]);
   return (
-    <AppScreen>
+    <AppScreen wide>
       <View style={{ gap: 16 }}>
         <AppHeader title="MY" />
         <Pressable
@@ -253,7 +255,7 @@ export default function Account() {
         >
           <Row style={{ gap: 16 }}>
             <Avatar name={account?.nickname ?? "D"} uri={account?.avatar_url} />
-            <View style={{ flex: 1, gap: 3 }}>
+            <View style={{ flex: 1, gap: 4 }}>
               <AppText variant="h2">
                 {account?.nickname ?? "Preview Mode"}
               </AppText>
@@ -289,134 +291,157 @@ export default function Account() {
           주세요.
         </Hint>
       )}
-      <FriendEntry open={() => open("friends")} />
-      <Group title="APP SETTINGS">
-        <Item
-          icon="moon"
-          label="테마"
-          value={labels[mode]}
-          onPress={() => open("theme")}
-        />
-        <Item
-          icon="home"
-          label="앱 시작 화면"
-          value={destinations[value.start]}
-          onPress={() => open("start")}
-        />
-        <Item icon="globe" label="언어" value="한국어" />
-        {Platform.OS === "web" ? (
-          <Item
-            icon="smartphone"
-            label="햅틱 피드백"
-            value="모바일 전용"
-            muted
-          />
-        ) : (
-          <Item
-            icon="smartphone"
-            label="햅틱 피드백"
-            selected={value.haptic}
-            toggle={(haptic) => change({ haptic })}
-          />
-        )}
-        <Item
-          icon="bell"
-          label="알림 설정"
-          onPress={() => open("notifications")}
-        />
-      </Group>
-      <Group title="CALENDAR">
-        <Item
-          icon="clock"
-          label="시간 형식"
-          value={value.hour12 ? "12시간" : "24시간"}
-          onPress={() => change({ hour12: !value.hour12 })}
-        />
-        <Item
-          icon="heart"
-          label="D-Day 표시"
-          selected={value.days}
-          toggle={(days) => change({ days })}
-        />
-        <Item
-          icon="check-square"
-          label="Task 표시"
-          selected={value.tasks}
-          toggle={(tasks) => change({ tasks })}
-        />
-        <Item
-          icon="check-circle"
-          label="완료된 Task 표시"
-          muted={!value.tasks}
-          selected={value.completed && value.tasks}
-          toggle={(completed) => change({ completed })}
-        />
-      </Group>
-      <Group title="CONNECTION">
-        {account && <Manage />}
-        <Item
-          icon="link"
-          label="Google Calendar"
-          value={
-            !google.ready
-              ? "확인 중"
-              : google.error === "reauth"
-                ? "재연결 필요"
-                : google.state.connection
-                  ? google.error
-                    ? "동기화 확인"
-                    : "연결됨"
-                  : google.error
-                    ? "연결 확인"
-                    : "미연결"
-          }
-          onPress={() => open("google")}
-        />
-      </Group>
-      <Group title="PRIVACY & SECURITY">
-        <Item
-          icon="database"
-          label="내 데이터 관리"
-          value={preview ? "로그인 필요" : "조회 · 내보내기"}
-          onPress={preview ? undefined : () => open("data")}
-        />
-        <Item
-          icon="shield"
-          label="개인정보 처리방침"
-          value="초안"
-          onPress={() => open("privacy")}
-        />
-        <Item
-          icon="file-text"
-          label="서비스 이용약관"
-          value="초안"
-          onPress={() => open("terms")}
-        />
-      </Group>
-      <Group title="SUPPORT">
-        <Item icon="mail" label="개발자 문의" value="연락처 확정 전" muted />
-        <Item
-          icon="alert-circle"
-          label="오류 신고"
-          value="접수처 확정 전"
-          muted
-        />
-      </Group>
-      <Group title="APP INFORMATION">
-        <Item icon="info" label="앱 이름" value={brand.name} />
-        <Item icon="package" label="앱 버전" value={version} />
-        <Item icon="layers" label="빌드 번호" value={build} />
-        <Item
-          icon="book-open"
-          label="오픈소스 라이선스"
-          onPress={() => open("licenses")}
-        />
-        <Item
-          icon="list"
-          label="업데이트 내역"
-          onPress={() => open("changes")}
-        />
-      </Group>
+      <Columns
+        main={
+          <>
+            <FriendEntry open={() => open("friends")} />
+            <Group title="화면과 사용 환경">
+              <Item
+                icon="moon"
+                label="테마"
+                value={labels[mode]}
+                onPress={() => open("theme")}
+              />
+              <Item
+                icon="home"
+                label="앱 시작 화면"
+                value={destinations[value.start]}
+                onPress={() => open("start")}
+              />
+              <Item icon="globe" label="언어" value="한국어" />
+              {Platform.OS === "web" ? (
+                <Item
+                  icon="smartphone"
+                  label="햅틱 피드백"
+                  value="모바일 전용"
+                  muted
+                />
+              ) : (
+                <Item
+                  icon="smartphone"
+                  label="햅틱 피드백"
+                  selected={value.haptic}
+                  toggle={(haptic) => change({ haptic })}
+                />
+              )}
+              <Item
+                icon="bell"
+                label="알림 설정"
+                value="권한 · 푸시 진단"
+                onPress={() => open("notifications")}
+              />
+            </Group>
+            <Group title="캘린더 표시">
+              <Item
+                icon="clock"
+                label="시간 형식"
+                value={value.hour12 ? "12시간" : "24시간"}
+                onPress={() => change({ hour12: !value.hour12 })}
+              />
+              <Item
+                icon="heart"
+                label="D-Day 표시"
+                selected={value.days}
+                toggle={(days) => change({ days })}
+              />
+              <Item
+                icon="check-square"
+                label="To-Do 표시"
+                selected={value.tasks}
+                toggle={(tasks) => change({ tasks })}
+              />
+              <Item
+                icon="check-circle"
+                label="완료된 To-Do 표시"
+                muted={!value.tasks}
+                selected={value.completed && value.tasks}
+                toggle={(completed) => change({ completed })}
+              />
+            </Group>
+            <Group title="연결과 공유">
+              {account && <Manage />}
+              <Item
+                icon="link"
+                label="Google Calendar"
+                value={
+                  !google.ready
+                    ? "확인 중"
+                    : google.error === "reauth"
+                      ? "재연결 필요"
+                      : google.state.connection
+                        ? google.error
+                          ? "동기화 확인"
+                          : "연결됨"
+                        : google.error
+                          ? "연결 확인"
+                          : "미연결"
+                }
+                onPress={() => open("google")}
+              />
+            </Group>
+          </>
+        }
+        aside={
+          <>
+            <Group title="개인정보와 보안">
+              <Item
+                icon="database"
+                label="내 데이터 관리"
+                value={preview ? "로그인 필요" : "조회 · 내보내기"}
+                onPress={preview ? undefined : () => open("data")}
+              />
+              <Item
+                icon="shield"
+                label="개인정보 처리방침"
+                value="초안"
+                onPress={() => open("privacy")}
+              />
+              <Item
+                icon="file-text"
+                label="서비스 이용약관"
+                value="초안"
+                onPress={() => open("terms")}
+              />
+            </Group>
+            <Group title="도움말">
+              {Platform.OS === "android" && (
+                <Item
+                  icon="grid"
+                  label="홈 화면 위젯"
+                  value="홈 화면 길게 누르기 → 위젯 → DAYS"
+                />
+              )}
+              <Item
+                icon="mail"
+                label="개발자 문의"
+                value="연락처 확정 전"
+                muted
+              />
+              <Item
+                icon="alert-circle"
+                label="오류 신고"
+                value="접수처 확정 전"
+                muted
+              />
+            </Group>
+            <Group title="앱 정보">
+              <Item icon="info" label="앱 이름" value={brand.name} />
+              <Item icon="package" label="앱 버전" value={version} />
+              <Item icon="layers" label="빌드 번호" value={build} />
+              <Item
+                icon="book-open"
+                label="오픈소스 라이선스"
+                onPress={() => open("licenses")}
+              />
+              <Item
+                icon="list"
+                label="업데이트 내역"
+                onPress={() => open("changes")}
+              />
+            </Group>
+          </>
+        }
+      />
       <View>
         <TextAction
           label={preview ? "미리보기 종료" : "로그아웃"}

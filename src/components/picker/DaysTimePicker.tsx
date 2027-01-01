@@ -73,8 +73,8 @@ function Wheel({ label, options, index, select, moving }: {
       <View style={{ height: (radius * 2 + 1) * row }}>
         <View pointerEvents="none" style={{
           position: "absolute", top: radius * row, left: 0, right: 0,
-          height: row, borderRadius: 14, backgroundColor: colors.primary + "20",
-          borderWidth: 1, borderColor: colors.primary + "66",
+          height: row, borderRadius: 10, backgroundColor: colors.selected,
+          borderWidth: 0,
         }} />
         <ScrollView
           ref={ref}

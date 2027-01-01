@@ -1,3 +1,4 @@
+import { Selection as PickMotion } from "@/components/Motion";
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { useSession } from "../auth/Session";
@@ -23,6 +24,7 @@ import { Group, Item, Hint } from "../account/Parts";
 import { useFriends } from "./Store";
 import { Sprite } from "./Sprite";
 
+const basicIds = ids.filter((id) => !secret(id));
 function Summary({
   id,
   name,
@@ -37,10 +39,10 @@ function Summary({
   return (
     <Row
       style={{
-        borderRadius: 20,
+        borderRadius: 16,
         paddingHorizontal: 16,
-        paddingVertical: 8,
-        backgroundColor: tint + "22",
+        paddingVertical: 20,
+        backgroundColor: tint + "19",
       }}
     >
       <Sprite id={id} size={96} pose={celebrate ? "HAPPY" : "IDLE"} />
@@ -95,7 +97,8 @@ function Selection({
   const [keep, retain] = useState(false);
   const [celebrate, play] = useState(false);
   const { colors } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const columns = width / fontScale < 360 ? 2 : 3;
   useEffect(() => {
     if (!celebrate) return;
     const timer = setTimeout(() => play(false), 950);
@@ -120,7 +123,7 @@ function Selection({
   }
   return (
     <View style={{ gap: 16 }}>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         {!cancel && (
           <AppText
             variant="large"
@@ -130,11 +133,8 @@ function Selection({
           </AppText>
         )}
         <AppText accessibilityRole="header" variant="h2">
-          {width < 376
-            ? "나의 하루를 함께할\n친구를 선택해요."
-            : "나의 하루를 함께할 친구를 선택해요."}
+          함께할 친구를 골라 보세요
         </AppText>
-        <Hint>당신의 일정과 함께하는 작은 친구를 만나보세요.</Hint>
       </View>
       <Totals />
       {first && (
@@ -142,7 +142,7 @@ function Selection({
           처음 선택한 한 명만 보유해요. 나머지 친구는 출석으로 만나요.
         </Hint>
       )}
-      {notice && <Hint>{notice}</Hint>}
+      {!!notice && <Hint>{notice}</Hint>}
       {selected && (
         <Summary
           id={selected}
@@ -151,9 +151,12 @@ function Selection({
         />
       )}
       <View style={{ gap: 8 }}>
-        {[0, 3, 6].map((start) => (
+        {Array.from(
+          { length: Math.ceil(basicIds.length / columns) },
+          (_, i) => i * columns,
+        ).map((start) => (
           <Row key={start} style={{ gap: 8, alignItems: "stretch" }}>
-            {ids.slice(start, start + 3).map((id) => {
+            {basicIds.slice(start, start + columns).map((id) => {
               const owned = canUse(id);
               const locked = !first && !owned;
               const status =
@@ -196,23 +199,26 @@ function Selection({
                     minWidth: 0,
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: 3,
-                    paddingVertical: 10,
-                    paddingHorizontal: 3,
-                    borderWidth: 2,
+                    gap: 4,
+                    paddingVertical: 16,
+                    paddingHorizontal: 4,
+                    borderWidth: 1,
                     borderRadius: 16,
                     borderColor: chosen ? colors.primary : "transparent",
-                    backgroundColor: chosen
-                      ? colors.primary + "18"
-                      : colors.surface,
+                    backgroundColor: chosen ? colors.paper : "transparent",
                     opacity: pressed ? 0.7 : 1,
                   })}
                 >
-                  <Sprite
-                    id={id}
-                    size={width < 300 ? 32 : width < 360 ? 48 : 64}
-                    animate={false}
-                  />
+                  <PickMotion
+                    active={chosen}
+                    style={{ opacity: locked ? 0.6 : 1 }}
+                  >
+                    <Sprite
+                      id={id}
+                      size={width < 300 ? 32 : width < 360 ? 48 : 64}
+                      animate={false}
+                    />
+                  </PickMotion>
                   <AppText
                     variant="large"
                     style={{ color: chosen ? colors.primary : colors.text }}
@@ -266,7 +272,7 @@ function Selection({
           toggle={retain}
         />
       )}
-      {error && <Hint error>{error}</Hint>}
+      {!!error && <Hint error>{error}</Hint>}
       {conflict && (
         <Hint error>먼저 MY에서 다른 기기의 변경 내용을 확인해 주세요.</Hint>
       )}
@@ -333,7 +339,7 @@ export function FriendEntry({ open }: { open: () => void }) {
   const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={open}>
-      <AppCard>
+      <AppCard style={{ backgroundColor: colors.paper }}>
         <Row>
           {id && <Sprite id={id} animate={false} />}
           <View style={{ flex: 1, gap: 4 }}>
@@ -437,7 +443,7 @@ export function FriendSettings({
           ) : null}
         </View>
       )}
-      {error && <Hint error>{error}</Hint>}
+      {!!error && <Hint error>{error}</Hint>}
       <AppButton
         label={id ? "캐릭터 변경" : "친구 선택"}
         onPress={disabled ? undefined : () => select(true)}

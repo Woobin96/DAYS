@@ -3,7 +3,7 @@ import { PanResponder, Pressable, View, Platform } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { AppText, Row, AppIconButton } from "@/components";
 import { useTheme } from "@/theme";
-import { radius } from "@/theme/tokens";
+import { Selection } from "@/components/Motion";
 import { dateLabel, shiftDay, weekdayOf, weekdays } from "@/utils/dates";
 import type { WeekData } from "@/services/dashboard";
 
@@ -40,7 +40,9 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
         >
           <Row style={{ gap: 8 }}>
             <AppText variant="large" style={{ flexShrink: 1 }}>
-              {year}년 {Number(month)}월
+              {selected === today
+                ? "이번 주"
+                : year + "년 " + Number(month) + "월"}
             </AppText>
             <Feather name="chevron-down" size={16} color={colors.muted} />
           </Row>
@@ -83,7 +85,7 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
           const event = !!data?.byDate[date]?.length;
           const special = data?.specialDates.includes(date);
           const ink = chosen
-            ? colors.onPrimary
+            ? colors.background
             : index === 0
               ? colors.error
               : index === 6
@@ -103,22 +105,22 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
                 .filter(Boolean)
                 .join(", ")}
               onPress={() => pick(current ? null : date)}
-              style={{ flex: 1, alignItems: "center" }}
+              style={{ flex: 1, alignItems: "center", minHeight: 56 }}
             >
-              <View
+              <Selection
+                active={chosen}
                 style={{
                   width: "94%",
                   maxWidth: 56,
-                  minHeight: 80,
+                  minHeight: 64,
                   paddingVertical: 8,
                   justifyContent: "center",
                   alignItems: "center",
                   gap: 4,
-                  borderRadius: radius.large,
-                  backgroundColor: chosen ? colors.primary : colors.background,
+                  borderRadius: 12,
+                  backgroundColor: chosen ? colors.text : colors.background,
                   borderWidth: 1,
-                  borderColor:
-                    current || chosen ? colors.primary : colors.background,
+                  borderColor: current ? colors.accent : colors.background,
                 }}
               >
                 <AppText
@@ -133,7 +135,7 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
                 </AppText>
                 <AppText
                   maxFontSizeMultiplier={1.3}
-                  variant="h3"
+                  variant="large"
                   style={{ color: ink }}
                 >
                   {Number(date.slice(-2))}
@@ -160,7 +162,7 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
                     />
                   )}
                 </Row>
-              </View>
+              </Selection>
             </Pressable>
           );
         })}

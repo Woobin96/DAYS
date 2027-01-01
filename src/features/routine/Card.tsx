@@ -1,12 +1,7 @@
+import { weekOf, weekdays, weekdayOf } from "@/utils/dates";
 import { Animated, Pressable, View } from "react-native";
 import { useEffect, useState } from "react";
-import {
-  AppCard,
-  AppIconButton,
-  AppText,
-  Row,
-  SectionHeader,
-} from "@/components";
+import { AppIconButton, AppText, Row, SectionHeader } from "@/components";
 import { useTheme } from "@/theme";
 import { stats, summary, type RecordRow } from "@/services/routine/model";
 import { Sprite, useMotion } from "../friends/Sprite";
@@ -22,7 +17,7 @@ function Progress({ percent, done, total }: ReturnType<typeof summary>) {
     const id = value.addListener(({ value }) => set(Math.round(value)));
     const slide = Animated.timing(value, {
       toValue: percent,
-      duration: motion ? 340 : 0,
+      duration: motion ? 210 : 0,
       useNativeDriver: false,
     });
     slide.start();
@@ -46,15 +41,15 @@ function Progress({ percent, done, total }: ReturnType<typeof summary>) {
         accessibilityValue={{ min: 0, max: 100, now: percent }}
         style={{
           backgroundColor: colors.secondary,
-          height: 8,
+          height: 4,
           borderRadius: 4,
         }}
       >
         <Animated.View
           style={{
-            height: 8,
+            height: 4,
             borderRadius: 4,
-            backgroundColor: colors.primary,
+            backgroundColor: colors.accent,
             width: value.interpolate({
               inputRange: [0, 100],
               outputRange: ["0%", "100%"],
@@ -79,7 +74,7 @@ export function Entry({ row, day }: { row: RecordRow; day: string }) {
       [1.18, 1].map((toValue) =>
         Animated.timing(scale, {
           toValue,
-          duration: 125,
+          duration: 80,
           useNativeDriver: false,
         }),
       ),
@@ -206,7 +201,14 @@ export function RoutineCard({
   const s = summary(active, today);
   const best = Math.max(0, ...active.map((r) => stats(r, today).current));
   return (
-    <AppCard>
+    <View
+      style={{
+        gap: 12,
+        paddingVertical: 12,
+        borderTopWidth: 1,
+        borderColor: colors.border,
+      }}
+    >
       <Row>
         <View style={{ flex: 1 }}>
           <SectionHeader>{shared ? "우리의" : "오늘의"} ROUTINE</SectionHeader>
@@ -245,6 +247,70 @@ export function RoutineCard({
           </AppText>
         </Row>
       )}
+      {full && ready && !!active.length && (
+        <View style={{ gap: 8, paddingVertical: 12 }}>
+          <AppText variant="label" style={{ color: colors.textSecondary }}>
+            이번 주 달성
+          </AppText>
+          <Row style={{ gap: 4 }}>
+            {weekOf(today).map((day) => {
+              const tally = summary(visible, day),
+                future = day > today,
+                done = tally.total > 0 && tally.done === tally.total;
+              const label = future
+                ? tally.total + "개 예정"
+                : !tally.total
+                  ? "예정 없음"
+                  : tally.done + " / " + tally.total + " 완료";
+              return (
+                <View
+                  key={day}
+                  accessible
+                  accessibilityLabel={day + " " + label}
+                  style={{ flex: 1, alignItems: "center", gap: 8 }}
+                >
+                  <AppText
+                    variant="caption"
+                    style={{
+                      color: day === today ? colors.primary : colors.muted,
+                    }}
+                  >
+                    {weekdays[weekdayOf(day)]}
+                  </AppText>
+                  <View
+                    style={{
+                      minHeight: 32,
+                      width: "100%",
+                      maxWidth: 36,
+                      borderRadius: 8,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: done
+                        ? colors.text
+                        : day === today
+                          ? colors.selected
+                          : colors.secondary,
+                    }}
+                  >
+                    <AppText
+                      variant="label"
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={{ color: done ? colors.background : colors.text }}
+                    >
+                      {done
+                        ? "✓"
+                        : future || !tally.total
+                          ? "–"
+                          : tally.done + "/" + tally.total}
+                    </AppText>
+                  </View>
+                </View>
+              );
+            })}
+          </Row>
+        </View>
+      )}
       {s.total ? (
         <>
           <Progress {...s} />
@@ -267,6 +333,6 @@ export function RoutineCard({
           </AppText>
         )
       )}
-    </AppCard>
+    </View>
   );
 }

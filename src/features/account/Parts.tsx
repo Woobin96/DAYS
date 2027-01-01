@@ -23,22 +23,18 @@ export function Group({
   return (
     <View style={{ gap: 8 }}>
       <AppText
-        variant="caption"
+        variant="h3"
         accessibilityRole="header"
         style={{
-          color: colors.muted,
-          letterSpacing: 1.2,
-          fontWeight: "600",
-          paddingLeft: 4,
+          color: colors.text,
         }}
       >
         {title}
       </AppText>
       <View
         style={{
-          borderRadius: 16,
-          paddingHorizontal: 16,
-          backgroundColor: colors.surface,
+          borderTopWidth: 1,
+          borderColor: colors.border,
         }}
       >
         {Children.toArray(children).map((child, i) => (
@@ -70,15 +66,18 @@ export function Item({
 }) {
   const { colors } = useTheme();
   const layout = (
-    <Row style={{ minHeight: 54, paddingVertical: toggle ? 3 : 12, gap: 10 }}>
+    <Row style={{ minHeight: 56, paddingVertical: toggle ? 4 : 12, gap: 12 }}>
       {icon && (
         <Feather
           size={18}
-          color={muted ? colors.muted : colors.primary}
+          color={muted ? colors.muted : colors.textSecondary}
           name={icon}
         />
       )}
-      <AppText style={{ flex: 1, color: muted ? colors.muted : colors.text }}>
+      <AppText
+        variant="large"
+        style={{ flex: 1, color: muted ? colors.muted : colors.text }}
+      >
         {label}
       </AppText>
       {value && (
@@ -106,7 +105,7 @@ export function Item({
   return onPress ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={[label, value].filter(Boolean).join(", ")}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1 })}

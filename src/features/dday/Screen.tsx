@@ -1,6 +1,6 @@
 import { useTabInset } from "@/navigation/TabLayout";
 import { Companion } from "../friends/Sprite";
-import { AppFab, fabClearance } from "@/components/AppFab";
+import { AddAction } from "@/components/AddAction";
 import { useMemo, useRef, useState, useEffect } from "react";
 import {
   FlatList,
@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
   Platform,
 } from "react-native";
+import { usePage } from "@/components/Layout";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
 import {
@@ -162,11 +163,20 @@ export default function Dday() {
   const [editing, arrange] = useState(false);
   const [error, fail] = useState(false);
   const lock = useRef(false);
+  const top = useRef<FlatList<CardData>>(null);
+  const page = usePage();
   const cols =
     !editing && layout === "grid" && width / fontScale >= 350 ? 2 : 1;
   const data = useMemo(
     () => selectCards(cards, today, query, filter, order),
     [cards, today, query, filter, order],
+  );
+  // Keep all cards in manual order mode. The hero already opens the same detail.
+  const showHero = !editing && !search && filter === "전체";
+  const rows = useMemo(
+    () =>
+      showHero && hero ? data.filter((c) => c.item.id !== hero.item.id) : data,
+    [data, showHero, hero],
   );
   async function move(from: number, to: number) {
     if (lock.current) return;
@@ -198,57 +208,18 @@ export default function Dday() {
   }
   const changeView = () => toggle(panel === "view" ? null : "view");
   const header = (
-    <View style={{ gap: 16, marginBottom: 8 }}>
+    <View style={{ gap: 12, marginBottom: 16 }}>
       <View>
-        <Row style={{ gap: 0 }}>
-          <AppText
-            variant="display"
-            accessibilityRole="header"
-            style={{ flex: 1, letterSpacing: -1 }}
-          >
-            D-Day
-            <AppText variant="display" style={{ color: colors.primary }}>
-              .
-            </AppText>
-          </AppText>
-          {editing ? (
-            <AppButton
-              label="완료"
-              onPress={() => {
-                arrange(false);
-                fail(false);
-              }}
-            />
-          ) : (
-            <>
-              <AppIconButton
-                label="디데이 검색"
-                icon="search"
-                onPress={() => {
-                  show(!search);
-                  input("");
-                }}
-              />
-              <AppIconButton
-                label="보기 방식"
-                icon={
-                  layout === "grid"
-                    ? "grid"
-                    : layout === "list"
-                      ? "list"
-                      : "square"
-                }
-                onPress={changeView}
-              />
-              <AppIconButton label="디데이 추가" icon="plus" onPress={create} />
-            </>
-          )}
-        </Row>
         <Row>
           <AppText style={{ color: colors.muted, flex: 1 }}>
             {editing
               ? "고정한 카드는 위쪽에서 순서를 바꿀 수 있어요."
-              : "소중한 순간을 기억하세요."}
+              : cards.length
+                ? "다가오는 날 " +
+                  cards.filter((c) => c.effective > today).length +
+                  " · 전체 " +
+                  cards.length
+                : "기억할 날을 추가해 보세요."}
           </AppText>
           <Companion
             route="/dday"
@@ -330,18 +301,11 @@ export default function Dday() {
       {items?.length === 0 && !failed && <FirstDay />}
       {!!items?.length && !editing && (
         <>
-          {hero ? (
-            <DayCard card={hero} hero />
-          ) : (
-            <AppCard>
-              <AppText>목록에서 대표 디데이를 선택해 보세요.</AppText>
-            </AppCard>
-          )}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 6 }}
+            contentContainerStyle={{ gap: 8 }}
           >
             {filters.map((f) => (
               <AppChip
@@ -361,7 +325,7 @@ export default function Dday() {
               accessibilityLabel="정렬 방식"
               onPress={() => toggle(panel === "sort" ? null : "sort")}
             >
-              <Row style={{ minHeight: 48, gap: 6 }}>
+              <Row style={{ minHeight: 48, gap: 4 }}>
                 <AppText style={{ color: colors.muted }}>{order}</AppText>
                 <Feather name="chevron-down" size={16} color={colors.muted} />
               </Row>
@@ -385,6 +349,14 @@ export default function Dday() {
               ))}
             </Row>
           )}
+          {showHero &&
+            (hero ? (
+              <DayCard card={hero} hero />
+            ) : (
+              <AppCard>
+                <AppText>목록에서 대표 디데이를 선택해 보세요.</AppText>
+              </AppCard>
+            ))}
           {!data.length && <AppText>조건에 맞는 디데이가 없어요.</AppText>}
         </>
       )}
@@ -393,27 +365,81 @@ export default function Dday() {
       )}
     </View>
   );
-  const showFab = !!items?.length && !editing;
+
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
       style={{ flex: 1, backgroundColor: colors.background }}
     >
       <View
-        style={{ flex: 1, width: "100%", maxWidth: 620, alignSelf: "center" }}
+        style={{ flex: 1, width: "100%", maxWidth: 760, alignSelf: "center" }}
       >
+        <View
+          style={{
+            paddingHorizontal: page.gutter,
+            paddingTop: 8,
+            paddingBottom: 4,
+          }}
+        >
+          <Row style={{ gap: 0 }}>
+            <AppText
+              variant="h1"
+              accessibilityRole="header"
+              style={{ flex: 1 }}
+            >
+              D-Day
+            </AppText>
+            {editing ? (
+              <AppButton
+                label="완료"
+                onPress={() => {
+                  arrange(false);
+                  fail(false);
+                }}
+              />
+            ) : (
+              <>
+                <AppIconButton
+                  label="디데이 검색"
+                  icon="search"
+                  onPress={() => {
+                    top.current?.scrollToOffset({ offset: 0, animated: false });
+                    show(!search);
+                    input("");
+                  }}
+                />
+                <AppIconButton
+                  label="보기 방식"
+                  icon={
+                    layout === "grid"
+                      ? "grid"
+                      : layout === "list"
+                        ? "list"
+                        : "square"
+                  }
+                  onPress={() => {
+                    top.current?.scrollToOffset({ offset: 0, animated: false });
+                    changeView();
+                  }}
+                />
+                <AddAction label="디데이 추가" onPress={create} />
+              </>
+            )}
+          </Row>
+        </View>
         <FlatList
+          ref={top}
           style={{ flex: 1 }}
           key={cols}
           numColumns={cols}
-          data={data}
+          data={rows}
           scrollEnabled={!drag}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}
           contentContainerStyle={{
-            padding: 16,
-            paddingTop: 12,
-            paddingBottom: inset + (showFab ? fabClearance : 16),
+            paddingHorizontal: page.gutter,
+            paddingTop: 0,
+            paddingBottom: inset + 24,
           }}
           keyExtractor={(c) => c.item.id}
           renderItem={({ item, index }) =>
@@ -430,9 +456,9 @@ export default function Dday() {
               <View
                 style={{
                   width: cols === 2 ? "50%" : "100%",
-                  paddingBottom: 12,
-                  paddingLeft: cols === 2 && index % 2 ? 6 : 0,
-                  paddingRight: cols === 2 && !(index % 2) ? 6 : 0,
+                  paddingBottom: layout === "list" ? 0 : 16,
+                  paddingLeft: cols === 2 && index % 2 ? 8 : 0,
+                  paddingRight: cols === 2 && !(index % 2) ? 8 : 0,
                 }}
               >
                 <DayCard card={item} layout={layout} />
@@ -440,7 +466,6 @@ export default function Dday() {
             )
           }
         />
-        {showFab && <AppFab label="새 디데이" outlined onPress={create} />}
       </View>
     </SafeAreaView>
   );

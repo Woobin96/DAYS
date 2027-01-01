@@ -2,9 +2,10 @@ import { useRoutine } from "../routine/Store";
 import { RoutineScreen, RoutineTabs } from "../routine/Screen";
 import { useTabInset } from "@/navigation/TabLayout";
 import { TaskGoal } from "../friends/Secrets";
-import { AppFab, fabClearance } from "@/components/AppFab";
-import { useState, useEffect, useMemo } from "react";
+import { AddAction } from "@/components/AddAction";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { Pressable, ScrollView, SectionList, View } from "react-native";
+import { usePage } from "@/components/Layout";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
 import {
@@ -17,7 +18,7 @@ import {
   Row,
 } from "@/components";
 import { useTheme } from "@/theme";
-import { filters, groups, sorts } from "@/services/task/model";
+import { type TaskRow, filters, groups, sorts } from "@/services/task/model";
 import { TaskFriend } from "../friends/TaskFriend";
 import { filterRows, group } from "@/services/task/logic";
 import { shiftDay } from "@/utils/dates";
@@ -27,49 +28,14 @@ import { TaskLine, Progress, TaskFailure } from "./Rows";
 function Empty({ add }: { add: () => void }) {
   const { colors } = useTheme();
   return (
-    <View style={{ alignItems: "center", gap: 8, paddingVertical: 28 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          marginBottom: 8,
-        }}
-      >
-        <View
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 14,
-            backgroundColor: colors.primary,
-            justifyContent: "center",
-            alignItems: "center",
-            transform: [{ rotate: "-9deg" }],
-          }}
-        >
-          <Feather name="check" size={28} color={colors.onPrimary} />
-        </View>
-        <View style={{ gap: 8 }}>
-          {[55, 38].map((width) => (
-            <View
-              key={width}
-              style={{
-                width,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: colors.border,
-              }}
-            />
-          ))}
-        </View>
-      </View>
+    <View style={{ alignItems: "center", gap: 8, paddingVertical: 32 }}>
       <AppText variant="h2" style={{ textAlign: "center" }}>
         오늘은 어떤 일을 해볼까요?
       </AppText>
       <AppText style={{ color: colors.muted, marginBottom: 8 }}>
         작은 목표부터 시작해 보세요.
       </AppText>
-      <AppButton label="+ 할 일 추가" onPress={add} />
+      <AppButton tone="accent" label="할 일 추가" onPress={add} />
     </View>
   );
 }
@@ -151,38 +117,10 @@ export default function Task() {
     !query.trim() &&
     filter === "전체" &&
     !listError;
+  const top = useRef<SectionList<TaskRow>>(null);
+  const page = usePage();
   const header = (
-    <View style={{ gap: 14 }}>
-      <RoutineTabs />
-      <View>
-        <Row style={{ gap: 0 }}>
-          <AppText
-            variant="display"
-            accessibilityRole="header"
-            style={{ flex: 1, letterSpacing: -1 }}
-          >
-            Task
-            <AppText variant="display" style={{ color: colors.primary }}>
-              .
-            </AppText>
-          </AppText>
-          <AppIconButton
-            icon="search"
-            label="할 일 검색"
-            onPress={() => {
-              searching(!search);
-              type("");
-            }}
-          />
-          <AppIconButton
-            icon="sliders"
-            label="정렬 및 보기"
-            onPress={() => show(!options)}
-          />
-          <AppIconButton icon="plus" label="할 일 추가" onPress={add} />
-        </Row>
-        <AppText style={{ color: colors.muted }}>오늘도 한 걸음씩.</AppText>
-      </View>
+    <View style={{ gap: 12 }}>
       {search && (
         <AppTextInput
           autoFocus
@@ -194,7 +132,7 @@ export default function Task() {
       )}
       {options && (
         <View style={{ gap: 8 }}>
-          <Row style={{ gap: 6, flexWrap: "wrap" }}>
+          <Row style={{ gap: 8, flexWrap: "wrap" }}>
             {sorts.map((s) => (
               <AppChip
                 key={s}
@@ -216,9 +154,7 @@ export default function Task() {
       )}
       <View
         style={{
-          padding: 18,
-          borderRadius: 20,
-          backgroundColor: colors.surface,
+          paddingVertical: 8,
         }}
       >
         {stats.rows ? (
@@ -240,7 +176,7 @@ export default function Task() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 6 }}
+        contentContainerStyle={{ gap: 8 }}
       >
         {filters.map((f) => (
           <AppChip
@@ -313,9 +249,45 @@ export default function Task() {
       style={{ flex: 1, backgroundColor: colors.background }}
     >
       <View
-        style={{ flex: 1, width: "100%", maxWidth: 680, alignSelf: "center" }}
+        style={{ flex: 1, width: "100%", maxWidth: 760, alignSelf: "center" }}
       >
+        <View
+          style={{
+            paddingHorizontal: page.gutter,
+            paddingTop: 8,
+            paddingBottom: 4,
+          }}
+        >
+          <Row style={{ gap: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <View style={{ flexGrow: 1, flexShrink: 1 }}>
+              <RoutineTabs />
+            </View>
+            <AppIconButton
+              icon="search"
+              label="할 일 검색"
+              onPress={() => {
+                top.current
+                  ?.getScrollResponder()
+                  ?.scrollTo({ y: 0, animated: false });
+                searching(!search);
+                type("");
+              }}
+            />
+            <AppIconButton
+              icon="sliders"
+              label="정렬 및 보기"
+              onPress={() => {
+                top.current
+                  ?.getScrollResponder()
+                  ?.scrollTo({ y: 0, animated: false });
+                show(!options);
+              }}
+            />
+            <AddAction label="할 일 추가" onPress={add} />
+          </Row>
+        </View>
         <SectionList
+          ref={top}
           style={{ flex: 1 }}
           sections={sections}
           keyExtractor={(row) => row.key}
@@ -323,9 +295,9 @@ export default function Task() {
           stickySectionHeadersEnabled={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
-            padding: 18,
-            paddingTop: 12,
-            paddingBottom: inset + (empty ? 32 : fabClearance),
+            paddingHorizontal: page.gutter,
+            paddingTop: 0,
+            paddingBottom: inset + 24,
           }}
           renderSectionHeader={({ section }) => (
             <Pressable
@@ -380,7 +352,7 @@ export default function Task() {
                 />
               )}
               {q.rows && (
-                <Row style={{ gap: 2 }}>
+                <Row style={{ gap: 4 }}>
                   <AppIconButton
                     label="이전 반복 기간"
                     icon="chevron-left"
@@ -409,7 +381,6 @@ export default function Task() {
             </View>
           }
         />
-        {!empty && <AppFab label="빠른 할 일 추가" onPress={add} />}
       </View>
     </SafeAreaView>
   );

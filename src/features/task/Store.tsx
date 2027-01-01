@@ -13,7 +13,7 @@ import {
 } from "react";
 import { AppState, View, Pressable } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { fabClearance } from "@/components/AppFab";
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppText, Row } from "@/components";
 import { useTheme } from "@/theme";
@@ -426,7 +426,7 @@ function Feedback() {
         position: "absolute",
         left: 12,
         right: 12,
-        bottom: inset + fabClearance,
+        bottom: inset + 16,
         maxWidth: 560,
         alignSelf: "center",
         marginHorizontal: "auto",

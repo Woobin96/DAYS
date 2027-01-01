@@ -1,3 +1,5 @@
+import { useSettings } from "../account/Settings";
+import { formatClock } from "@/services/account/settings";
 import { useCalendar } from "../calendar/Store";
 import type { Occurrence } from "@/services/calendar/types";
 import { useState, type ReactNode } from "react";
@@ -109,30 +111,39 @@ export function Schedule({
 }) {
   const { colors } = useTheme();
   const calendar = useCalendar();
+  const {
+    value: { hour12 },
+  } = useSettings();
   const [expanded, expand] = useState(false);
   if (!events.length)
     return (
-      <AppCard>
+      <View style={{ gap: 4, borderTopWidth: 1, borderColor: colors.border }}>
         <EmptyState
           icon="calendar"
           message={
             upcoming ? "다가오는 일정이 없어요." : "등록된 일정이 없어요."
           }
         />
-      </AppCard>
+        {!upcoming && (
+          <Link label="일정 추가" onPress={() => calendar.open({ date })} />
+        )}
+      </View>
     );
   return (
-    <AppCard style={{ gap: 0, paddingVertical: 8 }}>
+    <View style={{ borderTopWidth: 1, borderColor: colors.border }}>
       {events.slice(0, expanded ? undefined : 5).map((event) => {
         const span = eventDays(event, zone);
         if (!span) return null;
         const { first, last } = span;
         const start = event.allDay
           ? "종일"
-          : localClock(new Date(event.startsAt), zone).time;
+          : formatClock(
+              localClock(new Date(event.startsAt), zone).time,
+              hour12,
+            );
         const end = event.allDay
           ? ""
-          : localClock(new Date(event.endsAt), zone).time;
+          : formatClock(localClock(new Date(event.endsAt), zone).time, hour12);
         const active =
           !upcoming &&
           !event.allDay &&
@@ -155,11 +166,19 @@ export function Schedule({
                 ? calendar.open({ date: first, event: event as Occurrence })
                 : open(upcoming ? first : date)
             }
-            style={{ paddingVertical: 12 }}
+            style={{
+              paddingVertical: 12,
+              minHeight: 56,
+              borderBottomWidth: 1,
+              borderColor: colors.border,
+            }}
           >
             <Row>
-              <View style={{ minWidth: 48, maxWidth: "32%", gap: 4 }}>
-                <AppText style={{ color: ended ? colors.muted : colors.text }}>
+              <View style={{ minWidth: 56, maxWidth: "32%", gap: 4 }}>
+                <AppText
+                  variant="large"
+                  style={{ color: ended ? colors.muted : colors.text }}
+                >
                   {upcoming
                     ? Number(first.slice(5, 7)) +
                       "." +
@@ -189,17 +208,21 @@ export function Schedule({
                 >
                   {event.title}
                 </AppText>
-                {(!upcoming || !!event.google) && (
-                  <AppText variant="caption" style={{ color: colors.muted }}>
-                    {[
-                      first !== last && first.slice(5) + " ~ " + last.slice(5),
-                      event.location,
-                      event.sourceName,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </AppText>
-                )}
+                {(!upcoming || !!event.google) &&
+                  (first !== last ||
+                    !!event.location ||
+                    !!event.sourceName) && (
+                    <AppText variant="caption" style={{ color: colors.muted }}>
+                      {[
+                        first !== last &&
+                          first.slice(5) + " ~ " + last.slice(5),
+                        event.location,
+                        event.sourceName,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </AppText>
+                  )}
               </View>
               {(active || ended) && (
                 <AppText
@@ -222,6 +245,6 @@ export function Schedule({
           onPress={() => expand(!expanded)}
         />
       )}
-    </AppCard>
+    </View>
   );
 }

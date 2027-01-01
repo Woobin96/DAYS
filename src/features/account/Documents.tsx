@@ -1,5 +1,6 @@
+import {AppModal} from "@/components/Motion";
 import { useState } from "react";
-import { View, Modal } from "react-native";
+import { View } from "react-native";
 import { TextAction } from "../auth/Form";
 import {
   AppText,
@@ -96,7 +97,7 @@ export function PublicDocuments() {
         onPress={() => set("privacy")}
       />
       {kind && (
-        <Modal visible onRequestClose={close}>
+        <AppModal visible onRequestClose={close}>
           <AppScreen full>
             <Row>
               <AppIconButton
@@ -110,7 +111,7 @@ export function PublicDocuments() {
             </Row>
             <Document kind={kind} />
           </AppScreen>
-        </Modal>
+        </AppModal>
       )}
     </Row>
   );

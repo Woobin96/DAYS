@@ -1,11 +1,11 @@
-import { Image, Modal, View } from "react-native";
+import { AppModal } from "@/components/Motion";
+import { Image, View } from "react-native";
 import { useState, useEffect } from "react";
 import {
   AppButton,
   AppIconButton,
   AppHeader,
   AppText,
-  AppCard,
   AppScreen,
   Row,
   SectionHeader,
@@ -71,7 +71,14 @@ export function Entries({ pair, kind }: { pair: Pair; kind: Kind }) {
   const tasks = kind === "todo" || kind === "bucket",
     done = rows.filter((e) => e.completed_at).length;
   return (
-    <AppCard>
+    <View
+      style={{
+        gap: 12,
+        borderTopWidth: 1,
+        borderColor: colors.border,
+        paddingTop: 12,
+      }}
+    >
       <Row>
         <View style={{ flex: 1 }}>
           <SectionHeader>{labels[kind]}</SectionHeader>
@@ -100,7 +107,7 @@ export function Entries({ pair, kind }: { pair: Pair; kind: Kind }) {
                 height: 5,
                 borderRadius: 4,
                 width: (done * 100) / (rows.length || 1) + "%",
-                backgroundColor: colors.primary,
+                backgroundColor: colors.accent,
               }}
             />
           </View>
@@ -181,7 +188,7 @@ export function Entries({ pair, kind }: { pair: Pair; kind: Kind }) {
           close={() => show(undefined)}
         />
       )}
-    </AppCard>
+    </View>
   );
 }
 function Editor({
@@ -206,7 +213,7 @@ function Editor({
   const tasks = kind === "todo" || kind === "bucket";
   const key = { id: old?.id, revision: old?.revision };
   return (
-    <Modal visible animationType="slide" onRequestClose={close}>
+    <AppModal visible animationType="slide" onRequestClose={close}>
       <AppScreen full>
         <AppHeader
           title={labels[kind]}
@@ -318,6 +325,6 @@ function Editor({
             <AppButton label="삭제" onPress={() => ask(true)} />
           ))}
       </AppScreen>
-    </Modal>
+    </AppModal>
   );
 }

@@ -1,5 +1,7 @@
+import { AppModal } from "@/components/Motion";
 import { useTogether } from "../together/Store";
 import { encode } from "@/services/calendar/repository";
+import { formatClock } from "@/services/account/settings";
 import { useSettings } from "../account/Settings";
 import { DaysDateTimePicker, PickerField } from "@/components/PickerField";
 import { adjust } from "@/services/calendar/adjust";
@@ -15,7 +17,7 @@ import {
 import type { Occurrence } from "@/services/calendar/types";
 import { weekdayOf } from "@/utils/dates";
 import { useRef, useState, useEffect } from "react";
-import { Modal, View } from "react-native";
+import { View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import {
   AppChip,
@@ -65,7 +67,9 @@ export function EventDialog({ selection }: { selection: Selection }) {
   const { categories, zone, userId, open, write, preview, invalidate } =
     useCalendar();
   const { colors } = useTheme();
-  const { value: { hour12 } } = useSettings();
+  const {
+    value: { hour12 },
+  } = useSettings();
   const google = useGoogle(),
     { drafts } = useSession();
   const saved = drafts.get("calendarForm") as
@@ -93,7 +97,9 @@ export function EventDialog({ selection }: { selection: Selection }) {
     saved?.scope ??
       (event?.master.rule || event?.google?.series ? "one" : "all"),
   );
-  const [form, set] = useState(() => saved?.form ?? draft(date, selection.zone ?? zone, hour));
+  const [form, set] = useState(
+    () => saved?.form ?? draft(date, selection.zone ?? zone, hour),
+  );
   const [id] = useState(() => saved?.id ?? randomUUID());
   const [dest, saveTo] = useState(
     () =>
@@ -147,8 +153,9 @@ export function EventDialog({ selection }: { selection: Selection }) {
   const range = {
     start: form.start,
     end: form.end,
-    suggestEnd: manual.current ? undefined :
-      (start: string) => adjust(form, { start }, false).end,
+    suggestEnd: manual.current
+      ? undefined
+      : (start: string) => adjust(form, { start }, false).end,
     commit(start: string, end: string, editedEnd: boolean) {
       // Keep the editor's elapsed-duration calculation unless the end was edited.
       if (editedEnd) patch({ start, end });
@@ -160,7 +167,9 @@ export function EventDialog({ selection }: { selection: Selection }) {
     try {
       const start = wallTime(next.start, next.from, next.zone);
       const end = wallTime(next.end, next.to, next.zone);
-      return Date.parse(end) <= Date.parse(start) ? "종료는 시작보다 늦어야 해요." : "";
+      return Date.parse(end) <= Date.parse(start)
+        ? "종료는 시작보다 늦어야 해요."
+        : "";
     } catch {
       return "이 시간대에 존재하지 않는 시각이에요.";
     }
@@ -392,7 +401,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
   }
   const title = event ? labels[step] : "일정 추가";
   return (
-    <Modal visible onRequestClose={close} animationType="slide">
+    <AppModal visible onRequestClose={close} animationType="slide">
       <AppScreen full>
         <AppHeader
           title={title}
@@ -442,9 +451,14 @@ export function EventDialog({ selection }: { selection: Selection }) {
                   onPress={() => (repeat ? go("scope") : edit("all"))}
                 />
                 {!remote && (
-                  <AppButton label="복제" onPress={() => edit("all", true)} />
+                  <AppButton
+                    tone="quiet"
+                    label="복제"
+                    onPress={() => edit("all", true)}
+                  />
                 )}
                 <AppButton
+                  tone="quiet"
                   label="삭제"
                   onPress={() => {
                     if (remote) aim(event);
@@ -513,6 +527,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
             )}
 
             <AppButton
+              tone="danger"
               label={busy ? "삭제 중…" : "삭제 확인"}
               onPress={busy || latest ? undefined : () => void submit(true)}
             />
@@ -596,27 +611,43 @@ export function EventDialog({ selection }: { selection: Selection }) {
               </Row>
               <DaysDateTimePicker
                 date={{
-                  label: "시작 날짜", value: form.start, zone: form.zone,
+                  label: "시작 날짜",
+                  value: form.start,
+                  zone: form.zone,
                   range: { ...range, side: "start" },
                   update: (start) => patch({ start }),
                 }}
-                time={form.allDay ? undefined : {
-                  label: "시작 시간", value: form.from, zone: form.zone,
-                  validate: (from) => timeError({ from }),
-                  update: (from) => patch({ from }),
-                }}
+                time={
+                  form.allDay
+                    ? undefined
+                    : {
+                        label: "시작 시간",
+                        value: form.from,
+                        zone: form.zone,
+                        validate: (from) => timeError({ from }),
+                        update: (from) => patch({ from }),
+                      }
+                }
               />
               <DaysDateTimePicker
                 date={{
-                  label: "종료 날짜", value: form.end, zone: form.zone,
+                  label: "종료 날짜",
+                  value: form.end,
+                  zone: form.zone,
                   range: { ...range, side: "end" },
                   update: (end) => patch({ end }),
                 }}
-                time={form.allDay ? undefined : {
-                  label: "종료 시간", value: form.to, zone: form.zone,
-                  validate: (to) => timeError({ to }),
-                  update: (to) => patch({ to }),
-                }}
+                time={
+                  form.allDay
+                    ? undefined
+                    : {
+                        label: "종료 시간",
+                        value: form.to,
+                        zone: form.zone,
+                        validate: (to) => timeError({ to }),
+                        update: (to) => patch({ to }),
+                      }
+                }
               />
               <AppText variant="caption" style={{ color: colors.muted }}>
                 {form.allDay
@@ -762,6 +793,7 @@ export function EventDialog({ selection }: { selection: Selection }) {
               </AppCard>
             ) : (
               <AppButton
+                tone="accent"
                 label={busy ? "저장 중…" : "저장"}
                 onPress={busy || latest ? undefined : () => void submit()}
               />
@@ -797,11 +829,14 @@ export function EventDialog({ selection }: { selection: Selection }) {
           </>
         )}
       </AppScreen>
-    </Modal>
+    </AppModal>
   );
 }
 function Details({ event }: { event: NonNullable<Selection["event"]> }) {
   const { colors } = useTheme();
+  const {
+    value: { hour12 },
+  } = useSettings();
   const { start, end, from, to } = fields(event);
   const rule = readRule(event.master.rule, event.master.zone);
   return (
@@ -815,12 +850,51 @@ function Details({ event }: { event: NonNullable<Selection["event"]> }) {
             ? "Google Calendar 일정"
             : "개인 일정"}
       </AppText>
-      <AppText variant="h2">{event.title}</AppText>
-      <AppText>
-        {event.allDay
-          ? start + " ~ " + end + " · 종일"
-          : start + " " + from + " ~ " + end + " " + to + " · " + event.zone}
-      </AppText>
+      <AppText variant="h1">{event.title}</AppText>
+      <View style={{ gap: 4 }}>
+        <AppText variant="large">
+          {start === end ? start : start + " ~ " + end}
+        </AppText>
+        <AppText style={{ color: colors.textSecondary }}>
+          {event.allDay
+            ? "종일"
+            : formatClock(from, hour12) +
+              " – " +
+              formatClock(to, hour12) +
+              " · " +
+              event.zone}
+        </AppText>
+      </View>
+      <View
+        style={{
+          gap: 12,
+          borderTopWidth: 1,
+          borderColor: colors.border,
+          paddingVertical: 16,
+        }}
+      >
+        {[
+          ["장소", event.location],
+          ["메모", event.description],
+          [
+            "알림",
+            event.reminderMinutes != null
+              ? event.reminderMinutes === 0
+                ? "시작할 때"
+                : event.reminderMinutes + "분 전"
+              : "MY 알림 설정 확인",
+          ],
+        ].map(([name, value]) => (
+          <View key={name} style={{ flexDirection: "row", gap: 12 }}>
+            <AppText style={{ color: colors.muted, minWidth: 48 }}>
+              {name}
+            </AppText>
+            <AppText selectable style={{ flex: 1 }}>
+              {value || "없음"}
+            </AppText>
+          </View>
+        ))}
+      </View>
       <AppText
         style={{
           color: event.google ? colors.text : colors[event.color ?? "muted"],
@@ -847,8 +921,6 @@ function Details({ event }: { event: NonNullable<Selection["event"]> }) {
           : ""}
         {event.master.cutoff ? " · " + event.master.cutoff + " 전까지" : ""}
       </AppText>
-      <AppText>장소 · {event.location || "없음"}</AppText>
-      <AppText>메모 · {event.description || "없음"}</AppText>
     </AppCard>
   );
 }

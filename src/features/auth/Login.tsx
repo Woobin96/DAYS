@@ -29,9 +29,9 @@ export default function Login() {
           gap: 16,
         }}
       >
-        <View style={{ gap: 4, marginBottom: 8 }}>
+        <View style={{ gap: 8, marginBottom: 16 }}>
           <Row style={{ gap: 8 }}>
-            <BrandMark size={44} light={colors === light} />
+            <BrandMark size={52} light={colors === light} />
             <AppText variant="display" style={{ letterSpacing: -1 }}>
               {brand.name}
               <AppText variant="display" style={{ color: colors.primary }}>
@@ -39,14 +39,11 @@ export default function Login() {
               </AppText>
             </AppText>
           </Row>
-          <AppText style={{ color: colors.muted }}>{brand.slogan}</AppText>
+          <AppText style={{ color: colors.muted }}>A Better Everyday</AppText>
         </View>
         <View style={{ gap: 4, marginBottom: 8 }}>
-          <AppText accessibilityRole="header" variant="h1">
-            다시 만나서 반가워요.
-          </AppText>
-          <AppText variant="large" style={{ color: colors.muted }}>
-            당신의 하루를 계획해 보세요.
+          <AppText accessibilityRole="header" variant="h2">
+            로그인
           </AppText>
         </View>
         {state.notice && (
@@ -70,8 +67,8 @@ export default function Login() {
           style={{
             backgroundColor: light.surface,
             borderWidth: 1,
-            borderColor: light.muted,
-            borderRadius: 16,
+            borderColor: light.border,
+            borderRadius: 12,
             paddingHorizontal: 12,
             minHeight: 52,
             justifyContent: "center",

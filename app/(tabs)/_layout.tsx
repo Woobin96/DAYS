@@ -8,6 +8,7 @@ import { NoticeHost } from "@/features/notifications/Host";
 import { SettingsProvider } from "@/features/account/Settings";
 import { TaskProvider } from "@/features/task/Store";
 import { DayProvider } from "@/features/dday/Store";
+import { useReducedMotion } from "react-native-reanimated";
 import { Tabs } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import { FloatingTabs } from "@/navigation/FloatingTabs";
@@ -15,10 +16,10 @@ import { TabLayout } from "@/navigation/TabLayout";
 import { useTheme } from "@/theme";
 import { CalendarProvider } from "@/features/calendar/Store";
 const tabs = [
-  ["index", "Today", "home"],
+  ["index", "Home", "home"],
   ["calendar", "Calendar", "calendar"],
-  ["dday", "D-Day", "heart"],
-  ["task", "Task", "check-square"],
+  ["dday", "D-Day", "flag"],
+  ["task", "To-Do", "check-square"],
   ["my", "MY", "user"],
 ] as const;
 export default function Navigation() {
@@ -38,6 +39,7 @@ export default function Navigation() {
 }
 function TabBar() {
   const { colors } = useTheme();
+  const reduce = useReducedMotion();
   return (
     <DayProvider>
       <TaskProvider>
@@ -49,7 +51,7 @@ function TabBar() {
               tabBar={(props) => <FloatingTabs {...props} />}
               screenOptions={{
                 headerShown: false,
-                animation: "none",
+                animation: reduce ? "none" : "fade",
                 sceneStyle: { backgroundColor: colors.background },
               }}
             >

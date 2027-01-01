@@ -33,13 +33,13 @@ function Tile({ label, active, disabled, onPress }: {
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minWidth: 0, flex: 1, borderRadius: 14, minHeight: 48,
+        minWidth: 0, flex: 1, borderRadius: 10, minHeight: 48,
         justifyContent: "center", alignItems: "center",
-        backgroundColor: active ? colors.primary : colors.secondary,
+        backgroundColor: active ? colors.selected : colors.secondary,
         opacity: disabled ? 0.4 : pressed ? 0.72 : 1,
       })}
     >
-      <AppText variant="large" style={{ color: active ? colors.onPrimary : colors.text }}>
+      <AppText variant="large" style={{ color: active ? colors.primary : colors.text }}>
         {label}
       </AppText>
     </Pressable>
@@ -158,7 +158,7 @@ export function DaysDatePicker({ day, select, today, range, min, max, monthOnly 
                 })}
               >
                 <View style={{
-                  backgroundColor: inside ? colors.primary + "18" : "transparent",
+                  backgroundColor: inside ? colors.selected : "transparent",
                   borderTopLeftRadius: range?.[0] === s ? 18 : 0,
                   borderBottomLeftRadius: range?.[0] === s ? 18 : 0,
                   borderTopRightRadius: range?.[1] === s ? 18 : 0,
@@ -168,10 +168,10 @@ export function DaysDatePicker({ day, select, today, range, min, max, monthOnly 
                     alignSelf: "center", alignItems: "center", justifyContent: "center",
                     width: "100%", maxWidth: 40, minHeight: 40, borderRadius: 20,
                     borderWidth: 1, borderColor: s === today || edge ? colors.primary : "transparent",
-                    backgroundColor: active ? colors.primary : "transparent",
+                    backgroundColor: active ? colors.text : "transparent",
                   }}>
                     <AppText maxFontSizeMultiplier={1.4} style={{
-                      color: active ? colors.onPrimary : !s.startsWith(month) ? colors.muted :
+                      color: active ? colors.background : !s.startsWith(month) ? colors.muted :
                         colors[weekdayColor(s)],
                     }}>{valid ? Number(s.slice(-2)) : ""}</AppText>
                   </View>

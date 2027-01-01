@@ -1,47 +1,67 @@
-import brand from "@/constants/brand.json";
+export const brandColors = {
+  accent: "#FF9355",
+  midnight: "#17181C",
+  ivory: "#FFF5EB",
+};
+const { accent, midnight, ivory } = brandColors;
 export const dark = {
-  background: brand.midnight,
-  surface: "#24272D",
-  secondary: "#1B1E24",
-  primary: "#FF9355",
-  text: "#F7F7F5",
-  muted: "#A0A4AE",
-  border: "#343842",
-  disabled: "#555962",
+  background: midnight,
+  surface: "#212227",
+  elevated: "#2B2C32",
+  secondary: "#292A30",
+  text: "#FAF7F2",
+  textSecondary: "#D4D1CB",
+  muted: "#B2AFAE",
+  border: "#393A40",
+  accent,
+  primary: accent,
+  selected: "#482F22",
+  onPrimary: midnight,
+  disabled: "#5F6067",
   blue: "#89B4FA",
   purple: "#CE9BFA",
   success: "#9ED8AA",
   warning: "#EAC47A",
-  error: "#E57373",
-  onPrimary: brand.midnight,
+  error: "#FF9590",
+  scrim: "#08090DB8",
+  paper: "#302720",
 };
 export const light: typeof dark = {
-  background: "#F7F7F5",
+  background: "#FCFBF8",
   surface: "#FFFFFF",
-  secondary: "#EEEEEC",
-  primary: "#C45520",
-  text: brand.midnight,
-  muted: "#646872",
-  border: "#E3E3E3",
-  disabled: "#CFD0D3",
+  elevated: "#FFFFFF",
+  secondary: "#F0EEE9",
+  text: midnight,
+  textSecondary: "#494846",
+  muted: "#676461",
+  border: "#E4E1DA",
+  accent,
+  primary: "#A44212",
+  selected: "#FFE5D1",
+  onPrimary: "#FFFFFF",
+  disabled: "#C4C1BA",
   blue: "#245DA6",
   purple: "#7943A8",
   success: "#24633B",
-  warning: "#875500",
-  error: "#B33131",
-  onPrimary: "#FFFFFF",
+  warning: "#805200",
+  error: "#AE3038",
+  scrim: "#17181C70",
+  paper: ivory,
 };
-export const spacing = [4, 8, 12, 16, 24, 32, 48] as const;
-export const radius = { small: 8, medium: 12, large: 16, card: 20 };
+export const spacing = [4, 8, 12, 16, 20, 24, 32, 40, 48] as const;
+export const radius = { small: 6, medium: 10, large: 12, card: 16 };
+export const motion = { micro: 150, change: 210, screen: 260 };
 export const typography = {
-  display: [32, "Bold", "700"],
-  h1: [28, "Bold", "700"],
+  display: [32, "SemiBold", "600"],
+  h1: [28, "SemiBold", "600"],
   h2: [22, "SemiBold", "600"],
   h3: [18, "SemiBold", "600"],
   large: [16, "Medium", "500"],
-  body: [14, "Regular", "400"],
-  caption: [12, "Regular", "400"],
+  body: [15, "Regular", "400"],
+  caption: [13, "Regular", "400"],
+  label: [13, "SemiBold", "600"],
 } as const;
+// Saved swatches also appear in editors, so keep the original palette stable.
 export const swatches = [
   dark.primary,
   "#F29CB5",
@@ -52,24 +72,3 @@ export const swatches = [
   "#F28B82",
 ] as const;
 export const inkColors = { dark: "#101116", light: "#FFFFFF" };
-// Slightly darker light-mode inks keep the small tab labels legible.
-export const capsuleColors = {
-  light: {
-    surface: light.surface,
-    border: "#E9E3DC",
-    pill: "#FFE9DA",
-    active: "#AA4818",
-    inactive: "#6F6964",
-    ripple: "#D9773926",
-    shadow: "0px 4px 14px rgba(0,0,0,0.10)",
-  },
-  dark: {
-    surface: "#24262C",
-    border: "#35373D",
-    pill: "#493125",
-    active: dark.primary,
-    inactive: "#A6A6AA",
-    ripple: "#FF935526",
-    shadow: "0px 4px 12px rgba(0,0,0,0.20)",
-  },
-} as const;

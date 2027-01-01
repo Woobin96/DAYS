@@ -9,7 +9,7 @@ import { radius } from "@/theme/tokens";
 export function FeaturedCard({ item }: { item: CardData | null }) {
   const { colors } = useTheme();
   const router = useRouter();
-  if (item) return <DayCard card={item} hero />;
+  if (item) return <DayCard card={item} layout="list" />;
   return (
     <Pressable
       accessibilityRole="button"

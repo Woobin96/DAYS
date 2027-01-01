@@ -1,7 +1,8 @@
+import {AppModal} from "@/components/Motion";
 import Feather from "@expo/vector-icons/Feather";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Keyboard, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions,
+  Keyboard, Platform, Pressable, ScrollView, View, useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText, AppButton, AppIconButton, Row } from "@/components";
@@ -48,20 +49,20 @@ function DaysPickerModal({ label, summary, children, cancel, confirm, error, wai
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const compact = width < 360 || height < 560;
-  const pad = compact ? 10 : 18;
+  const pad = compact ? 8 : 16;
   return (
-    <Modal transparent visible animationType={Platform.OS === "web" ? "none" : "fade"}
+    <AppModal transparent visible animationType={Platform.OS === "web" ? "none" : "fade"}
       supportedOrientations={["portrait", "portrait-upside-down", "landscape-left", "landscape-right"]}
       onRequestClose={cancel}>
       <SafeAreaView style={{
-        flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#090D1699",
+        flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.scrim,
       }}>
         <Pressable accessible={false} onPress={cancel} style={{
           position: "absolute", left: 0, right: 0, top: 0, bottom: 0,
         }} />
         <View accessibilityViewIsModal style={{
-          maxHeight: "96%", width: "96%", maxWidth: 440, backgroundColor: colors.surface,
-          borderRadius: 24, overflow: "hidden", flexShrink: 1,
+          maxHeight: "96%", width: "96%", maxWidth: 440, backgroundColor: colors.elevated,
+          borderRadius: 16, overflow: "hidden", flexShrink: 1,
         }}>
           <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled"
             style={{ flexGrow: 0, flexShrink: 1 }}
@@ -71,11 +72,11 @@ function DaysPickerModal({ label, summary, children, cancel, confirm, error, wai
                 {label}
               </AppText>
               <AppText variant={compact ? "h3" : "h2"} accessibilityLiveRegion="polite"
-                style={{ color: colors.primary }}>{summary}</AppText>
+                style={{ color: colors.text }}>{summary}</AppText>
             </View>
             {children}
           </ScrollView>
-          <View style={{ borderTopWidth: 1, borderColor: colors.border, padding: pad, gap: 6 }}>
+          <View style={{ borderTopWidth: 1, borderColor: colors.border, padding: pad, gap: 8 }}>
             {!!error && <AppText accessibilityRole="alert" style={{ color: colors.error }}>{error}</AppText>}
             <Row>
               <Pressable accessibilityRole="button" onPress={cancel}
@@ -83,13 +84,13 @@ function DaysPickerModal({ label, summary, children, cancel, confirm, error, wai
                 <AppText variant="large">취소</AppText>
               </Pressable>
               <View style={{ flex: 2 }}>
-                <AppButton label="선택" onPress={waiting || error ? undefined : confirm} />
+                <AppButton tone="accent" label="선택" onPress={waiting || error ? undefined : confirm} />
               </View>
             </Row>
           </View>
         </View>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -248,7 +249,7 @@ export function PickerField({
     >
       <AppText>{label}</AppText>
       <Row
-        style={{ gap: 0, backgroundColor: colors.secondary, borderRadius: 12 }}
+        style={{ gap: 0, backgroundColor: colors.surface, borderRadius: 10,borderColor:colors.border,borderWidth:1 }}
       >
         <Pressable
           accessibilityRole="button"
@@ -262,7 +263,7 @@ export function PickerField({
             flexDirection: "row",
             alignItems: "center",
             gap: 8,
-            padding: 10,
+            padding: 12,
           }}
         >
           <Feather

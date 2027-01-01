@@ -49,7 +49,7 @@ export function Totals() {
   const done = basic === 9;
   const progress = data ? (done ? 7 : data.days % 7) : 0;
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 12 }}>
       <Row style={{ flexWrap: "wrap", justifyContent: "space-between" }}>
         <AppText variant="large">
           수집한 친구{" "}
@@ -63,8 +63,14 @@ export function Totals() {
         </Hint>
       </Row>
       {!preview && (
-        <AppCard>
-          <View style={{ gap: 10 }}>
+        <View
+          style={{
+            paddingVertical: 12,
+            borderTopWidth: 1,
+            borderColor: colors.border,
+          }}
+        >
+          <View style={{ gap: 12 }}>
             <AppText variant="h3">
               {data ? "누적 출석 " + data.days + "일" : "출석 확인 중"}
             </AppText>
@@ -82,10 +88,10 @@ export function Totals() {
                       style={{
                         flex: 1,
                         alignItems: "center",
-                        paddingVertical: 9,
+                        paddingVertical: 8,
                         borderRadius: 8,
                         backgroundColor:
-                          i < progress ? colors.primary : colors.secondary,
+                          i < progress ? colors.text : colors.secondary,
                       }}
                     >
                       <Feather
@@ -93,7 +99,7 @@ export function Totals() {
                           i === 6 ? "gift" : i < progress ? "check" : "circle"
                         }
                         size={15}
-                        color={i < progress ? colors.onPrimary : colors.muted}
+                        color={i < progress ? colors.background : colors.muted}
                       />
                     </View>
                   ))}
@@ -123,7 +129,7 @@ export function Totals() {
               </>
             )}
           </View>
-        </AppCard>
+        </View>
       )}
       {failed && (
         <TextAction

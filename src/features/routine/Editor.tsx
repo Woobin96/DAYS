@@ -1,3 +1,4 @@
+import {AppModal} from "@/components/Motion";
 import { useState } from "react";
 import { Modal } from "react-native";
 import {
@@ -93,7 +94,7 @@ export function Editor({
       close();
   }
   return (
-    <Modal visible onRequestClose={close} animationType="none">
+    <AppModal visible onRequestClose={close} animationType="none">
       <AppScreen full>
         <AppHeader
           title={item ? "루틴 수정" : "새 루틴"}
@@ -234,6 +235,6 @@ export function Editor({
           onPress={busy || invalid ? undefined : submit}
         />
       </AppScreen>
-    </Modal>
+    </AppModal>
   );
 }

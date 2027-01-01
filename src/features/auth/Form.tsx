@@ -138,6 +138,7 @@ export function Form({
   const { colors } = useTheme();
   const local = useRequest();
   const { busy, error, run } = request ?? local;
+  const [focused, focus] = useState<string>();
   const [fields, set] = useState<Fields>({
     nickname: "",
     email: "",
@@ -168,15 +169,21 @@ export function Form({
               style={{
                 borderWidth: 1,
                 borderRadius: 12,
-                borderColor: errors[field] ? colors.error : colors.border,
-                backgroundColor: colors.secondary,
+                borderColor: errors[field]
+                  ? colors.error
+                  : focused === field
+                    ? colors.primary
+                    : colors.border,
+                backgroundColor: colors.surface,
                 gap: 0,
               }}
             >
               <AppTextInput
+                onFocus={() => focus(field)}
+                onBlur={() => focus(undefined)}
                 editable={!busy}
                 accessibilityLabel={title}
-                style={{ flex: 1, minWidth: 0 }}
+                style={{ flex: 1, minWidth: 0, borderColor: "transparent" }}
                 autoCorrect={false}
                 autoCapitalize="none"
                 keyboardType={field === "email" ? "email-address" : "default"}

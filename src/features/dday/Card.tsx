@@ -6,6 +6,8 @@ import { AppText, Row } from "@/components";
 import { inkColors, radius } from "@/theme/tokens";
 import { distance } from "@/services/dday/calculate";
 import type { CardData, DayItem, Layout } from "@/services/dday/model";
+import { useTheme } from "@/theme";
+import { usePage } from "@/components/Layout";
 import { useDays } from "./Store";
 
 function PhotoLayer({ item, local }: { item: DayItem; local?: string }) {
@@ -71,17 +73,25 @@ export function DayCard({
   preview?: boolean;
   hero?: boolean;
 }) {
+  const { colors } = useTheme();
+  const page = usePage();
   const { open, today } = useDays();
   const { item: d, value, next, progress } = card;
   const photo = !!(local || d.background_image_path);
   const auto = autoInk(d.background_color);
   const tone =
     d.text_color === "auto" ? (photo ? "light" : auto) : d.text_color;
-  const color = inkColors[tone];
+  const plain =
+    !hero &&
+    !preview &&
+    !photo &&
+    layout !== "large" &&
+    d.text_color === "auto";
+  const color = plain ? colors.text : inkColors[tone];
   const strip = layout === "list",
     small = layout === "grid",
     big = !strip && !small;
-  const size = hero ? 48 : big ? 38 : strip ? 23 : 27;
+  const size = hero ? 56 : big ? 40 : strip ? 24 : 32;
   const count = (
     <AppText
       variant="display"
@@ -106,20 +116,27 @@ export function DayCard({
       onPress={() => open(d)}
       style={({ pressed }) => ({
         opacity: pressed ? 0.86 : 1,
-        padding: big ? 22 : 16,
-        backgroundColor: d.background_color,
-        borderRadius: radius.card,
+        padding: hero ? 24 : big ? 20 : 16,
+        paddingHorizontal: strip && plain ? 0 : undefined,
+        backgroundColor: plain
+          ? strip
+            ? colors.background
+            : colors.surface
+          : d.background_color,
+        borderBottomWidth: plain && strip ? 1 : 0,
+        borderColor: colors.border,
+        borderRadius: strip && plain ? 0 : radius.card,
         overflow: "hidden",
-        gap: big ? 12 : 6,
+        gap: hero ? 16 : 8,
         flexGrow: 1,
         justifyContent: "space-between",
-        minHeight: big ? 210 : small ? 158 : 92,
+        minHeight: hero ? 224 : big ? 176 : small ? 156 : 88,
       })}
     >
       {photo && (
         <PhotoLayer key={d.background_image_path} item={d} local={local} />
       )}
-      {(photo || auto !== tone) && (
+      {!plain && (photo || auto !== tone) && (
         <View
           pointerEvents="none"
           style={[
@@ -132,31 +149,22 @@ export function DayCard({
           ]}
         />
       )}
-      {!photo && big && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            right: -25,
-            top: -18,
-            transform: [{ rotate: "15deg" }],
-            opacity: 0.09,
-          }}
-        >
-          <Feather
-            name={
-              d.category === "여행"
-                ? "send"
-                : d.category === "생일"
-                  ? "gift"
-                  : "heart"
-            }
-            size={175}
-            color={color}
+      <Row style={{ gap: 8 }}>
+        {plain && (
+          <View
+            style={{
+              height: 16,
+              width: 4,
+              borderRadius: 2,
+              backgroundColor: d.background_color,
+            }}
           />
-        </View>
-      )}
-      <Row style={{ gap: 6 }}>
+        )}
+        {hero && !page.compact && (
+          <AppText variant="label" style={{ color }}>
+            {d.is_featured ? "대표" : "주요"} 디데이
+          </AppText>
+        )}
         <AppText
           variant="large"
           numberOfLines={1}
@@ -190,12 +198,12 @@ export function DayCard({
       <View
         style={{
           gap: 4,
-          flexDirection: strip ? "row" : "column",
-          alignItems: strip ? "center" : "stretch",
+          flexDirection: strip && !page.compact ? "row" : "column",
+          alignItems: strip && !page.compact ? "center" : "stretch",
         }}
       >
         {!strip && count}
-        <View style={{ flex: strip ? 1 : undefined, gap: 2 }}>
+        <View style={{ flex: strip && !page.compact ? 1 : undefined, gap: 4 }}>
           <AppText
             variant={big ? "h2" : "large"}
             numberOfLines={preview ? 1 : 2}
@@ -203,7 +211,10 @@ export function DayCard({
           >
             {d.title}
           </AppText>
-          <AppText variant={big ? "body" : "caption"} style={{ color }}>
+          <AppText
+            variant={big ? "body" : "caption"}
+            style={{ color: plain ? colors.muted : color }}
+          >
             {d.target_date.replaceAll("-", ". ")}
           </AppText>
         </View>

@@ -1,8 +1,8 @@
 export const destinations = {
-  today: "Today",
+  today: "Home",
   calendar: "Calendar",
   dday: "D-Day",
-  task: "Task",
+  task: "To-Do",
   my: "MY",
 } as const;
 export const defaults = {

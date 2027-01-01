@@ -1,10 +1,10 @@
+import { usePage } from "@/components/Layout";
+import { Segments } from "@/components";
 import { Pressable, View } from "react-native";
 import { useState } from "react";
 import {
   AppButton,
-  AppCard,
   AppChip,
-  AppHeader,
   AppIconButton,
   AppScreen,
   AppSwitch,
@@ -21,47 +21,18 @@ import { RoutineCard, Entry } from "./Card";
 import { Editor } from "./Editor";
 
 export function RoutineTabs() {
-  const { active, setActive, select } = useRoutine(),
-    { colors } = useTheme();
+  const { narrow } = usePage();
+  const { active, setActive, select } = useRoutine();
   return (
-    <Row
-      style={{
-        padding: 4,
-        gap: 4,
-        borderRadius: 16,
-        backgroundColor: colors.secondary,
+    <Segments
+      heading
+      labels={["To-Do", narrow ? "루틴" : "ROUTINE"]}
+      index={Number(active)}
+      select={(index) => {
+        select({});
+        setActive(index === 1);
       }}
-    >
-      {["TASK", "ROUTINE"].map((label, i) => {
-        const selected = active === !!i;
-        return (
-          <Pressable
-            key={label}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => {
-              select({});
-              setActive(!!i);
-            }}
-            style={{
-              flex: 1,
-              minHeight: 48,
-              borderRadius: 12,
-              backgroundColor: selected ? colors.surface : colors.secondary,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <AppText
-              variant="large"
-              style={{ color: selected ? colors.primary : colors.muted }}
-            >
-              {label}
-            </AppText>
-          </Pressable>
-        );
-      })}
-    </Row>
+    />
   );
 }
 function Heatmap() {
@@ -77,7 +48,7 @@ function Heatmap() {
   const choose = (day: string) => select({ ...focus, day });
   const go = (n: number) => choose(advance(day, "month", n));
   return (
-    <AppCard>
+    <View style={{ gap: 12 }}>
       <SectionHeader>달성 기록</SectionHeader>
       <Row style={{ flexWrap: "wrap", gap: 4 }}>
         <AppChip
@@ -200,7 +171,7 @@ function Heatmap() {
       {data.rows.map((row) => (
         <Entry key={row.r.id} row={row} day={day} />
       ))}
-    </AppCard>
+    </View>
   );
 }
 function Detail({ r, edit }: { r: Indexed; edit: () => void }) {
@@ -212,7 +183,14 @@ function Detail({ r, edit }: { r: Indexed; edit: () => void }) {
   const [confirm, ask] = useState(false);
   const rate = (n: number | null) => (n === null ? "–" : n + "%");
   return (
-    <AppCard>
+    <View
+      style={{
+        gap: 12,
+        borderTopWidth: 1,
+        borderColor: colors.border,
+        paddingVertical: 16,
+      }}
+    >
       <Row>
         <View style={{ flex: 1, gap: 4 }}>
           <AppText variant="h3">
@@ -254,7 +232,8 @@ function Detail({ r, edit }: { r: Indexed; edit: () => void }) {
           연속 {current}회 · 최장 {best}회 · 누적 {total}회
         </AppText>
         <AppText>
-          이번 주 {rate(week)}{"\u3000"}이번 달 {rate(month)}
+          이번 주 {rate(week)}
+          {"\u3000"}이번 달 {rate(month)}
         </AppText>
       </View>
       {!r.archived_on && (
@@ -317,7 +296,7 @@ function Detail({ r, edit }: { r: Indexed; edit: () => void }) {
           <AppChip label="취소" selected={false} onPress={() => ask(false)} />
         </>
       )}
-    </AppCard>
+    </View>
   );
 }
 export function RoutineScreen() {
@@ -332,18 +311,21 @@ function Dashboard() {
     (r) => !!r.archived_on === archived && (!focus.shared || r.pair_id),
   );
   return (
-    <AppScreen onRefresh={busy ? undefined : () => void refresh()}>
-      <RoutineTabs />
-      <AppHeader
-        title="ROUTINE"
-        right={
+    <AppScreen
+      header={
+        <Row>
+          <View style={{ flex: 1 }}>
+            <RoutineTabs />
+          </View>
           <AppIconButton
             icon="refresh-cw"
             label="새로고침"
             onPress={busy ? undefined : () => void refresh()}
           />
-        }
-      />
+        </Row>
+      }
+      onRefresh={busy ? undefined : () => void refresh()}
+    >
       {focus.shared && (
         <AppChip
           label="공동 루틴 보기 · 전체로 전환"
@@ -353,6 +335,7 @@ function Dashboard() {
       )}
       <RoutineCard full shared={focus.shared} />
       <AppButton
+        tone="accent"
         label="새 루틴 만들기"
         onPress={!ready || busy ? undefined : () => edit({})}
       />

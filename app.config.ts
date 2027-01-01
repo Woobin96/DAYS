@@ -8,11 +8,11 @@ const config: ExpoConfig = {
   version: require("./package.json").version,
   icon: "./assets/brand/days-icon.png",
   userInterfaceStyle: "automatic",
-  ios: { buildNumber: "16", bundleIdentifier: brand.identifier },
+  ios: { buildNumber: "17", bundleIdentifier: brand.identifier },
   android: {
     package: brand.identifier,
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
-    versionCode: 17,
+    versionCode: 18,
     permissions: ["android.permission.POST_NOTIFICATIONS"],
     adaptiveIcon: {
       foregroundImage: "./assets/brand/days-adaptive-foreground.png",

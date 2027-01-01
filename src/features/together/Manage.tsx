@@ -1,5 +1,6 @@
+import {AppModal} from "@/components/Motion";
 import { useState, useEffect } from "react";
-import { Modal, Share, View, Platform, Image } from "react-native";
+import { Share, View, Platform, Image } from "react-native";
 import {
   AppButton,
   AppHeader,
@@ -114,7 +115,7 @@ export function Manage() {
         }}
       />
       {open && (
-        <Modal onRequestClose={close} animationType="slide">
+        <AppModal onRequestClose={close} animationType="slide">
           <AppScreen full>
             <AppHeader
               title="커플 관리"
@@ -138,7 +139,7 @@ export function Manage() {
               <Connect key={initial} initial={initial} close={close} />
             )}
           </AppScreen>
-        </Modal>
+        </AppModal>
       )}
     </>
   );

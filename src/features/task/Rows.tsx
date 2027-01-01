@@ -1,3 +1,4 @@
+import { Selection, Reveal } from "@/components/Motion";
 import { useSettings } from "../account/Settings";
 import { formatClock } from "@/services/account/settings";
 import { useState } from "react";
@@ -6,7 +7,6 @@ import Feather from "@expo/vector-icons/Feather";
 import {
   Row,
   AppText,
-  AppCard,
   AppIconButton,
   AppSkeleton,
   ErrorState,
@@ -29,19 +29,19 @@ export function Progress({
   const { colors } = useTheme();
   const { total, done, percent } = progress(rows, day);
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       <Row
         style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 4 }}
       >
-        <View style={{ gap: 3 }}>
-          {!compact && <AppText variant="h3">오늘의 진행률</AppText>}
+        <View style={{ gap: 4 }}>
+          {!compact && <AppText variant="h3">오늘 할 일</AppText>}
           <AppText style={{ color: colors.muted }}>
             {done} / {total} 완료 · {total - done}개 남음
           </AppText>
         </View>
         <AppText
           variant={compact ? "large" : "display"}
-          style={{ color: colors.primary, letterSpacing: -0.8 }}
+          style={{ color: colors.text, letterSpacing: -0.8 }}
         >
           {percent}%
         </AppText>
@@ -51,7 +51,7 @@ export function Progress({
         accessibilityRole="progressbar"
         accessibilityValue={{ min: 0, max: 100, now: percent }}
         style={{
-          height: compact ? 6 : 9,
+          height: compact ? 4 : 6,
           backgroundColor: colors.border,
           borderRadius: 6,
           overflow: "hidden",
@@ -61,7 +61,7 @@ export function Progress({
           style={{
             height: "100%",
             width: `${percent}%`,
-            backgroundColor: percent === 100 ? colors.success : colors.primary,
+            backgroundColor: percent === 100 ? colors.success : colors.accent,
             borderRadius: 6,
           }}
         />
@@ -115,7 +115,7 @@ export function TaskLine({
     },
   });
   return (
-    <View
+    <Reveal
       {...(Platform.OS === "android" ? swipe.panHandlers : {})}
       style={{ borderBottomWidth: 1, borderColor: colors.border }}
     >
@@ -135,29 +135,30 @@ export function TaskLine({
             marginLeft: -8,
           }}
         >
-          <View
+          <Selection
+            active={done}
             style={{
               alignItems: "center",
               justifyContent: "center",
-              width: 23,
-              height: 23,
-              borderRadius: 8,
+              width: 24,
+              height: 24,
+              borderRadius: 12,
               borderWidth: 1.7,
-              borderColor: done ? colors.primary : colors.muted,
-              backgroundColor: done ? colors.primary : colors.background,
+              borderColor: done ? colors.text : colors.muted,
+              backgroundColor: done ? colors.text : colors.background,
             }}
           >
             {done && (
-              <Feather name="check" color={colors.onPrimary} size={16} />
+              <Feather name="check" color={colors.background} size={16} />
             )}
-          </View>
+          </Selection>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={item.title + " 상세"}
           onPress={detail}
           onLongPress={() => menu(true)}
-          style={{ flex: 1, gap: 5, paddingVertical: 12, minHeight: 52 }}
+          style={{ flex: 1, gap: 4, paddingVertical: 12, minHeight: 52 }}
         >
           <AppText
             variant="large"
@@ -178,7 +179,7 @@ export function TaskLine({
               {item.due_date?.replaceAll("-", ".") ?? "날짜 없음"}
               {item.due_time ? " " + formatClock(item.due_time, hour12) : ""}
             </AppText>
-            <Row style={{ gap: 3 }}>
+            <Row style={{ gap: 4 }}>
               <Feather name={flag} color={tone} size={13} />
               <AppText variant="caption" style={{ color: tone }}>
                 {priorities[item.priority]}
@@ -249,7 +250,7 @@ export function TaskLine({
           />
         </Row>
       )}
-    </View>
+    </Reveal>
   );
 }
 export function TaskFailure({ retry }: { retry: () => void }) {
@@ -278,7 +279,7 @@ export function TodayTasks({ date }: { date: string }) {
   ];
   const [limit, more] = useState(5);
   return (
-    <AppCard>
+    <View style={{ gap: 8 }}>
       {failed && <TaskFailure retry={retry} />}
       {!rows && !failed && (
         <>
@@ -304,6 +305,6 @@ export function TodayTasks({ date }: { date: string }) {
           onPress={() => more(limit >= sorted.length ? 5 : limit + 10)}
         />
       )}
-    </AppCard>
+    </View>
   );
 }

@@ -10,7 +10,9 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { AppState } from "react-native";
+import { Toast } from "@/components";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppState, View } from "react-native";
 import { useSession } from "../auth/Session";
 import { localClock, shiftDay } from "@/utils/dates";
 import {
@@ -65,7 +67,10 @@ function useStore(userId: string, preview: boolean) {
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
-      if (active) { active = false; fail(true); }
+      if (active) {
+        active = false;
+        fail(true);
+      }
     }, 20000);
     repository
       .categories()
@@ -78,7 +83,8 @@ function useStore(userId: string, preview: boolean) {
       })
       .catch(() => {
         if (active) fail(true);
-      }).finally(() => clearTimeout(timer));
+      })
+      .finally(() => clearTimeout(timer));
     return () => {
       clearTimeout(timer);
       active = false;
@@ -110,13 +116,20 @@ function useStore(userId: string, preview: boolean) {
       if (hit) return hit;
       const job = Promise.all([
         repository.range(from, to, viewZone),
-        viewZone === zone ? googleRange(from, to)
+        viewZone === zone
+          ? googleRange(from, to)
           : googleRange(shiftDay(from, -1), shiftDay(to, 1)),
       ]).then(([items, remote]) =>
-        merge(expand(items, categories, from, to, viewZone), viewZone === zone ? remote : remote.filter(row => {
-          const span = row && eventDays(row, viewZone);
-          return span && span.first < to && span.last >= from;
-        }), links),
+        merge(
+          expand(items, categories, from, to, viewZone),
+          viewZone === zone
+            ? remote
+            : remote.filter((row) => {
+                const span = row && eventDays(row, viewZone);
+                return span && span.first < to && span.last >= from;
+              }),
+          links,
+        ),
       );
       cache.set(key, job);
       job.catch(() => cache.delete(key));
@@ -124,13 +137,22 @@ function useStore(userId: string, preview: boolean) {
       return job;
     };
   }, [repository, revision, categories, zone, googleRange, links]);
+  const [feedback, notify] = useState("");
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => notify(""), 2400);
+    return () => clearTimeout(timer);
+  }, [feedback]);
   const write: CalendarRepository["write"] = async (change) => {
     await repository.write(change);
+    notify(change.value ? "일정을 저장했어요." : "일정을 삭제했어요.");
     invalidate();
     open(undefined);
   };
   return {
     range,
+    feedback,
+    dismiss: () => notify(""),
     category,
     categories,
     write,
@@ -156,6 +178,7 @@ function Scope({
   preview,
 }: PropsWithChildren<{ userId: string; preview: boolean }>) {
   const store = useStore(userId, preview);
+  const safe = useSafeAreaInsets();
   const { pair, ready } = useTogether();
   const { drafts } = useSession();
   const shared =
@@ -170,6 +193,25 @@ function Scope({
   return (
     <Store.Provider value={store}>
       {children}
+      {!!store.feedback && !store.dialog && (
+        <View
+          style={{
+            position: "absolute",
+            top: safe.top + 8,
+            left: safe.left + 16,
+            right: safe.right + 16,
+            alignItems: "center",
+          }}
+        >
+          <View style={{ width: "100%", maxWidth: 480 }}>
+            <Toast
+              kind="success"
+              message={store.feedback}
+              onDismiss={store.dismiss}
+            />
+          </View>
+        </View>
+      )}
       {visible && store.dialog && <EventDialog selection={store.dialog} />}
     </Store.Provider>
   );

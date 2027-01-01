@@ -1,5 +1,9 @@
+import { usePage } from "./Layout";
+import { Selection, Reveal, AppModal } from "./Motion";
+import { brandColors } from "@/theme/tokens";
+import { useState } from "react";
 import { useTabInset } from "@/navigation/TabLayout";
-import { fabClearance } from "./AppFab";
+
 import {
   View,
   Text,
@@ -34,7 +38,9 @@ export function AppText({
         {
           color: colors.text,
           fontSize,
-          lineHeight: Math.ceil(fontSize * 1.42),
+          lineHeight: Math.ceil(fontSize * (fontSize >= 22 ? 1.24 : 1.44)),
+          letterSpacing: fontSize >= 22 ? -0.8 : fontSize >= 15 ? -0.3 : 0,
+          fontVariant: ["tabular-nums"],
           ...(fonts ? { fontFamily } : { fontWeight }),
         },
         style,
@@ -47,15 +53,19 @@ export function AppScreen({
   full = false,
   onRefresh,
   refreshing = false,
-  floating,
+  header,
+  wide,
 }: {
   children: ReactNode;
   full?: boolean;
   onRefresh?: () => void;
   refreshing?: boolean;
-  floating?: ReactNode;
+  header?: ReactNode;
+  wide?: boolean;
 }) {
   const inset = useTabInset();
+  const page = usePage();
+  const maxWidth = wide && page.wide ? 1120 : 688;
   const { colors } = useTheme();
   return (
     <SafeAreaView
@@ -64,6 +74,20 @@ export function AppScreen({
       }
       style={{ flex: 1, backgroundColor: colors.background }}
     >
+      {header && (
+        <View
+          style={{
+            width: "100%",
+            maxWidth,
+            alignSelf: "center",
+            paddingHorizontal: page.gutter,
+            paddingTop: 8,
+            paddingBottom: 4,
+          }}
+        >
+          {header}
+        </View>
+      )}
       <ScrollView
         refreshControl={
           onRefresh ? (
@@ -82,32 +106,18 @@ export function AppScreen({
         <View
           style={{
             width: "100%",
-            maxWidth: 620,
+            maxWidth,
             alignSelf: "center",
-            padding: 24,
-            paddingBottom: full ? 48 : inset + (floating ? fabClearance : 24),
-            gap: 24,
+            paddingHorizontal: page.gutter,
+            paddingTop: full ? 20 : 12,
+            paddingBottom: full ? 48 : inset + 24,
+            gap: 20,
             flexGrow: 1,
           }}
         >
           {children}
         </View>
       </ScrollView>
-      {floating && (
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: "absolute",
-            bottom: 0,
-            height: inset + fabClearance,
-            width: "100%",
-            maxWidth: 620,
-            alignSelf: "center",
-          }}
-        >
-          {floating}
-        </View>
-      )}
     </SafeAreaView>
   );
 }
@@ -126,12 +136,13 @@ export function AppHeader({
   title: string;
   right?: ReactNode;
 }) {
+  const { narrow } = usePage();
   return (
-    <Row style={{ minHeight: 48 }}>
+    <Row style={{ minHeight: 48, gap: 4, flexWrap: "wrap" }}>
       <AppText
         accessibilityRole="header"
-        variant="h1"
-        style={{ flex: 1, letterSpacing: -1 }}
+        variant={narrow ? "h2" : "h1"}
+        style={{ flexGrow: 1, flexShrink: 1, letterSpacing: -0.8 }}
       >
         {title}
       </AppText>
@@ -164,7 +175,11 @@ export function AppCard({ style, ...props }: ViewProps) {
   );
 }
 type Action = { label: string; onPress?: () => void };
-export function AppButton({ label, onPress }: Action) {
+export function AppButton({
+  label,
+  onPress,
+  tone = "default",
+}: Action & { tone?: "default" | "accent" | "quiet" | "danger" }) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -173,18 +188,35 @@ export function AppButton({ label, onPress }: Action) {
       accessibilityState={{ disabled: !onPress }}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 52,
+        minHeight: 48,
+        flexShrink: 1,
         padding: 12,
         justifyContent: "center",
         alignItems: "center",
         borderRadius: radius.large,
-        backgroundColor: onPress ? colors.primary : colors.secondary,
+        backgroundColor:
+          !onPress || tone === "quiet"
+            ? colors.secondary
+            : tone === "accent"
+              ? colors.accent
+              : tone === "danger"
+                ? colors.error
+                : colors.text,
         opacity: pressed ? 0.75 : 1,
       })}
     >
       <AppText
         variant="large"
-        style={{ color: onPress ? colors.onPrimary : colors.muted }}
+        style={{
+          textAlign: "center",
+          color: !onPress
+            ? colors.muted
+            : tone === "quiet"
+              ? colors.text
+              : tone === "accent"
+                ? brandColors.midnight
+                : colors.background,
+        }}
       >
         {label}
       </AppText>
@@ -204,17 +236,20 @@ export function AppIconButton({
       disabled={!onPress}
       accessibilityState={{ disabled: !onPress }}
       onPress={onPress}
-      style={{
+      style={({ pressed }) => ({
+        backgroundColor: pressed ? colors.secondary : "transparent",
+        borderRadius: radius.large,
         width: 48,
         height: 48,
         alignItems: "center",
         justifyContent: "center",
-      }}
+      })}
     >
       <Feather
         name={icon}
         size={22}
-        color={onPress ? colors.primary : colors.muted}
+        color={onPress ? colors.textSecondary : colors.muted}
+        allowFontScaling={false}
       />
     </Pressable>
   );
@@ -231,19 +266,35 @@ export function AppChip({
       accessibilityState={{ checked: selected, disabled: !onPress }}
       disabled={!onPress}
       onPress={onPress}
-      style={{
+      style={({ pressed }) => ({
         flexGrow: 1,
+        flexShrink: 1,
         minHeight: 48,
+        minWidth: 48,
         justifyContent: "center",
-        alignItems: "center",
-        paddingHorizontal: 12,
-        borderRadius: radius.medium,
-        backgroundColor: selected ? colors.primary : colors.secondary,
-      }}
+        opacity: pressed ? 0.7 : 1,
+      })}
     >
-      <AppText style={{ color: selected ? colors.onPrimary : colors.text }}>
-        {label}
-      </AppText>
+      <Selection
+        active={selected}
+        style={{
+          borderRadius: radius.medium,
+          paddingVertical: 8,
+          paddingHorizontal: 12,
+          alignItems: "center",
+          backgroundColor: selected ? colors.selected : colors.secondary,
+        }}
+      >
+        <AppText
+          variant={selected ? "label" : "caption"}
+          style={{
+            textAlign: "center",
+            color: selected ? colors.primary : colors.textSecondary,
+          }}
+        >
+          {label}
+        </AppText>
+      </Selection>
     </Pressable>
   );
 }
@@ -254,10 +305,20 @@ export function AppDivider() {
 }
 export function AppTextInput({ style, ...props }: TextInputProps) {
   const { colors, fonts } = useTheme();
+  const [focus, set] = useState(false);
   return (
     <TextInput
       placeholderTextColor={colors.muted}
+      selectionColor={colors.accent + "77"}
       {...props}
+      onFocus={(e) => {
+        set(true);
+        props.onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        set(false);
+        props.onBlur?.(e);
+      }}
       style={[
         {
           minHeight: 48,
@@ -265,7 +326,9 @@ export function AppTextInput({ style, ...props }: TextInputProps) {
           fontSize: 16,
           fontFamily: fonts ? "Regular" : undefined,
           color: colors.text,
-          backgroundColor: colors.secondary,
+          borderWidth: 1,
+          borderColor: focus ? colors.primary : colors.border,
+          backgroundColor: colors.surface,
           borderRadius: radius.medium,
         },
         style,
@@ -280,6 +343,7 @@ export function AppSwitch(props: SwitchProps) {
       <Switch
         hitSlop={10}
         trackColor={{ true: colors.primary, false: colors.disabled }}
+        thumbColor={colors.onPrimary}
         {...props}
       />
     </View>
@@ -314,7 +378,7 @@ export function AppSkeleton() {
   return (
     <View
       style={{
-        height: 20,
+        height: 16,
         borderRadius: radius.small,
         backgroundColor: useTheme().colors.border,
       }}
@@ -330,7 +394,7 @@ export function EmptyState({
 }) {
   const { colors } = useTheme();
   return (
-    <Row style={{ minHeight: 48 }}>
+    <Row style={{ minHeight: 72, paddingVertical: 12 }}>
       <Feather name={icon} color={colors.muted} size={21} />
       <AppText style={{ color: colors.muted, flex: 1 }}>{message}</AppText>
     </Row>
@@ -375,9 +439,154 @@ export function EmptySection({
   return (
     <View style={{ gap: 12 }}>
       <SectionHeader>{title}</SectionHeader>
-      <AppCard>
-        <EmptyState icon={icon} message={message} />
-      </AppCard>
+      <EmptyState icon={icon} message={message} />
     </View>
+  );
+}
+
+export function Segments({
+  heading = false,
+  labels,
+  index,
+  select,
+}: {
+  labels: readonly string[];
+  heading?: boolean;
+  index: number;
+  select: (index: number) => void;
+}) {
+  const { colors } = useTheme();
+  const { narrow } = usePage();
+  return (
+    <Row
+      accessibilityRole="tablist"
+      style={{
+        gap: heading ? (narrow ? 8 : 16) : 0,
+        borderBottomWidth: heading ? 0 : 1,
+        borderColor: colors.border,
+        flexWrap: "wrap",
+      }}
+    >
+      {labels.map((label, i) => (
+        <Pressable
+          key={label}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: i === index }}
+          onPress={() => select(i)}
+          style={{
+            flex: heading ? undefined : 1,
+            minWidth: 48,
+            alignItems: "center",
+            minHeight: 48,
+            justifyContent: "center",
+            paddingVertical: 8,
+          }}
+        >
+          <AppText
+            variant={
+              heading
+                ? index === i
+                  ? narrow
+                    ? "large"
+                    : "h2"
+                  : narrow
+                    ? "body"
+                    : "large"
+                : index === i
+                  ? "large"
+                  : "body"
+            }
+            style={{
+              textAlign: "center",
+              color: i === index ? colors.text : colors.muted,
+            }}
+          >
+            {label}
+          </AppText>
+          {index === i && (
+            <Reveal
+              style={{
+                position: "absolute",
+                bottom: -1,
+                height: 3,
+                width: 32,
+                backgroundColor: colors.accent,
+              }}
+            />
+          )}
+        </Pressable>
+      ))}
+    </Row>
+  );
+}
+export function Toast({ message, kind, onDismiss }: ToastProps) {
+  const { colors } = useTheme();
+  return (
+    <Reveal accessibilityLiveRegion="polite">
+      <Row
+        style={{
+          backgroundColor: colors.secondary,
+          borderRadius: radius.large,
+          paddingLeft: 16,
+        }}
+      >
+        <AppText
+          accessibilityRole={kind === "error" ? "alert" : undefined}
+          style={{
+            flex: 1,
+            color: kind === "error" ? colors.error : colors.success,
+          }}
+        >
+          {message}
+        </AppText>
+        <AppIconButton label="알림 닫기" icon="x" onPress={onDismiss} />
+      </Row>
+    </Reveal>
+  );
+}
+export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
+  const { colors } = useTheme();
+  return (
+    <AppModal
+      visible={visible}
+      onRequestClose={onClose}
+      transparent
+      animationType="fade"
+    >
+      <SafeAreaView
+        style={{
+          flex: 1,
+          justifyContent: "flex-end",
+          alignItems: "center",
+          backgroundColor: colors.scrim,
+        }}
+      >
+        <Pressable
+          accessibilityLabel="메뉴 닫기"
+          accessibilityRole="button"
+          onPress={onClose}
+          style={{ position: "absolute", inset: 0 }}
+        />
+        <Reveal
+          accessibilityViewIsModal
+          style={{
+            width: "100%",
+            maxWidth: 600,
+            maxHeight: "95%",
+            backgroundColor: colors.elevated,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+          }}
+        >
+          <ScrollView
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: 20, gap: 4 }}
+          >
+            {children}
+          </ScrollView>
+        </Reveal>
+      </SafeAreaView>
+    </AppModal>
   );
 }

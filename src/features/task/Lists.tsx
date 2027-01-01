@@ -1,5 +1,6 @@
+import {AppModal} from "@/components/Motion";
 import { useState, useRef } from "react";
-import { Modal, View } from "react-native";
+import { View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import {
   AppHeader,
@@ -97,7 +98,7 @@ export function ListDialog() {
     }
   }
   return (
-    <Modal animationType="slide" onRequestClose={close}>
+    <AppModal animationType="slide" onRequestClose={close}>
       <AppScreen full>
         <AppHeader
           title={moving ? "목록 삭제" : "목록 관리"}
@@ -191,6 +192,6 @@ export function ListDialog() {
           </>
         )}
       </AppScreen>
-    </Modal>
+    </AppModal>
   );
 }

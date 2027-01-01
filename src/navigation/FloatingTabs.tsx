@@ -14,7 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSettings } from "@/features/account/Settings";
 import { useTheme } from "@/theme";
-import { capsuleColors, dark } from "@/theme/tokens";
+import { motion } from "@/theme/tokens";
 import { useTabLayout } from "./TabLayout";
 
 type Props = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
@@ -27,7 +27,11 @@ export function FloatingTabs({
 }: Props) {
   const layout = useTabLayout();
   const { colors, fonts } = useTheme();
-  const paint = colors === dark ? capsuleColors.dark : capsuleColors.light;
+  const paint = {
+    active: colors.text,
+    inactive: colors.muted,
+    ripple: colors.selected,
+  };
   const { pulse } = useSettings();
   const { buildHref } = useLinkBuilder();
   const index = state.index;
@@ -36,7 +40,7 @@ export function FloatingTabs({
   const slot = layout?.slot ?? 0;
   useEffect(() => {
     position.value = withTiming(index, {
-      duration: 210,
+      duration: motion.change,
       easing: Easing.out(Easing.cubic),
       reduceMotion: ReduceMotion.System,
     });
@@ -52,22 +56,25 @@ export function FloatingTabs({
       pointerEvents="box-none"
       style={{
         position: "absolute",
-        alignSelf: "center",
-        bottom,
-        width,
-        height,
-        padding,
-        borderRadius: height / 2,
-        borderWidth: 1,
-        borderColor: paint.border,
-        backgroundColor: paint.surface,
-        boxShadow: paint.shadow,
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: height + bottom,
+        paddingBottom: bottom,
+        alignItems: "center",
+        backgroundColor: colors.surface,
+        borderTopWidth: 1,
+        borderColor: colors.border,
       }}
     >
       <View
         role="tablist"
         pointerEvents="box-none"
-        style={{ flex: 1, flexDirection: "row" }}
+        style={{
+          width: width - 2 * (padding + 1),
+          flex: 1,
+          flexDirection: "row",
+        }}
       >
         <Animated.View
           testID="tab-indicator"
@@ -75,12 +82,12 @@ export function FloatingTabs({
           style={[
             {
               position: "absolute",
-              left: 0,
+              left: (slot - 28) / 2,
               top: 0,
-              bottom: 0,
-              width: slot,
-              borderRadius: height / 2,
-              backgroundColor: paint.pill,
+              height: 3,
+              width: 28,
+              borderRadius: 2,
+              backgroundColor: colors.accent,
             },
             slide,
           ]}
@@ -120,8 +127,8 @@ export function FloatingTabs({
                 minWidth: 0,
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 2,
-                borderRadius: height / 2,
+                gap: 4,
+                borderRadius: 8,
                 overflow: "hidden",
               }}
             >

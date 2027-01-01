@@ -1,3 +1,4 @@
+import { AppModal } from "@/components/Motion";
 import { PushDiagnosis } from "./PushDiagnosis";
 import { useRoutine } from "../routine/Store";
 import { useTogether } from "../together/Store";
@@ -12,7 +13,6 @@ import {
   AppState,
   FlatList,
   Linking,
-  Modal,
   Platform,
   Pressable,
   View,
@@ -466,7 +466,7 @@ function Center() {
   };
   const close = () => n.display(false);
   return (
-    <Modal visible onRequestClose={close}>
+    <AppModal visible onRequestClose={close}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
         <FlatList
           style={{ flex: 1 }}
@@ -482,10 +482,11 @@ function Center() {
           ListHeaderComponent={
             <View style={{ gap: 12 }}>
               <AppHeader
-                title="Notification"
+                title="알림함"
                 right={<AppIconButton icon="x" label="닫기" onPress={close} />}
               />
               <AppButton
+                tone="quiet"
                 label="전체 읽음 처리"
                 onPress={n.count ? () => void n.read() : undefined}
               />
@@ -516,7 +517,13 @@ function Center() {
                 accessibilityRole="button"
                 onPress={() => n.open(item)}
               >
-                <AppCard>
+                <View
+                  style={{
+                    paddingVertical: 12,
+                    borderBottomWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
                   <Row>
                     <Feather
                       size={20}
@@ -538,7 +545,7 @@ function Center() {
                       </Hint>
                     </View>
                   </Row>
-                </AppCard>
+                </View>
               </Pressable>
             </View>
           )}
@@ -558,7 +565,7 @@ function Center() {
           }
         />
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 function TimeField({
