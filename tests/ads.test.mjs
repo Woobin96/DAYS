@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import {
   adSettings,
   consentAllows,
@@ -26,11 +27,40 @@ const values = {
 };
 const positions = ["home", "dday", "my"];
 
+test("Preview Android manifest contains exactly the DAYS AdMob App ID", async (t) => {
+  const appId = "ca-app-pub-4361477337885002~8578373607";
+  assert.equal(values.app, appId);
+  const original = process.env;
+  t.after(() => {
+    process.env = original;
+  });
+  process.env = { ...original, ...env, EXPO_NO_DOTENV: "1" };
+  const require = createRequire(import.meta.url);
+  const { getConfig } = require("expo/config");
+  const { compileModsAsync } = require("expo/config-plugins");
+  const projectRoot = process.cwd();
+  const { exp } = getConfig(projectRoot, { isModdedConfig: true });
+  const config = await compileModsAsync(exp, {
+    projectRoot,
+    platforms: ["android"],
+    introspect: true,
+  });
+  const { manifest } = config._internal.modResults.android.manifest;
+  const ids = manifest.application[0]["meta-data"]
+    .filter(
+      ({ $ }) => $["android:name"] === "com.google.android.gms.ads.APPLICATION_ID",
+    )
+    .map(({ $ }) => $["android:value"]);
+  assert.deepEqual(ids, [appId]);
+});
+
 test("ADS-026 · Preview APK and release bundles have no production request path", () => {
   assert.equal(preview.android.buildType, "apk");
   assert.equal(env.EXPO_PUBLIC_ADMOB_TEST_MODE, "true");
   assert.equal(store.env.EXPO_PUBLIC_ADMOB_ENABLED, "false");
+  assert.equal(values.home, "ca-app-pub-4361477337885002/8195230220");
   assert.equal(values.home, values.dday);
+  assert.equal(values.my, "ca-app-pub-4361477337885002/1829754549");
   const testIds = { ADAPTIVE_BANNER: "test-banner", NATIVE: "test-native" };
   for (const testMode of [undefined, "true", "false", "0", "TRUE"]) {
     assert.equal(adSettings({ ...values, testMode }).testMode, true);

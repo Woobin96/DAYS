@@ -132,6 +132,24 @@ P는 해당 열의 검증 통과, F는 실패, N/A는 해당 없음, N/T는 미�
 - **N/T** · 실제 로그인·회원가입·계정 교체, HOME/Calendar/D-Day/To-Do/ROUTINE/TOGETHER 데이터 및 저장, Google Calendar, FRIENDS 출석·해금, 일반·Emoji·캐릭터 푸시, 기념일 알림, 위젯 런처, Intro, Global Toast, 피커, Developer Mode와 Floating Liquid GNB의 기기 회귀. 기존 단위 테스트는 통과했다. 운영 SQL, RLS, Edge Function, Google 연동과 알림·위젯 원본은 변경하지 않았다.
 - **N/A** · 이번 단계의 실제 과금·복원, 운영 광고 게재와 클릭, iOS 광고, 전면·보상형·앱 오픈 광고.
 
+### 2027-01-03 · 0.4.0(24) 시작 중단 조사 — NO-GO
+
+- 0.3.1(23) `1b7ea13`부터 광고 적용 `4922fb6`, 문서 포함 `15f5d2d`까지 비교했다. 사용자가 검은 화면 뒤 HOME 진입 전 종료를 보고했다. ADB 연결 0대로 크래시 로그를 확보하지 못했다. 원인 미확정으로 앱 코드, 빌드 설정, 서명과 버전은 유지했고 재빌드하지 않았다.
+- 다운로드한 `0.4.0.apk`의 SHA-256은 위 Preview APK와 일치했다. 최종 바이너리 Manifest에서 `com.woobin96.days`의 `com.google.android.gms.ads.APPLICATION_ID`는 `ca-app-pub-4361477337885002~8578373607` 한 건이다. 두 APK 모두 DEX에 누락된 Manifest 공급자 클래스와 중복 클래스가 0개다. 24에서 MobileAdsInitProvider가 추가됐고 FirebaseInitProvider와 FCM 서비스는 유지됐다.
+- Expo 58.1.5, RN 0.88.2, react-native-google-mobile-ads 17.6.1의 Android 자동 연결 결과에 ReactNativeGoogleMobileAdsPackage가 있다. APK의 libappmodules.so에서 RNGoogleMobileAdsSpec과 모듈 이름을 확인했다. 실제 기기의 모듈 등록과 초기화 성공 여부는 N/T다.
+- **P** · `npm run typecheck`, `npm test` 188/188, `git diff --check`. 빌드 전 `npm test`에서 Preview 환경의 App ID, 배너·네이티브 단위 ID와 Expo 플러그인이 생성한 Android Manifest의 단일 App ID를 검사한다. EAS 빌드 자체에 차단 절차를 추가하지 않았다.
+
+| TC | Android | 근거와 별도 모의 검증 |
+|---|---|---|
+| CR-001 | F | 사용자 보고 기준 시작 중단. 직접 재현 N/T, 프로세스 상태 미확인 |
+| CR-002~006 | N/T | 웜 스타트, 업데이트 설치, 로그인·로그아웃, 오프라인 실행 |
+| CR-007 | N/T | 모의 P · React DOM에서 모듈 누락 및 SDK 초기화 실패 시 Provider 자식 유지, 광고 슬롯 0건 |
+| CR-008 | N/T | 모의 P · UMP 갱신 실패 시 SDK 초기화와 광고 슬롯 0건 |
+| CR-009~011 | N/T | HOME·D-Day 배너, MY 네이티브 광고 실표시. 테스트 모드와 데모 ID만 정적 확인 |
+| CR-012~014 | N/T | 푸시 수신, 기존 데이터 유지, 주요 기능 실기기 회귀 |
+
+다음 증거는 재현 시각과 `com.woobin96.days`의 예외 블록이다. Android 버그 신고 또는 `adb logcat -b crash -d`에서 FATAL EXCEPTION, Process, Caused by와 관련 스택을 확인한다. 전체 보고서, 계정 정보, 토큰은 공유하거나 커밋하지 않는다.
+
 ### 기기 검증 순서
 
 1. 기존 설치본의 패키지·인증서와 버전 코드를 확인한다. 일치하고 더 높은 코드인 경우에만 덮어 설치한다. 앱 삭제나 데이터 초기화는 하지 않는다.
