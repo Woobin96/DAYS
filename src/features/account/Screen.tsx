@@ -13,6 +13,8 @@ import Feather from "@expo/vector-icons/Feather";
 import { useDaysToast } from "@/components/DaysToast";
 import { version } from "../developer/build";
 import { useDeveloper } from "../developer/Mode";
+import { useAds } from "../ads/Provider";
+import { MyNative } from "../ads/Native";
 import {
   AppScreen,
   AppHeader,
@@ -197,6 +199,9 @@ function Details({
   );
 }
 export default function Account() {
+  const ads = useAds();
+  const optionsRequired =
+    ads.info?.privacyOptionsRequirementStatus === "REQUIRED";
   const developer = useDeveloper();
   const google = useGoogle();
   const { gc, friends } = useLocalSearchParams<{
@@ -383,6 +388,18 @@ export default function Account() {
         aside={
           <>
             <Group title="개인정보와 보안">
+              {ads.enabled && (optionsRequired || ads.consent === "failed") && (
+                <Item
+                  icon="sliders"
+                  label="광고 개인정보 선택"
+                  value={ads.consent === "failed" ? "다시 시도" : undefined}
+                  onPress={
+                    ads.available && ads.consent !== "checking"
+                      ? () => void ads.refresh(optionsRequired)
+                      : undefined
+                  }
+                />
+              )}
               <Item
                 icon="database"
                 label="내 데이터 관리"
@@ -473,6 +490,7 @@ export default function Account() {
           {brand.slogan}
         </AppText>
       </View>
+      {!panel && <MyNative />}
       {panel === "logout" ? (
         <Logout close={close} />
       ) : panel ? (

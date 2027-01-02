@@ -1,5 +1,10 @@
 import { DaysToastHost } from "./DaysToast";
-import { useEffect, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { Modal, type ModalProps, type ViewProps } from "react-native";
 import Animated, {
   FadeInDown,
@@ -13,7 +18,32 @@ import Animated, {
 } from "react-native-reanimated";
 import { motion } from "@/theme/tokens";
 
+// A native modal does not blur its parent route. Track nested sheets as well.
+let visibleModals = 0;
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+export function useModalVisible() {
+  return useSyncExternalStore(
+    subscribe,
+    () => visibleModals > 0,
+    () => false,
+  );
+}
 export function AppModal({ animationType = "slide", ...props }: ModalProps) {
+  useLayoutEffect(() => {
+    if (props.visible === false) return;
+    visibleModals++;
+    listeners.forEach((notify) => notify());
+    return () => {
+      visibleModals--;
+      listeners.forEach((notify) => notify());
+    };
+  }, [props.visible]);
   const reduced = useReducedMotion();
   return (
     <Modal {...props} animationType={reduced ? "none" : animationType}>

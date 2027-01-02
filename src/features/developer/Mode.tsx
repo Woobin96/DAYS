@@ -23,6 +23,8 @@ import { Group, Item, Hint } from "../account/Parts";
 import { DeveloperPushTools } from "../notifications/Host";
 import { version, build } from "./build";
 import { logoSequence } from "./taps";
+import { Diagnostics } from "../ads/Diagnostics";
+import { useAds } from "../ads/Provider";
 
 const flag = "developerMode";
 const Mode = createContext<{
@@ -35,6 +37,7 @@ export const useDeveloper = () => useContext(Mode)!;
 export function DeveloperProvider({ children }: PropsWithChildren) {
   // Session drafts survive an account revalidation but are discarded on sign-out.
   const { drafts } = useSession();
+  const { simulate } = useAds();
   const [enabled, enable] = useState(() => drafts.get(flag) === true);
   const [visible, show] = useState(false);
   const toast = useDaysToast();
@@ -47,6 +50,7 @@ export function DeveloperProvider({ children }: PropsWithChildren) {
   }
   function exit() {
     if (!drafts.delete(flag)) return;
+    simulate(false);
     enable(false);
     show(false);
     toast.success("개발자 모드가 종료되었습니다.");
@@ -73,6 +77,7 @@ export function DeveloperProvider({ children }: PropsWithChildren) {
             <Group title="푸시 알림">
               <DeveloperPushTools />
             </Group>
+            <Diagnostics />
             <Group title="앱 환경">
               <Item
                 icon="smartphone"

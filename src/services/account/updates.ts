@@ -1,5 +1,13 @@
 export const updates = [
   {
+    version: "0.4.0",
+    title: "Android 광고 테스트",
+    notes: [
+      "테스트 빌드의 홈, D-Day, MY에 광고를 추가했어요.",
+      "광고 개인정보 선택이 필요한 경우 MY에서 다시 설정할 수 있어요.",
+    ],
+  },
+  {
     version: "0.3.1",
     title: "한눈에 보는 오늘",
     notes: [

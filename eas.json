@@ -1,11 +1,24 @@
 {
   "build": {
     "store": {
+      "env": {
+        "EXPO_PUBLIC_ADMOB_ENABLED": "false",
+        "EXPO_PUBLIC_ADMOB_TEST_MODE": "true",
+        "EXPO_PUBLIC_ADMOB_ANDROID_APP_ID": "ca-app-pub-4361477337885002~8578373607"
+      },
       "distribution": "store",
       "environment": "production",
       "android": { "buildType": "app-bundle" }
     },
     "preview": {
+      "env": {
+        "EXPO_PUBLIC_ADMOB_ANDROID_APP_ID": "ca-app-pub-4361477337885002~8578373607",
+        "EXPO_PUBLIC_ADMOB_HOME_BANNER_ID": "ca-app-pub-4361477337885002/8195230220",
+        "EXPO_PUBLIC_ADMOB_DDAY_BANNER_ID": "ca-app-pub-4361477337885002/8195230220",
+        "EXPO_PUBLIC_ADMOB_MY_NATIVE_ID": "ca-app-pub-4361477337885002/1829754549",
+        "EXPO_PUBLIC_ADMOB_ENABLED": "true",
+        "EXPO_PUBLIC_ADMOB_TEST_MODE": "true"
+      },
       "distribution": "internal",
       "environment": "preview",
       "android": {

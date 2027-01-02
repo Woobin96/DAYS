@@ -38,6 +38,8 @@ import { FirstDay } from "./Featured";
 import { useGoogle } from "../google/Store";
 import { messages } from "@/services/google/model";
 import { useDays } from "./Store";
+import { useBanner } from "../ads/Banner";
+import { dayRows, showDayBanner } from "../ads/policy";
 
 function SortRow({
   card,
@@ -163,7 +165,7 @@ export default function Dday() {
   const [editing, arrange] = useState(false);
   const [error, fail] = useState(false);
   const lock = useRef(false);
-  const top = useRef<FlatList<CardData>>(null);
+  const top = useRef<FlatList<CardData[] | "banner">>(null);
   const page = usePage();
   const cols =
     !editing && layout === "grid" && width / fontScale >= 350 ? 2 : 1;
@@ -177,6 +179,12 @@ export default function Dday() {
     () =>
       showHero && hero ? data.filter((c) => c.item.id !== hero.item.id) : data,
     [data, showHero, hero],
+  );
+  const banner = useBanner("dday", showDayBanner(rows.length, editing, drag));
+  const withAd = !!banner;
+  const displayRows = useMemo(
+    () => dayRows(rows, cols, withAd),
+    [rows, cols, withAd],
   );
   async function move(from: number, to: number) {
     if (lock.current) return;
@@ -430,9 +438,7 @@ export default function Dday() {
         <FlatList
           ref={top}
           style={{ flex: 1 }}
-          key={cols}
-          numColumns={cols}
-          data={rows}
+          data={displayRows}
           scrollEnabled={!drag}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}
@@ -441,27 +447,42 @@ export default function Dday() {
             paddingTop: 0,
             paddingBottom: inset + 24,
           }}
-          keyExtractor={(c) => c.item.id}
-          renderItem={({ item, index }) =>
-            editing ? (
+          keyExtractor={(row) => (row === "banner" ? "banner" : row[0].item.id)}
+          renderItem={({ item: row, index }) =>
+            row === "banner" ? (
+              banner
+            ) : editing ? (
               <SortRow
-                card={item}
+                card={row[0]}
                 index={index}
                 move={move}
                 hold={hold}
-                up={data[index - 1]?.item.is_pinned === item.item.is_pinned}
-                down={data[index + 1]?.item.is_pinned === item.item.is_pinned}
+                up={data[index - 1]?.item.is_pinned === row[0].item.is_pinned}
+                down={data[index + 1]?.item.is_pinned === row[0].item.is_pinned}
               />
             ) : (
               <View
                 style={{
-                  width: cols === 2 ? "50%" : "100%",
+                  flexDirection: "row",
                   paddingBottom: layout === "list" ? 0 : 16,
-                  paddingLeft: cols === 2 && index % 2 ? 8 : 0,
-                  paddingRight: cols === 2 && !(index % 2) ? 8 : 0,
                 }}
               >
-                <DayCard card={item} layout={layout} />
+                {row.map((card, column) => (
+                  <View
+                    key={card.item.id}
+                    style={{
+                      width:
+                        cols === 2 && !(withAd && index === 1) ? "50%" : "100%",
+                      paddingLeft: column ? 8 : 0,
+                      paddingRight:
+                        cols === 2 && !column && !(withAd && index === 1)
+                          ? 8
+                          : 0,
+                    }}
+                  >
+                    <DayCard card={card} layout={layout} />
+                  </View>
+                ))}
               </View>
             )
           }

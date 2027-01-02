@@ -1,5 +1,6 @@
 import { DaysToastProvider, DaysToastHost } from "@/components/DaysToast";
 import { DeveloperProvider } from "@/features/developer/Mode";
+import { AdProvider } from "@/features/ads/Provider";
 import { useSession } from "@/features/auth/Session";
 import { RoutineProvider } from "@/features/routine/Store";
 import { RewardHost } from "@/features/friends/Secrets";
@@ -34,7 +35,9 @@ export default function Navigation() {
           <SettingsProvider>
             <FriendsProvider>
               <Onboarding>
-                <TabBar />
+                <AdProvider>
+                  <TabBar />
+                </AdProvider>
               </Onboarding>
             </FriendsProvider>
           </SettingsProvider>

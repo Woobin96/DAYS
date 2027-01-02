@@ -1,4 +1,5 @@
 import "react-native-reanimated";
+import { IntroFinished } from "@/features/ads/Provider";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform, View } from "react-native";
 import { useNavigationContainerRef, usePathname } from "expo-router";
@@ -133,7 +134,9 @@ export default function Root() {
         importantForAccessibility={visible ? "no-hide-descendants" : "auto"}>
         <ThemeProvider>
           <SessionProvider onStartupError={visible ? failed : undefined}>
-            <Gate report={visible ? report : undefined} />
+            <IntroFinished.Provider value={!visible}>
+              <Gate report={visible ? report : undefined} />
+            </IntroFinished.Provider>
           </SessionProvider>
         </ThemeProvider>
       </View>

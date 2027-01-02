@@ -1,4 +1,5 @@
 import { TodaySummary } from "./Summary";
+import { useBanner } from "../ads/Banner";
 import { nextSchedule, summaryValues } from "./presentation";
 import { useRoutine } from "../routine/Store";
 import { Columns, usePage } from "@/components/Layout";
@@ -36,6 +37,7 @@ export default function Today() {
   return <Dashboard key={state.account?.id ?? "preview"} />;
 }
 function Dashboard() {
+  const banner = useBanner("home");
   const { wide } = usePage();
   const routine = useRoutine();
   const { colors } = useTheme();
@@ -304,6 +306,7 @@ function Dashboard() {
           )}
         </SectionData>
       </View>
+      {banner}
     </AppScreen>
   );
 }
