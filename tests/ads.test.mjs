@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import withAndroidAds from "../plugins/withAndroidAds.js";
 import {
   adSettings,
   consentAllows,
@@ -26,6 +30,24 @@ const values = {
   enabled: env.EXPO_PUBLIC_ADMOB_ENABLED,
 };
 const positions = ["home", "dday", "my"];
+
+test("Android prebuild keeps the Room constructor once across regenerations", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "days-ads-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, "app"));
+  const file = join(root, "app/proguard-rules.pro");
+  await writeFile(file, "# existing rules");
+  const { dangerous } = withAndroidAds(
+    { _internal: { projectRoot: process.cwd() } },
+    { androidAppId: values.app },
+  ).mods.android;
+  for (let i = 0; i < 2; i++)
+    await dangerous({ modRequest: { platformProjectRoot: root } });
+  assert.equal(
+    await readFile(file, "utf8"),
+    "# existing rules\n-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }\n",
+  );
+});
 
 test("Preview Android manifest contains exactly the DAYS AdMob App ID", async (t) => {
   const appId = "ca-app-pub-4361477337885002~8578373607";
