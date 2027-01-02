@@ -77,3 +77,12 @@ P 17, F 0, N/T 26, N/A 0. DDAY-001~045 등 기존 전체 수동 회귀와 Google
 ## 반영 및 복구
 
 승인된 배포 순서는 202701010001_friends_push.sql, 20270102020834_smart_notifications.sql, notifications와 공유 모듈, 두 플랫폼 preview다. 이미 적용한 파일은 재실행하지 않는다. Cron과 Firebase 인증은 그대로 둔다. 장애 시 이미지 호스트를 빈 값으로 설정할 수 있다. 전체 복구에는 이전 notifications v8과 기존 days_together_sources 및 days_notice_sources 정의, 신규 기본 시각 09시 복원이 필요하다. 사용자 설정·작업·이력은 삭제하지 않는다.
+
+## 운영 반영 결과 · 2027-01-02 KST
+
+[구현 커밋과 변경 파일 29개](https://github.com/Woobin96/DAYS/commit/d96c299f8ccea6caa820641c0c07ba056947af2d) 기준이다. 별도 승인 후 두 마이그레이션을 순차 적용했다. 원격 이력은 friends_push 20270102022715, smart_notifications 20270102022716으로 기록됐다. 저장소 파일명과 적용 시각이 다르므로 재적용하지 않는다. 기존 09시 설정 수는 그대로였고 두 계정 모두 권한 검사 후 선택 캐릭터가 조회됐다. 새 조회 RPC의 실행 권한은 service_role만 허용하고 anon과 authenticated는 거부함을 확인했다. 배포 전후 Supabase 경고 등급 이상 이슈 집계는 동일했다.
+
+- 11시 27분 37초 notifications v9 ACTIVE. 운영 소스를 다시 받아 커밋의 함수·설정 9개와 대조했다. 기존 Cron 1개와 함수 내부 인증, Firebase 설정을 유지했다. 11시 28분부터 11시 41분까지 v9 호출 14회가 모두 HTTP 200, errors 0이었다. 이 구간 신규 실발송 작업은 0건이다. 사용자 계정으로 시험 발송을 대신 실행하지 않았다.
+- [Android EAS preview](https://expo.dev/accounts/qwesadasd/projects/days/builds/582b4166-f72c-489e-a87a-b3f19f35c734) 완료. com.woobin96.days 0.3.0 (22), minSdk 24, targetSdk 36, APK 106,815,646바이트, SHA-256 `8d02f3d5a6791e001c929b9425cd8033b39d46531d4069dab6bb5c7fa414b252`. APK v2 서명, 16KB 정렬, POST_NOTIFICATIONS, 기본 알림 아이콘 메타데이터와 FCM 서비스, 번들 포함을 확인했다. 이 PC의 0.2.10 (21) APK와 서명 인증서 및 Firebase 리소스 5개가 일치했다. 실제 설치 기기의 서명은 미확인이다.
+- iOS preview는 EAS 계정에서 Apple 팀과 내부 배포용 서명 자격 증명을 찾지 못해 제출 전에 중단됐다. Apple Developer 팀, 시험 기기 등록, 배포 인증서와 DAYS·DaysFriendsService 각각의 프로비저닝이 필요하다. 암호화 수출 규정 관련 대화형 질문은 임의로 답하지 않았다. iOS 네이티브 빌드와 APNs 수신은 N/T다.
+- 실기기 확인 시 HOME 좌측 DAYS 로고를 1.5초 이내 간격으로 10회 눌러 진단을 연다. 허용된 본인 시험 기기에서 6종을 1분 간격으로 보내고 번호와 수신 화면을 대조한다. 두 계정 기념일, 해제, 잠금, 축소·확장, 앱 종료, 링크 이동과 실제 음향·진동도 각각 확인한다. 계정과 본문을 가린 증거만 남긴다.
