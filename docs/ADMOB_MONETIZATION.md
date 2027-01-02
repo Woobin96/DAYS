@@ -132,7 +132,33 @@ P는 해당 열의 검증 통과, F는 실패, N/A는 해당 없음, N/T는 미�
 - **N/T** · 실제 로그인·회원가입·계정 교체, HOME/Calendar/D-Day/To-Do/ROUTINE/TOGETHER 데이터 및 저장, Google Calendar, FRIENDS 출석·해금, 일반·Emoji·캐릭터 푸시, 기념일 알림, 위젯 런처, Intro, Global Toast, 피커, Developer Mode와 Floating Liquid GNB의 기기 회귀. 기존 단위 테스트는 통과했다. 운영 SQL, RLS, Edge Function, Google 연동과 알림·위젯 원본은 변경하지 않았다.
 - **N/A** · 이번 단계의 실제 과금·복원, 운영 광고 게재와 클릭, iOS 광고, 전면·보상형·앱 오픈 광고.
 
-### 2027-01-03 · 0.4.0(24) 시작 중단 조사 — NO-GO
+### 2027-01-03 · 0.4.0(25) 시작 중단 수정 — 실기기 시작 P, 광고 출시 NO-GO
+
+- Android API 37 arm64 기기에서 24번 설치본의 DAYS 크래시 16건 모두 `Unable to get provider androidx.startup.InitializationProvider` → `androidx.work.WorkManagerInitializer` → `Failed to create an instance of androidx.work.impl.WorkDatabase`였다. 설치본과 보관한 24번 APK의 전체 해시는 다르지만 두 DEX, Manifest, 서명 인증서는 일치했다.
+- 23번에는 없던 WorkManager 2.7.0과 Room 2.2.5가 24번에 포함됐다. R8 처리 후 DEX에 `WorkDatabase_Impl` 클래스만 남고 Room이 리플렉션으로 호출할 기본 생성자가 없어 JS 실행 전에 종료됐다. `plugins/withAndroidAds.js`에서 해당 클래스와 인자 없는 생성자를 보존한다. 25번 DEX에서 public 생성자를 확인했다.
+- [수정 610937d](https://github.com/Woobin96/DAYS/commit/610937d320811b2dcf5fa2dd208cf616cfdcded3) · [EAS Preview 1회 완료](https://expo.dev/accounts/qwesadasd/projects/days/builds/f5d29eeb-a275-4650-ba03-fe4fc449d6ab) · `dist/DAYS-0.4.0-preview-25.apk` · SHA-256 `6e4c2d93846302a6612b53eeea3f82774f42bbebf3b53ac490852ee27f099f39`.
+- **P** · 별도 Android prebuild, 규칙 중복 방지, typecheck, 자동화 189/189, diff 검사. 실제 APK의 ZIP CRC, 16KB 정렬, 동일 서명 인증서, 패키지, App ID `ca-app-pub-4361477337885002~8578373607`, FCM 메타데이터, 위젯 수신기 8개, 데모 단위 두 개 확인. 기존 SDK와 R8, 테스트 모드, UMP 차단 정책 유지.
+
+| TC | 결과 | 실기기 검증 범위 |
+|---|---|---|
+| CR-001 | P | COLD 두 번, 로그인된 HOME 표시. 검사 중 신규 DAYS 크래시 0건 |
+| CR-002 | P | WARM 및 HOT 복귀, HOME 표시 |
+| CR-003 | P | 기존 24 위에 25를 adb install -r로 업데이트. 최초 설치 시각과 앱 UID 유지 |
+| CR-004 | P | 기존 로그인 세션 유지 |
+| CR-005 | N/T | 기존 세션 보호를 위해 로그아웃하지 않음 |
+| CR-006 | N/T | 사용자 지정 온라인 검사만 진행 |
+| CR-007 | N/T | UMP에서 차단되어 SDK 초기화까지 도달하지 않음. 모의 실패 처리 P |
+| CR-008 | P | UMP 오류 시 SDK idle, 요청 불가, 최근 로드 없음. 앱 사용 가능 |
+| CR-009 | F | HOME 하단 테스트 배너 미표시. UMP 차단 |
+| CR-010 | N/T | 대표 제외 3장 미만으로 배너 대상이 아님. 테스트용 데이터 추가 안 함 |
+| CR-011 | F | MY 하단 테스트 네이티브 광고 미표시. UMP 차단 |
+| CR-012 | N/T | 실제 푸시 발송·수신 미검증 |
+| CR-013 | P | 기존 로그인, 루틴, 디데이, 일정 표시 표본 확인. 삭제·초기화 없음 |
+| CR-014 | N/T | GNB 다섯 탭 이동, Developer Mode 진입·종료와 HOME 복귀 P. 전체 기능·위젯·동기화 회귀는 미실행 |
+
+두 콜드 스타트 모두 UMP가 `Publisher misconfiguration ... no form(s) configured for the input app ID`를 반환했다. Developer Mode 오류는 `consent-update-failed`였다. AdMob에서 해당 Android 앱의 개인정보 보호 메시지 설정과 게시 상태를 확인한 뒤 요청 허용 상태에서 데모 광고 세 위치를 재검증해야 한다. 동의 차단을 우회하거나 운영 설정을 변경하지 않았다.
+
+### 2027-01-03 · 0.4.0(24) 초기 조사 기록 — 기기 연결 전
 
 - 0.3.1(23) `1b7ea13`부터 광고 적용 `4922fb6`, 문서 포함 `15f5d2d`까지 비교했다. 사용자가 검은 화면 뒤 HOME 진입 전 종료를 보고했다. ADB 연결 0대로 크래시 로그를 확보하지 못했다. 원인 미확정으로 앱 코드, 빌드 설정, 서명과 버전은 유지했고 재빌드하지 않았다.
 - 다운로드한 `0.4.0.apk`의 SHA-256은 위 Preview APK와 일치했다. 최종 바이너리 Manifest에서 `com.woobin96.days`의 `com.google.android.gms.ads.APPLICATION_ID`는 `ca-app-pub-4361477337885002~8578373607` 한 건이다. 두 APK 모두 DEX에 누락된 Manifest 공급자 클래스와 중복 클래스가 0개다. 24에서 MobileAdsInitProvider가 추가됐고 FirebaseInitProvider와 FCM 서비스는 유지됐다.
