@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import * as push from "../supabase/functions/_shared/push.ts";
 import * as plan from "../supabase/functions/_shared/plan.ts";
 import * as policy from "../src/services/notifications/policy.ts";
 
@@ -111,6 +112,7 @@ function setup() {
     "@/storage/session": { storage },
     "../auth/client": { supabase: () => db },
     "../../../supabase/functions/_shared/plan": plan,
+    "../../../supabase/functions/_shared/push": push,
     "./policy": policy,
   };
   function load(name) {
@@ -217,6 +219,12 @@ test("repair bypasses cache, receipt refresh never resends or implies tray deliv
     },
   ];
   assert.match((await run("check")).os, /알림창/);
+  for (const variant of push.variants) {
+    state.shown = [
+      { request: { content: push.testMessage(variant, "test-123456") } },
+    ];
+    assert.match((await run("check")).os, /알림창/);
+  }
   state.open({ notification });
   state.receive(notification);
   assert.match((await run("check")).os, /눌러/);
@@ -260,17 +268,24 @@ test("switch during native scheduling removes only the late request", async () =
   };
   os.cancelScheduledNotificationAsync = async (id) => cancelled.push(id);
   const scheduled_at = new Date(Date.now() + 60000).toISOString();
-  await device.reconcile("me", prefs, [
-    { scheduled_at, source: "routine:1" },
-    { scheduled_at, source: "event" },
-  ], 0);
+  await device.reconcile(
+    "me",
+    prefs,
+    [
+      { scheduled_at, source: "routine:1" },
+      { scheduled_at, source: "event" },
+    ],
+    0,
+  );
   assert.deepEqual(cancelled, ["late"]);
 });
 
 test("sign-out and same-user login invalidate a pending token lookup", async () => {
   const { device, os, state, prefs } = setup();
   let cancellations = 0;
-  os.cancelAllScheduledNotificationsAsync = async () => { cancellations++; };
+  os.cancelAllScheduledNotificationsAsync = async () => {
+    cancellations++;
+  };
   const issue = os.getExpoPushTokenAsync;
   os.getExpoPushTokenAsync = async (args) => {
     device.activate("");
@@ -299,7 +314,7 @@ test("TC_PUSH_013: stale device, expired receipt and failed send cannot imply de
   assert.equal(state.saved.has("days.probe.me"), false);
   state.channel = "days-111";
   assert.ok((await run("test")).error);
-  assert.equal(state.called.filter(p => p.endsWith("/test")).length, 1);
+  assert.equal(state.called.filter((p) => p.endsWith("/test")).length, 1);
   state.channel = "days-011";
   state.sendError = "InvalidCredentials";
   const failed = await run("test");
@@ -315,5 +330,5 @@ test("TC_PUSH_013: stale device, expired receipt and failed send cannot imply de
   const updated = await run("receipt");
   assert.match(updated.receipt, /접수 완료/);
   assert.match(updated.os, /미수신 확정 불가/);
-  assert.equal(state.called.filter(p => p.endsWith("/test")).length, 3);
+  assert.equal(state.called.filter((p) => p.endsWith("/test")).length, 3);
 });

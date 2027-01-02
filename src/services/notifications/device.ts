@@ -1,3 +1,7 @@
+import {
+  variants,
+  testMessage,
+} from "../../../supabase/functions/_shared/push";
 import { storage } from "@/storage/session";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { shouldAsk, delivery } from "./policy";
@@ -226,8 +230,7 @@ async function inspect(p: Preferences, ask: boolean) {
   return status.canAskAgain ? status.status : "denied";
 }
 let evidence:
-  | { uid: string; id: string; stage: "received" | "opened" }
-  | undefined;
+  { uid: string; id: string; stage: "received" | "opened" } | undefined;
 export async function observeTest(uid: string, id: string) {
   assertActive(uid);
   if (
@@ -249,7 +252,10 @@ export async function observeTest(uid: string, id: string) {
         data?.user_id
           ? data.user_id === uid && data.test === "remote" && data.probe === id
           : // FCM can construct the tray entry without Expo's marshalled request.
-            title === "DAYS" && body === "서버 푸시 테스트 · " + id.slice(0, 8),
+            variants.some((variant) => {
+              const sample = testMessage(variant, id);
+              return title === sample.title && body === sample.body;
+            }),
     )
   )
     return "shown";

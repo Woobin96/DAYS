@@ -780,7 +780,8 @@ export function NoticeSettings() {
       </View>
       <TimeField label="기본 알림 시간" value={defaultTime} update={c} />
       <Hint>
-        개별 설정이 없는 종일 일정·디데이·날짜만 있는 할 일에 적용합니다.
+        D-Day와 기념일은 이 시간에 알려드려요. 개별 설정이 없는 종일 일정과
+        날짜만 있는 할 일에도 적용해요.
       </Hint>
       <Hint>시간대 · {p.zone} · 방해 금지 시간에는 알림을 건너뜁니다.</Hint>
       <AppButton

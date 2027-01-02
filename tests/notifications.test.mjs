@@ -55,18 +55,22 @@ test("task completion, restore, importance and recurrence", () => {
   assert.match(at(r)[0].detail, /중요/);
   assert.equal(at(r, p, "2026-12-16", 30).length, 2);
 });
-test("anniversary leap policy, custom date and D-1", () => {
+test("생일 윤일 정책과 MY 시간 우선, 과거 개별 D-1·지정일 무시", () => {
   const r = {
     ...row,
     kind: "dday",
     annual: true,
     offsets: [0, 1440],
     custom_day: "2026-02-27",
-    item: { target_date: "2024-02-29", leap_day_policy: "mar01" },
+    item: {
+      category: "생일",
+      target_date: "2024-02-29",
+      leap_day_policy: "mar01",
+    },
   };
   assert.deepEqual(
     at(r, p, "2026-02-26").map((x) => x.scheduled_at.slice(0, 16)),
-    ["2026-02-27T00:00", "2026-02-28T00:00", "2026-03-01T00:00"],
+    ["2026-02-28T21:00"],
   );
 });
 test("Google all-day, cancellation, quiet hours and channels", () => {
@@ -138,7 +142,7 @@ test("반복 알림을 꺼도 단일 일정은 유지하고 모든 반복 유형
       ...row,
       kind: "dday",
       annual: true,
-      item: { target_date: "2026-12-17" },
+      item: { category: "생일", target_date: "2025-12-17" },
       offsets: [0],
     },
   ]) {

@@ -1,3 +1,4 @@
+import { isAnniversary } from "../../../supabase/functions/_shared/anniversary";
 import { shiftDay, validDay } from "@/utils/dates";
 import { useCalendar } from "../calendar/Store";
 import { PickerField } from "@/components/PickerField";
@@ -157,7 +158,7 @@ export function Editor({
           value={category}
           select={(c) => {
             manualCategory(c === "사용자 지정");
-            const anniversary = c === "연애" || c === "결혼기념일";
+            const anniversary = isAnniversary(c);
             patch({
               category: c === "사용자 지정" ? "" : c,
               ...(!d.revision && d.background_color === swatches[0]
@@ -230,7 +231,9 @@ export function Editor({
           <PickerField
             zone={zone}
             clearable
-            max={validDay(d.target_date) ? shiftDay(d.target_date, -1) : undefined}
+            max={
+              validDay(d.target_date) ? shiftDay(d.target_date, -1) : undefined
+            }
             label="진행률 시작일 (선택)"
             value={d.start_date ?? ""}
             update={(v) => patch({ start_date: v || null })}

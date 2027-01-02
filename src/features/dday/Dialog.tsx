@@ -1,6 +1,5 @@
 import { useDaysToast } from "@/components/DaysToast";
 import { AppModal } from "@/components/Motion";
-import { useRule } from "../notifications/RuleEditor";
 import { useDayDraft } from "./draft";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
@@ -93,7 +92,6 @@ export function DayDialog({ original }: { original: DayItem }) {
   const { current, drafts } = useDayDraft();
   const prior = current?.original === original ? current : undefined;
   const [draft, set] = useState(prior?.draft ?? original);
-  const reminder = useRule("dday", draft.id);
   const { state: google } = useGoogle();
   const link = google.dayLinks?.find((l) => l.dday_id === draft.id);
   const destination = dayTarget(google, link);
@@ -183,10 +181,6 @@ export function DayDialog({ original }: { original: DayItem }) {
     if (lock.current || busy) return;
     const d = { ...value, ...action };
     const problem = validate(d);
-    if (!deleting && reminder.error) {
-      fail(reminder.error);
-      return;
-    }
     if (!deleting && problem) {
       fail(problem);
       return;
@@ -203,14 +197,13 @@ export function DayDialog({ original }: { original: DayItem }) {
           copy && d.background_image_path ? d.background_image_path : undefined,
           !edit,
         );
-      if (deleting || (await reminder.save(d.id)))
-        toast.success(
-          deleting
-            ? "D-Day가 삭제되었습니다."
-            : d.revision
-              ? "D-Day가 수정되었습니다."
-              : "D-Day가 등록되었습니다.",
-        );
+      toast.success(
+        deleting
+          ? "D-Day가 삭제되었습니다."
+          : d.revision
+            ? "D-Day가 수정되었습니다."
+            : "D-Day가 등록되었습니다.",
+      );
       if (!deleting && !original.revision) react("DDAY", d.id);
     } catch (e) {
       toast.error(
@@ -353,7 +346,6 @@ export function DayDialog({ original }: { original: DayItem }) {
                   more={more}
                   expand={expand}
                 />
-                {reminder.ui}
                 {status}
                 <AppButton
                   tone="accent"

@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { anniversaries } from "./anniversary.ts";
 import { occurs } from "./occurs.ts";
 export const defaults = {
   enabled: true,
@@ -13,7 +14,7 @@ export const defaults = {
   repeating: true,
   timed_minutes: 10,
   google: true,
-  default_clock: "09:00",
+  default_clock: "06:00",
   quiet: false,
   starts: "22:00",
   ends: "07:00",
@@ -91,10 +92,7 @@ export function plan(
       !m ||
       (kind === "google" && p.google === false) ||
       !p[kind === "google" ? "calendar" : kind] ||
-      (p.repeating === false &&
-        (m.recurrence_rule ||
-          m.recurringEventId ||
-          (kind === "dday" && (m.annual || r.annual)))) ||
+      (p.repeating === false && (m.recurrence_rule || m.recurringEventId)) ||
       m.cancelled ||
       m.status === "cancelled" ||
       m.completed_at
@@ -108,7 +106,13 @@ export function plan(
       google: "Google Calendar",
       task: "Task",
     }[kind];
-    function emit(ms: number, day: string, item = m, start?: number) {
+    function emit(
+      ms: number,
+      day: string,
+      item = m,
+      start?: number,
+      milestone?: string,
+    ) {
       if (
         !Number.isFinite(ms) ||
         ms < from ||
@@ -139,22 +143,50 @@ export function plan(
               .join(""),
         detail: p.hide_content
           ? "알림이 있습니다."
-          : m.together
-            ? m.together
-            : kind === "calendar" || kind === "google"
-              ? eventBody(start, day, p.zone, dispatchAt ?? ms)
-              : [
-                  label,
-                  ["urgent", "high"].includes(item.priority) ? "중요" : "",
-                  day,
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
+          : milestone
+            ? milestone
+            : m.together
+              ? m.together
+              : kind === "calendar" || kind === "google"
+                ? eventBody(start, day, p.zone, dispatchAt ?? ms)
+                : [
+                    label,
+                    ["urgent", "high"].includes(item.priority) ? "중요" : "",
+                    day,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
       });
     }
     if (calendar_id?.startsWith("our:") && m.instant) {
       const instant = Date.parse(m.instant);
       emit(instant, zoned(instant, p.zone).toPlainDate().toString());
+      continue;
+    }
+    if (kind === "dday") {
+      // Missing rules inherit [0] from days_notice_sources. Preserve explicit OFF.
+      if (!r.offsets.length && !r.custom_day) continue;
+      const first = zoned(from, p.zone).toPlainDate().toString();
+      const end = zoned(to, p.zone).toPlainDate().add({ days: 1 }).toString();
+      for (const [day, label] of anniversaries(
+        m,
+        first,
+        end,
+        p.repeating !== false,
+      )) {
+        if (
+          dispatchAt !== undefined &&
+          day < zoned(dispatchAt, p.zone).toPlainDate().toString()
+        )
+          continue;
+        emit(
+          wall(day, p.default_clock || defaults.default_clock, p.zone),
+          day,
+          m,
+          undefined,
+          label,
+        );
+      }
       continue;
     }
     if (r.custom_day)
@@ -170,28 +202,6 @@ export function plan(
         last = zoned(to + delta, zone)
           .toPlainDate()
           .add({ days: 1 });
-      if (kind === "dday") {
-        const anchor = date(m.target_date);
-        for (let year = first.year; year <= last.year; year++) {
-          if (
-            year < anchor.year ||
-            (!(r.annual || m.annual) && year !== anchor.year)
-          )
-            continue;
-          let target = anchor.with({ year });
-          if (target.day !== anchor.day && m.leap_day_policy === "mar01")
-            target = target.add({ days: 1 });
-          emit(
-            wall(
-              target.subtract({ days: offset / 1440 }).toString(),
-              r.clock,
-              zone,
-            ),
-            target.toString(),
-          );
-        }
-        continue;
-      }
       if (kind === "google") {
         const ms = m.start.date
           ? wall(m.start.date, r.clock, p.zone)

@@ -23,8 +23,33 @@ import {
   permission,
 } from "./device";
 
+import type { Variant } from "../../../supabase/functions/_shared/push";
+
+export const testTypes: Record<Variant, string> = {
+  text: "텍스트",
+  emoji: "이모지",
+  friend: "FRIENDS",
+  combined: "이모지 + FRIENDS",
+  dday: "D-Day",
+  anniversary: "100일 기념일",
+};
+type Diagnostics = {
+  variant: Variant;
+  at: string;
+  zone: string;
+  character: string;
+  active: boolean;
+  display: boolean;
+  image: boolean;
+  emoji: boolean;
+  url: string;
+  payload: Record<string, unknown>;
+};
 export type Action = "check" | "repair" | "test" | "receipt";
 export type Report = {
+  smart?: boolean;
+  upcoming?: { kind: string; at: string; zone: string } | null;
+  diagnostics?: Diagnostics;
   build?: string;
   permission?: string;
   channel?: string;
@@ -37,7 +62,13 @@ export type Report = {
   pending?: boolean;
   local?: boolean;
 };
-type Proof = { id: string; ticket: string; proof: string; expires: number };
+type Proof = {
+  diagnostics?: Diagnostics;
+  id: string;
+  ticket: string;
+  proof: string;
+  expires: number;
+};
 const messages: Record<string, string> = {
   disabled: "MY에서 전체 알림을 켜 주세요.",
   denied: "기기 설정에서 DAYS 알림을 허용해 주세요.",
@@ -102,6 +133,7 @@ export async function diagnose(
   uid: string,
   p: Preferences,
   action: Action,
+  variant: Variant = "combined",
 ): Promise<Report> {
   const report: Report = {};
   try {
@@ -150,16 +182,21 @@ export async function diagnose(
     const token = await installationToken();
     report.route = "Expo 토큰 발급 · 서버 확인 중";
     const digest = await digestStringAsync(CryptoDigestAlgorithm.SHA256, token);
-    const check = await request("check", uid, digest);
+    const check = await request("check", uid, digest, {
+      inspect: action === "check",
+    });
     if (check.error) throw Error(check.error);
     if (check.channelId !== channelId) throw Error("channel");
     report.route = "현재 설치본과 서버 등록 일치";
     report.ready = true;
+    report.smart = check.smart === true;
+    report.upcoming = check.upcoming;
     const key = probeKey(uid);
     let probe: Proof | undefined;
     if (action === "test") {
       if (await isLocal(uid)) throw Error("device");
-      const sent = await request("test", uid, digest, { channelId });
+      const sent = await request("test", uid, digest, { channelId, variant });
+      report.diagnostics = sent.diagnostics;
       if (sent.error) throw Error(sent.error);
       if (
         !sent.queued ||
@@ -171,6 +208,7 @@ export async function diagnose(
         throw Error("uncertain");
       report.ticket = "Expo 접수 완료";
       probe = {
+        diagnostics: sent.diagnostics,
         id: sent.id,
         ticket: sent.ticket,
         proof: sent.proof,
@@ -190,6 +228,7 @@ export async function diagnose(
       await storage.removeItem(key);
       return report;
     }
+    report.diagnostics = probe.diagnostics;
     report.ticket = "접수 완료 · " + probe.id.slice(0, 8);
     report.os = observed[await observeTest(uid, probe.id)];
     if (action === "test") {
@@ -197,7 +236,12 @@ export async function diagnose(
       report.pending = true;
       return report;
     }
-    const result = await request("receipt", uid, digest, probe);
+    const result = await request("receipt", uid, digest, {
+      id: probe.id,
+      proof: probe.proof,
+      ticket: probe.ticket,
+      expires: probe.expires,
+    });
     report.receipt =
       result.receipt === "accepted"
         ? "전송 서비스 접수 완료"

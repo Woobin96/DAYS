@@ -1,5 +1,13 @@
 export const updates = [
   {
+    version: "0.3.0",
+    title: "기념일 자동 알림",
+    notes: [
+      "D-Day와 생일, 100일 단위 기념일과 주년을 MY의 기본 알림 시간에 알려드려요.",
+      "알림 종류별 이모지와 선택한 FRIENDS를 지원 기기에서 볼 수 있어요.",
+    ],
+  },
+  {
     version: "0.2.10",
     title: "저장 결과 안내",
     notes: [

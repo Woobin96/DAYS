@@ -1,19 +1,13 @@
-import { Temporal } from "@js-temporal/polyfill";
+import {
+  distance,
+  yearDate,
+  hundreds,
+} from "../../../supabase/functions/_shared/anniversary.ts";
+export { distance };
 import { validDay, shiftDay } from "../../utils/dates.ts";
 import type { DayItem, Milestone, CardData } from "./model";
 import type { WidgetSnapshot } from "../contracts";
 
-export function distance(start: string, end: string) {
-  return Temporal.PlainDate.from(start).until(Temporal.PlainDate.from(end))
-    .days;
-}
-function yearDate(d: DayItem, year: number) {
-  const day = String(year).padStart(4, "0") + d.target_date.slice(4);
-  return validDay(day)
-    ? day
-    : String(year).padStart(4, "0") +
-        (d.leap_day_policy === "feb28" ? "-02-28" : "-03-01");
-}
 export function validate(d: DayItem) {
   if (!d.title.trim() || d.title.length > 80)
     return "제목은 1~80자로 입력해 주세요.";
@@ -79,13 +73,7 @@ function milestones(d: DayItem, from: string, to: string, neighbors: boolean) {
       3000,
     ])
       counts.add(n);
-    const first = Math.max(
-      1,
-      Math.floor((distance(start, from) + offset) / 100) - (neighbors ? 4 : 0),
-    );
-    const last =
-      Math.ceil((distance(start, to) + offset) / 100) + (neighbors ? 5 : 0);
-    for (let i = first; i <= last; i++) counts.add(i * 100);
+    for (const n of hundreds(start, from, to, offset, neighbors)) counts.add(n);
   }
   for (const n of counts)
     add(shiftDay(start, n - offset), n.toLocaleString("ko-KR") + "일");

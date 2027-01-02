@@ -17,7 +17,7 @@ final class NotificationService: UNNotificationServiceExtension {
               let rich = body["_richContent"] as? [String: Any],
               let image = rich["image"] as? String,
               let url = URL(string: image), url.scheme == "https",
-              url.path.range(of: #"^/friends-push/v1/[a-z]+\.png$"#, options: .regularExpression) != nil,
+              url.path.range(of: #"^(?:/Woobin96/DAYS/beadf866e0d35da1bb963d55488d438d3ca9484c/public)?/friends-push/v1/[a-z]+\.png$"#, options: .regularExpression) != nil,
               let file = Bundle.main.url(forResource: url.deletingPathExtension().lastPathComponent,
                                          withExtension: "png"),
               let content = request.content.mutableCopy() as? UNMutableNotificationContent

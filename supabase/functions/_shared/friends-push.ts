@@ -7,7 +7,10 @@ type ReadProfile = (
   recipient: string,
   signal: AbortSignal,
 ) => Promise<Profile | null>;
-type Artwork = { richContent: { image: string }; mutableContent: true };
+export type Artwork = { richContent: { image: string }; mutableContent: true };
+
+export const bundledOrigin =
+  "https://raw.githubusercontent.com/Woobin96/DAYS/beadf866e0d35da1bb963d55488d438d3ca9484c/public";
 
 // Only packaged, versioned public images. The registry parity test covers hidden friends.
 const packaged = new Set([
@@ -35,7 +38,7 @@ export async function friendArtwork(
   if (
     enabled !== true ||
     !origin ||
-    !/^https:\/\/[a-z0-9.-]{1,150}$/i.test(origin)
+    (origin !== bundledOrigin && !/^https:\/\/[a-z0-9.-]{1,150}$/i.test(origin))
   )
     return;
   const controller = new AbortController();
@@ -59,7 +62,7 @@ export async function friendArtwork(
       return;
     const id = profile.character_id;
     if (typeof id !== "string" || !packaged.has(id)) return;
-    const image = new URL("/friends-push/v1/" + id + ".png", origin).href;
+    const image = new URL("friends-push/v1/" + id + ".png", origin + "/").href;
     return { richContent: { image }, mutableContent: true };
   } catch {
     return;

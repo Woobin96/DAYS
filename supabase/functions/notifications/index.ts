@@ -1,4 +1,16 @@
-import { friendArtwork } from "../_shared/friends-push.ts";
+import {
+  hasEmoji,
+  message,
+  packet,
+  testMessage,
+  variants,
+  type Variant,
+} from "../_shared/push.ts";
+import {
+  bundledOrigin,
+  friendArtwork,
+  type Artwork,
+} from "../_shared/friends-push.ts";
 import { identity } from "../_shared/gc-security.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import {
@@ -94,18 +106,21 @@ async function sharedSources(uid: string, routine = false) {
     return [];
   }
 }
-function artwork(user: string, enabled: boolean | undefined) {
+function artwork(
+  user: string,
+  enabled: boolean | undefined,
+  inspect?: (id: string | null, active: boolean) => void,
+) {
   return friendArtwork(
     user,
     enabled,
-    Deno.env.get("FRIENDS_IMAGE_ORIGIN"),
+    Deno.env.get("FRIENDS_IMAGE_ORIGIN") ?? bundledOrigin,
     async (recipient, signal) => {
       const { data, error } = await db
-        .from("profiles")
-        .select("id,character_id,character_enabled")
-        .eq("id", recipient)
-        .abortSignal(signal)
-        .maybeSingle();
+        .rpc("days_notice_friend", { owner_id: recipient })
+        .abortSignal(signal);
+      if (!error && data?.id === recipient)
+        inspect?.(data.character_id, data.character_enabled);
       return error ? null : data;
     },
   );
@@ -117,7 +132,8 @@ async function dispatch(
   device: string,
   token: string,
   history: string,
-  image: Awaited<ReturnType<typeof artwork>>,
+  image: Artwork | undefined,
+  category: string,
 ) {
   const { data: prior } = await jobs()
     .select("*")
@@ -199,25 +215,23 @@ async function dispatch(
   }
   // Never retry an ambiguous network outcome. A ticket only indicates queueing.
   try {
-    const data = await expo("send", {
-      ...image,
-      to: token,
-      title: n.title,
-      body: n.detail,
-      data: {
-        user_id,
-        history,
-        kind: n.kind,
-        source: n.source.length <= 128 ? n.source : undefined,
-        day: n.day,
-        url: "days://notification?history=" + history,
-      },
-      priority: "high",
-      channelId: channel(p),
-      sound: p.sound ? "default" : null,
-      ...(p.badge ? { badge: 1 } : {}),
-      ttl: 300,
-    });
+    const data = await expo(
+      "send",
+      packet(
+        p,
+        token,
+        message(n, p.hide_content, category),
+        {
+          user_id,
+          history,
+          kind: n.kind,
+          source: n.source.length <= 128 ? n.source : undefined,
+          day: n.day,
+          url: "days://notification?history=" + history,
+        },
+        image,
+      ),
+    );
     await result(job, Array.isArray(data) ? data[0] : data);
   } catch {
     await result(job, null);
@@ -271,6 +285,96 @@ function providerError(response: any) {
 }
 const reply = (data: unknown) =>
   Response.json(data, { headers: { "Cache-Control": "no-store" } });
+// Diagnostics are returned only after the session, installation digest and route match.
+// Never include device tokens, history IDs, titles from real records or receipt proofs.
+async function inspectPacket(
+  uid: string,
+  p: Preferences,
+  variant: Variant,
+  id: string,
+  token: string,
+  at: string,
+) {
+  let character: string | null | undefined;
+  let active = false;
+  const selected = await artwork(uid, true, (value, on) => {
+    character = value;
+    active = on;
+  });
+  const image =
+    p.show_friend && variant !== "text" && variant !== "emoji"
+      ? selected
+      : undefined;
+  const payload = packet(
+    p,
+    token,
+    testMessage(variant, id),
+    { user_id: uid, test: "remote", probe: id },
+    image,
+  );
+  let url = "이미지 없음";
+  if (selected) {
+    try {
+      const res = await fetch(selected.richContent.image, {
+        redirect: "error",
+        signal: AbortSignal.timeout(1500),
+      });
+      const png =
+        res.status === 200 &&
+        res.headers.get("content-type")?.split(";")[0] === "image/png";
+      const bytes = png ? new Uint8Array(await res.arrayBuffer()) : undefined;
+      url =
+        bytes &&
+        [137, 80, 78, 71, 13, 10, 26, 10].every((n, i) => bytes[i] === n)
+          ? "HTTPS · 200 · PNG"
+          : "응답 또는 PNG 오류";
+      if (!png) await res.body?.cancel();
+    } catch {
+      url = "다운로드 확인 실패";
+    }
+  }
+  const diagnostics = {
+    variant,
+    at,
+    zone: p.zone,
+    url,
+    character: character === undefined ? "조회 실패" : (character ?? "미선택"),
+    active,
+    display: p.show_friend === true,
+    image: !!image,
+    emoji: hasEmoji(payload.title),
+    payload: {
+      ...payload,
+      to: "***",
+      data: { user_id: "***", test: "remote", probe: "***" },
+    },
+  };
+  return { payload, diagnostics };
+}
+
+async function upcoming(uid: string, p: Preferences) {
+  const now = Date.now();
+  const [{ data, error }, together, routine] = await Promise.all([
+    db.rpc("days_notice_sources", { owner_id: uid }),
+    sharedSources(uid),
+    sharedSources(uid, true),
+  ]);
+  if (error) return null;
+  const rows = [...data, ...together, ...routine];
+  const next = plan(rows, p, now, now + 7 * 86400000)[0];
+  if (!next) return null;
+  const kind = isRoutine(next)
+    ? "ROUTINE"
+    : next.kind === "dday" && !p.hide_content
+      ? next.detail
+      : next.kind;
+  return {
+    kind: next.calendar_id.startsWith("our:") ? "TOGETHER · " + kind : kind,
+    at: next.scheduled_at,
+    zone: p.zone,
+  };
+}
+
 async function testPush(req: Request, action: string) {
   let owner;
   try {
@@ -314,7 +418,15 @@ async function testPush(req: Request, action: string) {
   ).join("");
   if (digest !== body.digest) return reply({ error: "mismatch" });
   const channelId = channel(p);
-  if (action === "check") return reply({ channelId });
+  if (action === "check") {
+    if (body.inspect === true)
+      return reply({
+        channelId,
+        upcoming: await upcoming(uid, p),
+        smart: true,
+      });
+    return reply({ channelId, smart: true });
+  }
   const id = action === "test" ? crypto.randomUUID() : body.id;
   if (typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id))
     return reply({ error: "invalid" });
@@ -355,7 +467,8 @@ async function testPush(req: Request, action: string) {
   if (body.channelId !== channelId) return reply({ error: "channel" });
   if (!Deno.env.get("NOTIFICATION_CRON_SECRET"))
     return reply({ error: "setup" });
-  const image = artwork(uid, p.show_friend);
+  const variant: Variant = body.variant ?? "friend";
+  if (!variants.includes(variant)) return reply({ error: "invalid" });
   const claimedAt = new Date().toISOString();
   const cutoff = new Date(Date.now() - 60000).toISOString();
   const claim = await db
@@ -368,17 +481,23 @@ async function testPush(req: Request, action: string) {
     .maybeSingle();
   if (claim.error) return reply({ error: "setup" });
   if (!claim.data) return reply({ error: "limit" });
-  const data = await expo("send", {
-    ...(await image),
-    to: target.token,
-    title: "DAYS",
-    body: "서버 푸시 테스트 · " + id.slice(0, 8),
-    data: { user_id: uid, test: "remote", probe: id },
-    channelId,
-    priority: "high",
-    sound: p.sound ? "default" : null,
-    ttl: 300,
-  });
+  const { payload, diagnostics } = await inspectPacket(
+    uid,
+    p,
+    variant,
+    id,
+    target.token,
+    claimedAt,
+  );
+  const { data: current, error: changed } = await db
+    .rpc("days_notice_targets")
+    .eq("user_id", uid)
+    .eq("id", device.id)
+    .eq("registered_at", target.registered_at)
+    .maybeSingle<{ token: string }>();
+  if (changed || current?.token !== target.token)
+    return reply({ error: "device" });
+  const data = await expo("send", payload);
   const result = Array.isArray(data) ? data[0] : data;
   if (result?.status !== "ok" || typeof result.id !== "string") {
     if (result?.details?.error === "DeviceNotRegistered")
@@ -388,11 +507,18 @@ async function testPush(req: Request, action: string) {
         .match({ id: device.id, user_id: uid, session_id: sid, active: true })
         .eq("last_test_at", claimedAt)
         .lte("registered_at", claimedAt);
-    return reply({ error: providerError(result) });
+    return reply({ error: providerError(result), diagnostics });
   }
   const expires = Date.parse(claimedAt) + 86400000;
   const proof = await receiptProof([...scope, String(expires)], result.id);
-  return reply({ queued: true, id, ticket: result.id, proof, expires });
+  return reply({
+    queued: true,
+    id,
+    ticket: result.id,
+    proof,
+    expires,
+    diagnostics,
+  });
 }
 Deno.serve(async (req) => {
   const action = new URL(req.url).pathname.match(
@@ -510,13 +636,14 @@ Deno.serve(async (req) => {
               (n.kind === "calendar" || n.kind === "google") &&
               row.offsets.length === 1 &&
               !row.custom_day;
-            const occurrence = isRoutine(n)
-              ? n.day
-              : single
-                ? n.kind === "google" || !row.item.recurrence_rule
-                  ? "single"
-                  : n.day
-                : null;
+            const occurrence =
+              n.kind === "dday" || isRoutine(n)
+                ? n.day
+                : single
+                  ? n.kind === "google" || !row.item.recurrence_rule
+                    ? "single"
+                    : n.day
+                  : null;
             if (occurrence) {
               const { data: old, error: lookup } = await db
                 .from("notification_history")
@@ -571,6 +698,7 @@ Deno.serve(async (req) => {
                     d.token,
                     h.id,
                     latest.show_friend === true ? await image : undefined,
+                    row.item.category_name || row.item.category_id || "",
                   );
           }
         } catch (e) {

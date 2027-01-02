@@ -109,6 +109,108 @@ try {
     "insert into notification_preferences(user_id,enabled) values ($1,true),($2,true)",
     [a, b],
   );
+  // Exercise the live source RPC and ownership checks under their actual roles.
+  await as(a);
+  await assert.rejects(q("select days_notice_friend($1)", [a]));
+  await assert.rejects(q("select days_notice_sources($1)", [b]));
+  await db.exec("reset role");
+  assert.equal(
+    (
+      await q(
+        "select default_clock from notification_preferences where user_id=$1",
+        [a],
+      )
+    )[0].default_clock,
+    "06:00:00",
+  );
+  await q(
+    "insert into friend_basic_unlocks(user_id,character_id,unlock_source) values($1,'momo','INITIAL')",
+    [a],
+  );
+  await q("update profiles set character_id='momo' where id=$1", [a]);
+  await assert.rejects(
+    q("update profiles set character_id='ghosty' where id=$1", [a]),
+  );
+  await q(
+    "insert into friend_admin_entitlements(user_id,enabled) values($1,true)",
+    [b],
+  );
+  await q("update profiles set character_id='ghosty' where id=$1", [b]);
+  await db.exec("set role service_role");
+  const selected = async (id) =>
+    (
+      await q("select days_notice_friend($1)->>'character_id' as friend", [id])
+    )[0].friend;
+  assert.equal(await selected(a), "momo");
+  assert.equal(await selected(b), "ghosty");
+  await db.exec("reset role");
+  await q(
+    "update friend_admin_entitlements set enabled=false where user_id=$1",
+    [b],
+  );
+  assert.equal(await selected(b), null);
+  await as(a);
+  const did = crypto.randomUUID();
+  const sources = async () =>
+    (await q("select days_notice_sources($1) as list", [a]))[0].list.filter(
+      (r) => r.kind === "dday",
+    );
+  await q(
+    "insert into dday_items(id,user_id,title,category,target_date,calculation_type,icon,background_color,text_color,image_overlay,zoom,x,y) values ($1,$2,'fixture','생일','2024-02-29','down','','#010203','auto',0,100,0,0)",
+    [did, a],
+  );
+  assert.deepEqual((await sources())[0].offsets, [0]);
+  await q("update dday_items set target_date='2025-01-01' where id=$1", [did]);
+  assert.equal((await sources())[0].item.target_date, "2025-01-01");
+  await q(
+    "insert into notification_rules(user_id,kind,source,offsets) values ($1,'dday',$2,'{}')",
+    [a, did],
+  );
+  assert.deepEqual((await sources())[0].offsets, []);
+  await db.exec("reset role");
+  await q(
+    "insert into google_calendar_connections(user_id,id,account) values ($1,$1,'fixture')",
+    [a],
+  );
+  await q(
+    "insert into google_calendars(user_id,connection_id,calendar_id,name,color,zone,is_primary,role,selected) values($1,$1,'test','병원','red','Asia/Seoul',true,'owner',true)",
+    [a],
+  );
+  await q(
+    "insert into google_dday_links(user_id,connection_id,dday_id,calendar_id,event_id) values($1,$1,$2,'test','linked')",
+    [a, did],
+  );
+  for (const event of ["linked", "instance", "independent"]) {
+    await q(
+      "insert into google_calendar_events values($1,$1,'test',$2,$3,current_date,current_date)",
+      [
+        a,
+        event,
+        {
+          summary: "fixture",
+          start: { date: "2025-01-01" },
+          recurringEventId: event === "instance" ? "linked" : undefined,
+        },
+      ],
+    );
+  }
+  await as(a);
+  const google = (
+    await q("select days_notice_sources($1) as list", [a])
+  )[0].list.filter((r) => r.kind === "google");
+  assert.deepEqual(
+    google.map((r) => r.source),
+    ["independent"],
+  );
+  assert.equal(google[0].item.category_name, "병원");
+  await db.exec("reset role");
+  await q("delete from google_calendar_connections where user_id=$1", [a]);
+  await as(a);
+  await q("delete from dday_items where id=$1", [did]);
+  assert.equal((await sources()).length, 0);
+  console.log(
+    "PASS 06:00 default, D-Day create/edit/OFF/delete, recipient grants, unlock and revocation",
+  );
   const notices = async (id) => {
     await db.exec("reset role");
     const v = (await q("select days_together_sources($1) n", [id]))[0].n;
@@ -226,7 +328,29 @@ try {
     title: "기념일",
     day: "2027-01-01",
   });
+  for (const id of [a, b]) {
+    const rows = (await notices(id)).filter((r) => r.kind === "dday");
+    assert.equal(rows.length, 2);
+    assert.equal(
+      rows.find((r) => r.source === "since").item.target_date,
+      "2024-02-29",
+    );
+    assert.ok(
+      rows.every(
+        (r) =>
+          r.item.category === "기념일" && r.calendar_id === "our:" + couple,
+      ),
+    );
+  }
   await as(b);
+  await q("update notification_preferences set dday=false where user_id=$1", [
+    b,
+  ]);
+  assert.equal((await notices(b)).filter((r) => r.kind === "dday").length, 0);
+  assert.equal((await notices(a)).filter((r) => r.kind === "dday").length, 2);
+  await q("update notification_preferences set dday=true where user_id=$1", [
+    b,
+  ]);
   assert.equal((await rpc("read")).show_dates, true);
   await as(a);
   const photo = couple + "/" + u + "/" + crypto.randomUUID() + ".jpg";

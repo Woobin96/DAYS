@@ -50,6 +50,7 @@ test("OUR DAYS · D+1, 100-day milestone and leap anniversary", () => {
   const since = "2024-02-29";
   assert.equal(daysTogether(since, since), 1);
   const list = milestones(since, since, "2026-02-28");
+  assert.ok(list.some((i) => i.id === "d400"));
   assert.equal(daysTogether(since, list.find((i) => i.id === "d100").day), 100);
   assert.deepEqual(
     list.filter((i) => i.id.startsWith("y")).map((i) => i.day),
