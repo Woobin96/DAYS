@@ -1,35 +1,33 @@
-import { useSettings } from "../account/Settings";
-import { formatClock } from "@/services/account/settings";
+import { TodaySummary } from "./Summary";
+import { nextSchedule, summaryValues } from "./presentation";
 import { useRoutine } from "../routine/Store";
-import { Columns } from "@/components/Layout";
-import { Row } from "@/components";
-import { RoutineCard } from "../routine/Card";
+import { Columns, usePage } from "@/components/Layout";
+import { RoutineCard, routineProgress } from "../routine/Card";
 import { useCalendar } from "../calendar/Store";
 import { Modes, OurDays } from "../together/Home";
 import { useTogether } from "../together/Store";
-import { Pressable as AttendanceLink } from "react-native";
+import { Pressable, View } from "react-native";
 import { useFriends } from "../friends/Store";
 import { usePreferredZone } from "../notifications/Host";
 import { Companion } from "../friends/Sprite";
 import { useCompletion } from "../friends/TaskFriend";
 import { friendHour, resolvePose } from "@/services/friends/state";
 import { progress } from "@/services/task/logic";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { SyncStatus } from "../google/Panel";
-import { TodayTasks } from "../task/Rows";
+import { TodayTasks, SelectedTasks } from "../task/Rows";
 import { useTasks, useTodayTasks } from "../task/Store";
 import { useDays } from "../dday/Store";
-import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { AppScreen, AppText } from "@/components";
-import { dateLabel, greeting, shiftDay, localClock } from "@/utils/dates";
+import { AppScreen, AppSkeleton, AppText, Row } from "@/components";
+import { dateLabel, greeting, shiftDay } from "@/utils/dates";
 import { useTheme } from "@/theme";
 import { useSession } from "../auth/Session";
 import { useTodayDashboard } from "./useTodayDashboard";
 import { Week } from "./Week";
 import { FeaturedCard } from "./FeaturedCard";
 import { Header, QuickAdd } from "./Controls";
-import { Heading, SectionData, Schedule } from "./Sections";
+import { Heading, SectionData, Schedule, NextSchedule } from "./Sections";
 
 export default function Today() {
   const { state } = useSession();
@@ -38,14 +36,12 @@ export default function Today() {
   return <Dashboard key={state.account?.id ?? "preview"} />;
 }
 function Dashboard() {
+  const { wide } = usePage();
   const routine = useRoutine();
   const { colors } = useTheme();
   const router = useRouter();
   const tasks = useTasks();
   const calendarStore = useCalendar();
-  const {
-    value: { hour12 },
-  } = useSettings();
   const { create, cards } = useDays();
   const { id, react, offline, collection } = useFriends();
   const [requested, request] = useState(false);
@@ -60,6 +56,7 @@ function Dashboard() {
     pick,
     events,
     todayEvents,
+    todayError,
     featured,
     upcoming,
     refresh,
@@ -105,9 +102,91 @@ function Dashboard() {
   function calendar(date: string) {
     router.navigate({ pathname: "/calendar", params: { date } });
   }
-  const next = todayEvents
-    ?.filter((e) => !e.allDay && Date.parse(e.startsAt) > now.getTime())
-    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
+  const next = nextSchedule(todayEvents, now, today, selected);
+  // The routine provider refreshes on its own clock. Never let a midnight tap mark yesterday.
+  const changingDay = !routine.preview && routine.today !== today;
+  const routines = useMemo(
+    () => routineProgress(routine.list, routine.today),
+    [routine.list, routine.today],
+  );
+  function openTasks() {
+    routine.setActive(false);
+    router.navigate("/task");
+  }
+  const hero = (
+    <Row>
+      <View style={{ flex: 1, gap: 4 }}>
+        <AppText variant="caption" style={{ color: colors.muted }}>
+          {today.slice(0, 4)}년 · {greeting(id ? preferredHour : hour)}
+        </AppText>
+        <AppText accessibilityRole="header" variant="h1">
+          {dateLabel(today)}
+        </AppText>
+        {!collection.preview && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="MY에서 출석 보기"
+            style={{
+              minHeight: 48,
+              marginVertical: -8,
+              justifyContent: "center",
+              alignSelf: "flex-start",
+            }}
+            onPress={() =>
+              router.navigate({ pathname: "/my", params: { friends: "1" } })
+            }
+          >
+            <AppText
+              variant="label"
+              style={{
+                color: collection.failed ? colors.error : colors.primary,
+              }}
+            >
+              {collection.fresh && collection.data
+                ? "오늘 출석 완료 · 누적 " + collection.data.days + "일  ›"
+                : collection.failed
+                  ? "출석 확인 실패  ›"
+                  : "출석 확인 대기 중  ›"}
+            </AppText>
+          </Pressable>
+        )}
+      </View>
+      {pose && <Companion route="/" size={68} pose={pose} touch />}
+    </Row>
+  );
+  const summary = (
+    <TodaySummary
+      values={summaryValues(
+        { count: todayEvents?.length, failed: todayError },
+        {
+          remaining: stats.rows ? total - done : undefined,
+          failed: stats.failed,
+          more: !!stats.more,
+        },
+        {
+          preview: routine.preview,
+          ready: routine.ready && !changingDay,
+          error: routine.error,
+          total: routines.s.total,
+          percent: routines.s.percent,
+        },
+      )}
+      actions={[() => calendar(today), openTasks, () => routine.open()]}
+    />
+  );
+  const calendarWeek = (
+    <Week
+      week={week}
+      selected={selected}
+      today={today}
+      data={events.data}
+      pick={pick}
+      calendar={() => calendar(selected)}
+    />
+  );
+  const nextCard = next && (
+    <NextSchedule event={next} zone={zone} open={() => calendar(today)} />
+  );
   return (
     <AppScreen
       wide
@@ -116,7 +195,8 @@ function Dashboard() {
           action={
             <QuickAdd
               routes={{
-                "event/new": () => calendarStore.open({ date: today, quick: true }),
+                "event/new": () =>
+                  calendarStore.open({ date: today, quick: true }),
                 "dday/new": create,
                 "task/new": () => tasks.create(selected),
               }}
@@ -137,125 +217,68 @@ function Dashboard() {
       refreshing={refreshing}
     >
       <Modes />
-      <View style={{ gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <AppText variant="caption" style={{ color: colors.muted }}>
-              {today.slice(0, 4)}년 · {greeting(id ? preferredHour : hour)}
-            </AppText>
-            <AppText accessibilityRole="header" variant="display">
-              {dateLabel(today)}
-            </AppText>
-            {todayEvents && stats.rows && (
-              <AppText style={{ color: colors.muted }}>
-                오늘 일정 {todayEvents.length}개 · 남은 할 일 {total - done}
-                {stats.more ? "+" : ""}개
-              </AppText>
-            )}
-          </View>
-          {pose && <Companion route="/" size={64} pose={pose} touch />}
-        </View>
-        {!collection.preview && (
-          <AttendanceLink
-            accessibilityRole="button"
-            style={{ minHeight: 48, justifyContent: "center" }}
-            onPress={() =>
-              router.navigate({ pathname: "/my", params: { friends: "1" } })
-            }
-          >
-            <AppText style={{ color: colors.primary }}>
-              {collection.fresh && collection.data
-                ? "오늘 출석 완료 · 누적 " + collection.data.days + "일  ›"
-                : "출석 확인 대기 중  ›"}
-            </AppText>
-          </AttendanceLink>
-        )}
-        <Week
-          week={week}
-          selected={selected}
-          today={today}
-          data={events.data}
-          pick={pick}
-          calendar={() => calendar(selected)}
-        />
-      </View>
-      {next && selected === today && (
-        <AttendanceLink
-          accessibilityRole="button"
-          accessibilityLabel={
-            "다음 일정 " +
-            formatClock(
-              localClock(new Date(next.startsAt), zone).time,
-              hour12,
-            ) +
-            " " +
-            next.title
-          }
-          onPress={() => calendar(today)}
+      <View style={{ gap: wide ? 16 : 4 }}>
+        <View
+          style={{
+            gap: wide ? 32 : 6,
+            flexDirection: wide ? "row" : "column",
+            alignItems: wide ? "center" : "stretch",
+          }}
         >
-          <Row
-            style={{
-              minHeight: 60,
-              backgroundColor: colors.paper,
-              borderRadius: 12,
-              paddingHorizontal: 16,
-              paddingVertical: 12,
-            }}
-          >
-            <AppText variant="label" style={{ color: colors.primary }}>
-              다음
-            </AppText>
-            <AppText variant="h3">
-              {formatClock(
-                localClock(new Date(next.startsAt), zone).time,
-                hour12,
-              )}
-            </AppText>
-            <AppText numberOfLines={2} variant="large" style={{ flex: 1 }}>
-              {next.title}
-            </AppText>
-          </Row>
-        </AttendanceLink>
-      )}
+          <View style={{ flex: wide ? 1.15 : undefined }}>{hero}</View>
+          <View style={{ flex: wide ? 1 : undefined }}>{summary}</View>
+        </View>
+        {wide && nextCard ? (
+          <Columns main={calendarWeek} aside={nextCard} />
+        ) : (
+          calendarWeek
+        )}
+      </View>
+      {!wide && nextCard}
       <Columns
         main={
-          <>
-            <View>
-              <Heading
-                title={prefix + "일정"}
-                open={() => calendar(selected)}
-                hint="Calendar 열기"
-              />
-              <SyncStatus />
-              <SectionData result={events}>
-                {(value) => (
-                  <Schedule
-                    key={selected}
-                    events={value.byDate[selected] ?? []}
-                    date={selected}
-                    now={now}
-                    zone={zone}
-                    open={calendar}
-                  />
-                )}
-              </SectionData>
-            </View>
-          </>
+          <View>
+            <Heading
+              title={prefix + "일정"}
+              open={() => calendar(selected)}
+              hint="Calendar 열기"
+            />
+            <SyncStatus />
+            <SectionData result={events}>
+              {(value) => (
+                <Schedule
+                  key={selected}
+                  events={value.byDate[selected] ?? []}
+                  date={selected}
+                  now={now}
+                  zone={zone}
+                  open={calendar}
+                />
+              )}
+            </SectionData>
+          </View>
         }
         aside={
           <>
             <View>
               <Heading
                 title={prefix + "할 일"}
-                open={() => {
-                  routine.setActive(false);
-                  router.navigate("/task");
-                }}
+                open={openTasks}
                 hint="Task 열기"
               />
-              <TodayTasks key={selected} date={selected} />
+              {selected === today ? (
+                <TodayTasks key={today} date={today} result={stats} />
+              ) : (
+                <SelectedTasks key={selected} date={selected} />
+              )}
             </View>
-            <RoutineCard />
+            {changingDay ? (
+              <View accessible accessibilityLabel="오늘의 루틴 불러오는 중">
+                <AppSkeleton />
+              </View>
+            ) : (
+              <RoutineCard home={routines} />
+            )}
           </>
         }
       />

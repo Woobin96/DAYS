@@ -1,3 +1,5 @@
+import { usePage } from "@/components/Layout";
+import { categoryLabel, eventColor } from "./presentation";
 import { useSettings } from "../account/Settings";
 import { formatClock } from "@/services/account/settings";
 import { useCalendar } from "../calendar/Store";
@@ -6,12 +8,10 @@ import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import {
-  AppCard,
   AppText,
   AppSkeleton,
   Row,
   ErrorState,
-  EmptyState,
   SectionHeader,
 } from "@/components";
 import { eventDays, type EventRow } from "@/services/dashboard";
@@ -44,10 +44,14 @@ export function SectionData<T>({
       {result.data !== undefined ? (
         children(result.data)
       ) : result.loading ? (
-        <AppCard accessibilityLabel="불러오는 중">
+        <View
+          accessible
+          accessibilityLabel="불러오는 중"
+          style={{ gap: 12, paddingVertical: 8 }}
+        >
           <AppSkeleton />
           <AppSkeleton />
-        </AppCard>
+        </View>
       ) : null}
     </View>
   );
@@ -70,7 +74,9 @@ function Link({
       style={{ minHeight: 48, minWidth: 48, justifyContent: "center" }}
     >
       <Row style={{ gap: 4 }}>
-        <AppText style={{ color: colors.muted }}>{label}</AppText>
+        <AppText variant="caption" style={{ color: colors.muted }}>
+          {label}
+        </AppText>
         <Feather name="chevron-right" color={colors.muted} size={15} />
       </Row>
     </Pressable>
@@ -94,6 +100,101 @@ export function Heading({
     </Row>
   );
 }
+export function NextSchedule({
+  event,
+  zone,
+  open,
+}: {
+  event: EventRow;
+  zone: string;
+  open: () => void;
+}) {
+  const { colors } = useTheme();
+  const { narrow } = usePage();
+  const {
+    value: { hour12 },
+  } = useSettings();
+  const calendar = useCalendar();
+  const stacked = narrow || hour12;
+  const first = localClock(new Date(event.startsAt), zone);
+  const last = localClock(new Date(event.endsAt), zone);
+  const start = formatClock(first.time, hour12);
+  const end =
+    (last.date !== first.date
+      ? last.date.slice(5).replace("-", ".") + " "
+      : "") + formatClock(last.time, hour12);
+  const category = categoryLabel(event);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[
+        "다음 일정",
+        start,
+        event.title,
+        end + " 종료",
+        category,
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      onPress={() =>
+        event.google
+          ? calendar.open({ date: first.date, event: event as Occurrence })
+          : open()
+      }
+      style={({ pressed }) => ({
+        borderRadius: 16,
+        backgroundColor: colors.paper,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        gap: 4,
+        opacity: pressed ? 0.82 : 1,
+      })}
+    >
+      <Row>
+        <AppText
+          variant="label"
+          style={{
+            flex: 1,
+            fontSize: 11,
+            letterSpacing: 1.2,
+            color: colors.primary,
+          }}
+        >
+          NEXT SCHEDULE
+        </AppText>
+        <Feather name="arrow-up-right" color={colors.primary} size={16} />
+      </Row>
+      <View
+        style={{
+          flexDirection: stacked ? "column" : "row",
+          gap: stacked ? 6 : 16,
+          alignItems: stacked ? "stretch" : "center",
+        }}
+      >
+        <AppText variant="h1" style={{ fontSize: 26, letterSpacing: -1 }}>
+          {start}
+        </AppText>
+        <View
+          style={{
+            flex: stacked ? undefined : 1,
+            gap: 2,
+            borderLeftWidth: 3,
+            borderColor: eventColor(event, colors),
+            paddingLeft: 12,
+          }}
+        >
+          <AppText variant="h3" numberOfLines={2}>
+            {event.title}
+          </AppText>
+          <AppText variant="caption" style={{ color: colors.textSecondary }}>
+            {[end + " 종료", category].filter(Boolean).join(" · ")}
+          </AppText>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 export function Schedule({
   events,
   date,
@@ -115,23 +216,21 @@ export function Schedule({
     value: { hour12 },
   } = useSettings();
   const [expanded, expand] = useState(false);
+  const visible = expanded ? events : events.slice(0, 5);
   if (!events.length)
     return (
-      <View style={{ gap: 4, borderTopWidth: 1, borderColor: colors.border }}>
-        <EmptyState
-          icon="calendar"
-          message={
-            upcoming ? "다가오는 일정이 없어요." : "등록된 일정이 없어요."
-          }
-        />
+      <Row style={{ flexWrap: "wrap" }}>
+        <AppText style={{ flex: 1, color: colors.muted }}>
+          {upcoming ? "다가오는 일정이 없어요." : "등록된 일정이 없어요."}
+        </AppText>
         {!upcoming && (
           <Link label="일정 추가" onPress={() => calendar.open({ date })} />
         )}
-      </View>
+      </Row>
     );
   return (
-    <View style={{ borderTopWidth: 1, borderColor: colors.border }}>
-      {events.slice(0, expanded ? undefined : 5).map((event) => {
+    <View>
+      {visible.map((event, index) => {
         const span = eventDays(event, zone);
         if (!span) return null;
         const { first, last } = span;
@@ -153,7 +252,15 @@ export function Schedule({
           !upcoming &&
           !event.allDay &&
           Date.parse(event.endsAt) <= now.getTime();
-        const color = event.google?.color ?? colors[event.color ?? "blue"];
+        const color = eventColor(event, colors);
+        const details = [
+          first !== last && first.slice(5) + " ~ " + last.slice(5),
+          event.location,
+          event.sourceName,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        const lastRow = index === visible.length - 1;
         return (
           <Pressable
             key={event.id}
@@ -166,76 +273,91 @@ export function Schedule({
                 ? calendar.open({ date: first, event: event as Occurrence })
                 : open(upcoming ? first : date)
             }
-            style={{
-              paddingVertical: 12,
-              minHeight: 56,
-              borderBottomWidth: 1,
-              borderColor: colors.border,
-            }}
+            style={{ minHeight: 52, flexDirection: "row", gap: 10 }}
           >
-            <Row>
-              <View style={{ minWidth: 56, maxWidth: "32%", gap: 4 }}>
-                <AppText
-                  variant="large"
-                  style={{ color: ended ? colors.muted : colors.text }}
-                >
-                  {upcoming
-                    ? Number(first.slice(5, 7)) +
-                      "." +
-                      Number(first.slice(8)) +
-                      " " +
-                      weekdays[weekdayOf(first)]
-                    : start}
+            <View
+              style={{
+                width: hour12 ? "30%" : 60,
+                maxWidth: "30%",
+                gap: 2,
+                paddingVertical: 8,
+              }}
+            >
+              <AppText
+                variant="large"
+                style={{
+                  color: ended
+                    ? colors.muted
+                    : active
+                      ? colors.primary
+                      : colors.text,
+                }}
+              >
+                {upcoming
+                  ? Number(first.slice(5, 7)) +
+                    "." +
+                    Number(first.slice(8)) +
+                    " " +
+                    weekdays[weekdayOf(first)]
+                  : start}
+              </AppText>
+              {(upcoming || !event.allDay) && (
+                <AppText variant="caption" style={{ color: colors.muted }}>
+                  {upcoming ? start : end}
                 </AppText>
-                {(upcoming || !event.allDay) && (
-                  <AppText variant="caption" style={{ color: colors.muted }}>
-                    {upcoming ? start : end}
-                  </AppText>
-                )}
-              </View>
+              )}
+            </View>
+            <View style={{ width: 12, alignItems: "center" }}>
+              {!upcoming && visible.length > 1 && (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: index === 0 ? 19 : 0,
+                    bottom: lastRow ? undefined : 0,
+                    height: lastRow ? 19 : undefined,
+                    width: 1,
+                    backgroundColor: colors.border,
+                  }}
+                />
+              )}
               <View
                 style={{
-                  width: 3,
-                  alignSelf: "stretch",
+                  marginTop: 13,
+                  width: 12,
+                  height: 12,
+                  borderRadius: 6,
+                  borderWidth: active ? 0 : 2,
+                  borderColor: colors.background,
                   backgroundColor: color,
-                  borderRadius: 4,
                 }}
               />
-              <View style={{ flex: 1, gap: 4 }}>
+            </View>
+            <View style={{ flex: 1, gap: 2, paddingVertical: 8 }}>
+              <Row style={{ flexWrap: "wrap", gap: 6 }}>
                 <AppText
                   variant="large"
-                  style={{ color: ended ? colors.muted : colors.text }}
+                  style={{
+                    color: ended ? colors.muted : colors.text,
+                    flexShrink: 1,
+                  }}
                 >
                   {event.title}
                 </AppText>
-                {(!upcoming || !!event.google) &&
-                  (first !== last ||
-                    !!event.location ||
-                    !!event.sourceName) && (
-                    <AppText variant="caption" style={{ color: colors.muted }}>
-                      {[
-                        first !== last &&
-                          first.slice(5) + " ~ " + last.slice(5),
-                        event.location,
-                        event.sourceName,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </AppText>
-                  )}
-              </View>
-              {(active || ended) && (
-                <AppText
-                  variant="caption"
-                  style={{
-                    color: active ? colors.success : colors.muted,
-                    maxWidth: "24%",
-                  }}
-                >
-                  {active ? "진행 중" : "종료"}
+                {(active || ended) && (
+                  <AppText
+                    variant={active ? "label" : "caption"}
+                    style={{ color: active ? colors.success : colors.muted }}
+                  >
+                    {active ? "진행 중" : "종료"}
+                  </AppText>
+                )}
+              </Row>
+              {(!upcoming || !!event.google) && !!details && (
+                <AppText variant="caption" style={{ color: colors.muted }}>
+                  {details}
                 </AppText>
               )}
-            </Row>
+            </View>
           </Pressable>
         );
       })}

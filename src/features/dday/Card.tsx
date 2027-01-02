@@ -66,12 +66,14 @@ export function DayCard({
   local,
   preview = false,
   hero = false,
+  home = false,
 }: {
   card: CardData;
   layout?: Layout;
   local?: string;
   preview?: boolean;
   hero?: boolean;
+  home?: boolean;
 }) {
   const { colors } = useTheme();
   const page = usePage();
@@ -82,6 +84,7 @@ export function DayCard({
   const tone =
     d.text_color === "auto" ? (photo ? "light" : auto) : d.text_color;
   const plain =
+    !home &&
     !hero &&
     !preview &&
     !photo &&
@@ -91,7 +94,7 @@ export function DayCard({
   const strip = layout === "list",
     small = layout === "grid",
     big = !strip && !small;
-  const size = hero ? 56 : big ? 40 : strip ? 24 : 32;
+  const size = home ? 34 : hero ? 56 : big ? 40 : strip ? 24 : 32;
   const count = (
     <AppText
       variant="display"

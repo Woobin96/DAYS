@@ -1,7 +1,9 @@
+import { usePage } from "@/components/Layout";
 import { useMemo } from "react";
 import { PanResponder, Pressable, View, Platform } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { AppText, Row, AppIconButton } from "@/components";
+import { brandColors } from "@/theme/tokens";
 import { useTheme } from "@/theme";
 import { Selection } from "@/components/Motion";
 import { dateLabel, shiftDay, weekdayOf, weekdays } from "@/utils/dates";
@@ -17,6 +19,7 @@ type Props = {
 };
 export function Week({ week, today, selected, data, pick, calendar }: Props) {
   const { colors } = useTheme();
+  const { gutter, wide } = usePage();
   const swipe = useMemo(
     () =>
       PanResponder.create({
@@ -39,7 +42,7 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
           style={{ flex: 1, minHeight: 48, justifyContent: "center" }}
         >
           <Row style={{ gap: 8 }}>
-            <AppText variant="large" style={{ flexShrink: 1 }}>
+            <AppText variant="h3" style={{ flexShrink: 1 }}>
               {selected === today
                 ? "이번 주"
                 : year + "년 " + Number(month) + "월"}
@@ -57,7 +60,9 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
             justifyContent: "center",
           }}
         >
-          <AppText style={{ color: colors.primary }}>오늘</AppText>
+          <AppText variant="label" style={{ color: colors.primary }}>
+            오늘
+          </AppText>
         </Pressable>
         <AppIconButton
           icon="chevron-left"
@@ -74,7 +79,7 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
         {...swipe.panHandlers}
         style={{
           flexDirection: "row",
-          marginHorizontal: -8,
+          marginHorizontal: wide ? -12 : -gutter,
           ...Platform.select({ web: { touchAction: "pan-y" as const } }),
         }}
       >
@@ -84,12 +89,20 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
           const current = date === today;
           const event = !!data?.byDate[date]?.length;
           const special = data?.specialDates.includes(date);
-          const ink = chosen
-            ? colors.background
-            : index === 0
+          const weekdayInk =
+            index === 0
               ? colors.error
               : index === 6
                 ? colors.blue
+                : colors.muted;
+          const ink = chosen
+            ? current
+              ? brandColors.midnight
+              : colors.background
+            : current
+              ? colors.primary
+              : index === 0 || index === 6
+                ? weekdayInk
                 : colors.text;
           return (
             <Pressable
@@ -107,32 +120,31 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
               onPress={() => pick(current ? null : date)}
               style={{ flex: 1, alignItems: "center", minHeight: 56 }}
             >
+              <AppText
+                maxFontSizeMultiplier={1.4}
+                variant="caption"
+                style={{ color: current ? colors.primary : weekdayInk }}
+              >
+                {weekdays[index]}
+              </AppText>
               <Selection
                 active={chosen}
                 style={{
-                  width: "94%",
-                  maxWidth: 56,
-                  minHeight: 64,
-                  paddingVertical: 8,
+                  marginVertical: 3,
+                  minWidth: 34,
+                  minHeight: 34,
                   justifyContent: "center",
                   alignItems: "center",
-                  gap: 4,
-                  borderRadius: 12,
-                  backgroundColor: chosen ? colors.text : colors.background,
-                  borderWidth: 1,
-                  borderColor: current ? colors.accent : colors.background,
+                  borderRadius: 24,
+                  backgroundColor: chosen
+                    ? current
+                      ? colors.accent
+                      : colors.text
+                    : current
+                      ? colors.selected
+                      : "transparent",
                 }}
               >
-                <AppText
-                  maxFontSizeMultiplier={1.4}
-                  variant="caption"
-                  style={{
-                    color:
-                      chosen || index === 0 || index === 6 ? ink : colors.muted,
-                  }}
-                >
-                  {weekdays[index]}
-                </AppText>
                 <AppText
                   maxFontSizeMultiplier={1.3}
                   variant="large"
@@ -140,29 +152,29 @@ export function Week({ week, today, selected, data, pick, calendar }: Props) {
                 >
                   {Number(date.slice(-2))}
                 </AppText>
-                <Row style={{ gap: 4, height: 6 }}>
-                  {event && (
-                    <View
-                      style={{
-                        width: 5,
-                        height: 5,
-                        borderRadius: 3,
-                        backgroundColor: chosen ? ink : colors.blue,
-                      }}
-                    />
-                  )}
-                  {special && (
-                    <View
-                      style={{
-                        width: 6,
-                        height: 6,
-                        transform: [{ rotate: "45deg" }],
-                        backgroundColor: chosen ? ink : colors.primary,
-                      }}
-                    />
-                  )}
-                </Row>
               </Selection>
+              <Row style={{ gap: 4, height: 6 }}>
+                {event && (
+                  <View
+                    style={{
+                      width: 5,
+                      height: 5,
+                      borderRadius: 3,
+                      backgroundColor: colors.blue,
+                    }}
+                  />
+                )}
+                {special && (
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      transform: [{ rotate: "45deg" }],
+                      backgroundColor: colors.accent,
+                    }}
+                  />
+                )}
+              </Row>
             </Pressable>
           );
         })}

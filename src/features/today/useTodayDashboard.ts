@@ -106,6 +106,7 @@ export function useTodayDashboard() {
     retry: days.load,
   };
   const upcoming = useSection(today, reader.upcoming, pending);
+  const todayWeek = currentWeek === week[0] ? events : otherWeek;
   const sections = [events, featured, upcoming];
   const refreshing = sections.some((section) => section.loading);
   return {
@@ -117,9 +118,8 @@ export function useTodayDashboard() {
     week,
     pick,
     events: failure ? { ...events, retry } : events,
-    todayEvents: (currentWeek === week[0] ? events : otherWeek).data?.byDate[
-      today
-    ],
+    todayEvents: todayWeek.data?.byDate[today],
+    todayError: failure || todayWeek.error,
     featured,
     upcoming: failure ? { ...upcoming, retry } : upcoming,
     refreshing,

@@ -3,12 +3,22 @@ import { Animated, Pressable, View } from "react-native";
 import { useEffect, useState } from "react";
 import { AppIconButton, AppText, Row, SectionHeader } from "@/components";
 import { useTheme } from "@/theme";
-import { stats, summary, type RecordRow } from "@/services/routine/model";
+import {
+  stats,
+  summary,
+  type Indexed,
+  type RecordRow,
+} from "@/services/routine/model";
 import { Sprite, useMotion } from "../friends/Sprite";
 import { useFriends } from "../friends/Store";
 import { useRoutine } from "./Store";
 
-function Progress({ percent, done, total }: ReturnType<typeof summary>) {
+function Progress({
+  percent,
+  done,
+  total,
+  home,
+}: ReturnType<typeof summary> & { home?: boolean }) {
   const { colors } = useTheme(),
     motion = useMotion();
   const [value] = useState(() => new Animated.Value(percent)),
@@ -29,10 +39,12 @@ function Progress({ percent, done, total }: ReturnType<typeof summary>) {
   return (
     <View style={{ gap: 8 }}>
       <Row>
-        <AppText style={{ flex: 1 }}>
-          오늘 {total}개 중 {done}개 완료
+        <AppText style={{ flex: 1 }} variant={home ? "label" : "body"}>
+          {home
+            ? done + " / " + total + " 완료"
+            : "오늘 " + total + "개 중 " + done + "개 완료"}
         </AppText>
-        <AppText variant="h2" style={{ color: colors.primary }}>
+        <AppText variant={home ? "h3" : "h2"} style={{ color: colors.primary }}>
           {number}%
         </AppText>
       </Row>
@@ -185,10 +197,22 @@ export function Entry({ row, day }: { row: RecordRow; day: string }) {
   );
 }
 
+export function routineProgress(
+  list: Indexed[],
+  today: string,
+  shared = false,
+) {
+  const visible = list.filter((x) => !x.archived_on && (!shared || x.pair_id));
+  const active = visible.filter((r) => !r.periods[0].paused);
+  return { visible, active, s: summary(active, today) };
+}
+
 export function RoutineCard({
+  home,
   shared = false,
   full = false,
 }: {
+  home?: ReturnType<typeof routineProgress>;
   shared?: boolean;
   full?: boolean;
 }) {
@@ -196,22 +220,40 @@ export function RoutineCard({
       useRoutine(),
     { colors } = useTheme(),
     { id } = useFriends();
-  const visible = list.filter((x) => !x.archived_on && (!shared || x.pair_id));
-  const active = visible.filter((r) => !r.periods[0].paused);
-  const s = summary(active, today);
+  const { visible, active, s } = home ?? routineProgress(list, today, shared);
   const best = Math.max(0, ...active.map((r) => stats(r, today).current));
   return (
     <View
-      style={{
-        gap: 12,
-        paddingVertical: 12,
-        borderTopWidth: 1,
-        borderColor: colors.border,
-      }}
+      style={
+        home
+          ? {
+              gap: 8,
+              ...(s.total
+                ? {
+                    padding: 16,
+                    paddingTop: 8,
+                    backgroundColor: colors.surface,
+                    borderRadius: 16,
+                  }
+                : {}),
+            }
+          : {
+              gap: 12,
+              paddingVertical: 12,
+              borderTopWidth: 1,
+              borderColor: colors.border,
+            }
+      }
     >
       <Row>
         <View style={{ flex: 1 }}>
-          <SectionHeader>{shared ? "우리의" : "오늘의"} ROUTINE</SectionHeader>
+          <SectionHeader>
+            {home
+              ? "오늘의 루틴"
+              : shared
+                ? "우리의 ROUTINE"
+                : "오늘의 ROUTINE"}
+          </SectionHeader>
           {!!visible.length && (
             <AppText variant="caption" style={{ color: colors.muted }}>
               현재 가장 긴 연속 기록 {best}회
@@ -313,7 +355,7 @@ export function RoutineCard({
       )}
       {s.total ? (
         <>
-          <Progress {...s} />
+          <Progress {...s} home={!!home} />
           {s.rows.map((row) => (
             <Entry key={row.r.id} day={today} row={row} />
           ))}
@@ -329,7 +371,9 @@ export function RoutineCard({
                   ? "오늘은 예정된 루틴이 없어요."
                   : shared
                     ? "둘이 함께할 작은 습관을 정해 보세요."
-                    : "하루에 하나, 작은 습관부터 시작해 보세요."}
+                    : home
+                      ? "루틴을 추가하고 매일 기록해 보세요."
+                      : "하루에 하나, 작은 습관부터 시작해 보세요."}
           </AppText>
         )
       )}

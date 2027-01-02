@@ -72,8 +72,10 @@ export function Progress({
 export function TaskLine({
   item,
   compact = false,
+  homeDate,
 }: {
   item: TaskRow;
+  homeDate?: string;
   compact?: boolean;
 }) {
   const { colors } = useTheme();
@@ -82,6 +84,8 @@ export function TaskLine({
   } = useSettings();
   const { check, open, pending, now, lists } = useTasks();
   const [actions, menu] = useState(false);
+  const home = !!homeDate;
+  const checkedColor = home ? colors.primary : colors.text;
   const done = !!item.completed_at;
   const late = overdue(item, now);
   const list = lists.find((l) => l.id === item.list_id);
@@ -117,7 +121,7 @@ export function TaskLine({
   return (
     <Reveal
       {...(Platform.OS === "android" ? swipe.panHandlers : {})}
-      style={{ borderBottomWidth: 1, borderColor: colors.border }}
+      style={{ borderBottomWidth: home ? 0 : 1, borderColor: colors.border }}
     >
       <Row style={{ gap: 2, alignItems: "flex-start" }}>
         <Pressable
@@ -129,7 +133,7 @@ export function TaskLine({
           onPress={() => check(item)}
           style={{
             width: 48,
-            minHeight: 56,
+            minHeight: home ? 48 : 56,
             alignItems: "center",
             justifyContent: "center",
             marginLeft: -8,
@@ -142,14 +146,18 @@ export function TaskLine({
               justifyContent: "center",
               width: 24,
               height: 24,
-              borderRadius: 12,
+              borderRadius: home ? 7 : 12,
               borderWidth: 1.7,
-              borderColor: done ? colors.text : colors.muted,
-              backgroundColor: done ? colors.text : colors.background,
+              borderColor: done ? checkedColor : colors.muted,
+              backgroundColor: done ? checkedColor : colors.background,
             }}
           >
             {done && (
-              <Feather name="check" color={colors.background} size={16} />
+              <Feather
+                name="check"
+                color={home ? colors.onPrimary : colors.background}
+                size={16}
+              />
             )}
           </Selection>
         </Pressable>
@@ -158,7 +166,13 @@ export function TaskLine({
           accessibilityLabel={item.title + " 상세"}
           onPress={detail}
           onLongPress={() => menu(true)}
-          style={{ flex: 1, gap: 4, paddingVertical: 12, minHeight: 52 }}
+          style={{
+            flex: 1,
+            gap: home ? 2 : 4,
+            paddingVertical: home ? 8 : 12,
+            minHeight: home ? 48 : 52,
+            justifyContent: home ? "center" : "flex-start",
+          }}
         >
           <AppText
             variant="large"
@@ -170,48 +184,55 @@ export function TaskLine({
           >
             {item.title}
           </AppText>
-          <Row style={{ gap: 8, flexWrap: "wrap" }}>
-            <AppText
-              variant="caption"
-              style={{ color: late ? colors.error : colors.muted }}
-            >
-              {late ? "기한 지남 · " : ""}
-              {item.due_date?.replaceAll("-", ".") ?? "날짜 없음"}
-              {item.due_time ? " " + formatClock(item.due_time, hour12) : ""}
-            </AppText>
-            <Row style={{ gap: 4 }}>
-              <Feather name={flag} color={tone} size={13} />
-              <AppText variant="caption" style={{ color: tone }}>
-                {priorities[item.priority]}
+          {home ? (
+            <TaskMeta item={item} date={homeDate} late={late} hour12={hour12} />
+          ) : (
+            <Row style={{ gap: 8, flexWrap: "wrap" }}>
+              <AppText
+                variant="caption"
+                style={{ color: late ? colors.error : colors.muted }}
+              >
+                {late ? "기한 지남 · " : ""}
+                {item.due_date?.replaceAll("-", ".") ?? "날짜 없음"}
+                {item.due_time ? " " + formatClock(item.due_time, hour12) : ""}
               </AppText>
+              <Row style={{ gap: 4 }}>
+                <Feather name={flag} color={tone} size={13} />
+                <AppText variant="caption" style={{ color: tone }}>
+                  {priorities[item.priority]}
+                </AppText>
+              </Row>
+              {list && (
+                <AppText
+                  variant="caption"
+                  style={{ color: colors[list.color] }}
+                >
+                  {list.icon} {list.name}
+                </AppText>
+              )}
+              {!!item.day && (
+                <Feather
+                  name="repeat"
+                  size={14}
+                  accessibilityLabel="반복"
+                  color={colors.muted}
+                />
+              )}
+              {!!item.description && (
+                <Feather
+                  name="file-text"
+                  accessibilityLabel="메모"
+                  size={14}
+                  color={colors.muted}
+                />
+              )}
+              {!!sub && (
+                <AppText variant="caption" style={{ color: colors.muted }}>
+                  ☑ {item.subitems.filter((s) => s.done).length}/{sub}
+                </AppText>
+              )}
             </Row>
-            {list && (
-              <AppText variant="caption" style={{ color: colors[list.color] }}>
-                {list.icon} {list.name}
-              </AppText>
-            )}
-            {!!item.day && (
-              <Feather
-                name="repeat"
-                size={14}
-                accessibilityLabel="반복"
-                color={colors.muted}
-              />
-            )}
-            {!!item.description && (
-              <Feather
-                name="file-text"
-                accessibilityLabel="메모"
-                size={14}
-                color={colors.muted}
-              />
-            )}
-            {!!sub && (
-              <AppText variant="caption" style={{ color: colors.muted }}>
-                ☑ {item.subitems.filter((s) => s.done).length}/{sub}
-              </AppText>
-            )}
-          </Row>
+          )}
         </Pressable>
         {!compact && (
           <AppIconButton
@@ -253,6 +274,42 @@ export function TaskLine({
     </Reveal>
   );
 }
+function TaskMeta({
+  item,
+  date,
+  late,
+  hour12,
+}: {
+  item: TaskRow;
+  date: string;
+  late: boolean;
+  hour12: boolean;
+}) {
+  const { colors } = useTheme();
+  const meta = [
+    late && "기한 지남",
+    item.due_date !== date && item.due_date?.replaceAll("-", "."),
+    item.due_time && formatClock(item.due_time, hour12),
+    item.priority !== "normal" && priorities[item.priority],
+    item.day && "반복",
+    item.description && "메모",
+    !!item.subitems.length &&
+      "하위 " +
+        item.subitems.filter((s) => s.done).length +
+        "/" +
+        item.subitems.length,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return meta ? (
+    <AppText
+      variant="caption"
+      style={{ color: late ? colors.error : colors.muted }}
+    >
+      {meta}
+    </AppText>
+  ) : null;
+}
 export function TaskFailure({ retry }: { retry: () => void }) {
   return (
     <View style={{ gap: 8 }}>
@@ -261,9 +318,21 @@ export function TaskFailure({ retry }: { retry: () => void }) {
     </View>
   );
 }
-export function TodayTasks({ date }: { date: string }) {
+export function SelectedTasks({ date }: { date: string }) {
+  const result = useTodayTasks(date);
+  return <TodayTasks date={date} result={result} />;
+}
+
+export function TodayTasks({
+  date,
+  result,
+}: {
+  date: string;
+  result: ReturnType<typeof useTodayTasks>;
+}) {
   const { today, now } = useTasks();
-  const { rows, failed, retry } = useTodayTasks(date);
+  const { colors } = useTheme();
+  const { rows, failed, retry } = result;
   const due = rows?.filter((r) => r.due_date === date) ?? [];
   const past =
     rows?.filter(
@@ -278,6 +347,7 @@ export function TodayTasks({ date }: { date: string }) {
     ),
   ];
   const [limit, more] = useState(5);
+  const tally = progress(due, date);
   return (
     <View style={{ gap: 8 }}>
       {failed && <TaskFailure retry={retry} />}
@@ -287,15 +357,21 @@ export function TodayTasks({ date }: { date: string }) {
           <AppSkeleton />
         </>
       )}
-      {rows && <Progress rows={rows} day={date} compact />}
+      {!failed && tally.total > 0 && (
+        <AppText variant="caption" style={{ color: colors.muted }}>
+          {tally.done} / {tally.total} 완료 · {tally.percent}%
+        </AppText>
+      )}
       {!!past.length && (
         <AppText>이전 마감일을 넘긴 할 일 {past.length}개</AppText>
       )}
       {!failed && rows && !sorted.length && (
-        <AppText>오늘의 작은 목표를 만들어 보세요.</AppText>
+        <AppText style={{ color: colors.muted }}>
+          예정된 할 일이 없어요.
+        </AppText>
       )}
       {sorted.slice(0, limit).map((r) => (
-        <TaskLine key={r.key} item={r} compact />
+        <TaskLine key={r.key} item={r} compact homeDate={date} />
       ))}
       {sorted.length > 5 && (
         <AppButton

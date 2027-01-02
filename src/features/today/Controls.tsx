@@ -9,13 +9,7 @@ import { HomeLogo } from "../developer/Mode";
 import { BottomSheet } from "@/components";
 import Feather from "@expo/vector-icons/Feather";
 import { useRouter } from "expo-router";
-import {
-  AppHeader,
-  AppText,
-  AppIconButton,
-  Row,
-  type IconName,
-} from "@/components";
+import { AppText, AppIconButton, Row, type IconName } from "@/components";
 import { useTheme } from "@/theme";
 import { light } from "@/theme/tokens";
 import brand from "@/constants/brand.json";
@@ -34,62 +28,65 @@ export function Header({ action }: { action: ReactNode }) {
   const initial = Array.from(account?.nickname.trim() ?? "")[0];
   return (
     <Row style={{ gap: 8 }}>
-      <HomeLogo size={narrow ? 24 : 32} light={colors === light} />
-      <View style={{ flex: 1 }}>
-        <AppHeader
-          title={brand.name}
-          right={
-            <Row style={{ gap: 0 }}>
-              <NoticeBell />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="내 프로필, MY 열기"
-                onPress={() => router.navigate("/my")}
-                style={{
-                  width: 48,
-                  height: 48,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+      <HomeLogo size={narrow ? 24 : 30} light={colors === light} />
+      <AppText
+        accessibilityRole="header"
+        variant="h2"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={1.3}
+        style={{ flex: 1, letterSpacing: -0.7 }}
+      >
+        {brand.name}
+      </AppText>
+      <Row style={{ gap: 0 }}>
+        <NoticeBell />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="내 프로필, MY 열기"
+          onPress={() => router.navigate("/my")}
+          style={{
+            width: 48,
+            height: 48,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: colors.secondary,
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
+            }}
+          >
+            {avatar &&
+            /^(https:\/\/|data:image\/jpeg;base64,)/.test(avatar) &&
+            failed !== avatar ? (
+              <Image
+                source={avatar}
+                cachePolicy="none"
+                style={{ width: 34, height: 34 }}
+                onError={() => setFailed(avatar)}
+              />
+            ) : initial ? (
+              <AppText
+                variant="h3"
+                maxFontSizeMultiplier={1.5}
+                style={{ color: colors.primary }}
               >
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
-                    backgroundColor: colors.surface,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    overflow: "hidden",
-                  }}
-                >
-                  {avatar &&
-                  /^(https:\/\/|data:image\/jpeg;base64,)/.test(avatar) &&
-                  failed !== avatar ? (
-                    <Image
-                      source={avatar}
-                      cachePolicy="none"
-                      style={{ width: 40, height: 40 }}
-                      onError={() => setFailed(avatar)}
-                    />
-                  ) : initial ? (
-                    <AppText
-                      variant="h3"
-                      maxFontSizeMultiplier={1.5}
-                      style={{ color: colors.primary }}
-                    >
-                      {initial}
-                    </AppText>
-                  ) : (
-                    <Feather name="user" size={20} color={colors.muted} />
-                  )}
-                </View>
-              </Pressable>
-              {action}
-            </Row>
-          }
-        />
-      </View>
+                {initial}
+              </AppText>
+            ) : (
+              <Feather name="user" size={20} color={colors.muted} />
+            )}
+          </View>
+        </Pressable>
+        {action}
+      </Row>
     </Row>
   );
 }
