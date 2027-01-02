@@ -1,4 +1,4 @@
-# Phase 06 · MY와 개인정보
+# DAYS 0.4.1 · MY와 개인정보
 
 ## 설계 결정
 
@@ -8,11 +8,12 @@ Phase 05까지의 계정 세션, 프로필, 기기 테마와 계정별 탭 범�
 - 변경 사진은 기존 사진 변환기로 긴 변 최대 240px, JPEG 120,000바이트 이하로 변환하고 profiles.avatar_url에 데이터 URI로 저장한다. 프로필 RLS가 적용되며 별도 공개 버킷은 없다. 외부 사진 주소는 기존 HTTPS 표시를 유지한다. 이메일 계정은 Supabase Auth 이메일 변경 절차를 사용하고 Google 계정은 제공자에서 관리한다.
 - 기존 테마는 기기 공통이다. 앱 시작 탭, 햅틱, 시각 형식, 디데이 및 할 일 표시는 계정별 기기 설정이다. 재로그인 시 복원하며 기기 간에는 동기화하지 않는다. 검증되지 않은 로컬 값은 기본값으로 대체한다. 시작 탭은 루트로 들어오는 새 세션에만 적용하고 특정 화면 링크와 포그라운드 복귀 시 열린 화면을 보호한다.
 - Calendar의 요일과 월 그리드는 같은 시작 요일을 사용한다. 12시간 설정은 표시만 바꾸며 저장 시각과 입력 형식은 유지한다. 숨김 설정은 원본과 Today 진행률을 변경하지 않는다. 한국어만 제공한다. 햅틱은 네이티브 탭과 설정 선택에 적용한다.
-- Google 로그인은 캘린더 접근 동의를 대신하지 않는다. Google Calendar는 [별도 동의와 선택 동기화](GOOGLE_CALENDAR.md)를 사용한다. 공휴일과 알림은 준비 중이다. 실제 문의처가 확정되면 지원 메뉴를 연결한다. 라이선스는 직접 의존성과 Pretendard 기준이며 변경 시 `node scripts/licenses.mjs`로 갱신한다. Expo Router는 Expo 패키지의 MIT 본문을 사용한다. 배포 전 전이 의존성 및 네이티브 고지 범위도 검토한다.
+- Google 로그인은 캘린더 접근 동의를 대신하지 않는다. Google Calendar는 [별도 동의와 선택 동기화](GOOGLE_CALENDAR.md)를 사용한다. 직접 의존성 및 Pretendard 고지는 의존성 변경 시 `node scripts/licenses.mjs`로 갱신한다.
+- 개발자 문의와 오류 신고는 hmy1219@naver.com으로 보내는 작성 화면만 연다. 문의는 버전, 신고는 버전과 OS·모델만 자동 입력한다. Android는 OS 릴리스와 모델, iOS는 OS 버전과 Expo에서 확인 가능한 모델을 사용한다. 웹은 기기 정보를 직접 입력한다. 사용자 지정 기기 이름, 계정·콘텐츠·로그는 읽지 않는다. 웹은 메일 처리기 유무를 알 수 없어 항상 복사 버튼과 선택 가능한 주소를 둔다.
 
 ## 문서와 동의
 
-[개인정보 처리방침과 이용약관 초안](../src/services/account/legal.json)은 앱과 후속 공개 페이지에서 함께 사용할 수 있는 UTF-8 JSON이다. 버전별 원문과 이력을 보관하고 정식 공개 전 내용, 법적 근거와 시행일을 별도 검토한다. 공개 레지스트리 legal_documents는 익명·회원에게 초안과 공개 시점이 지난 버전만 보여 준다. 변경은 관리자가 검토한 새 SQL로 진행한다. 앱에서 관리자 키로 쓰지 않는다.
+[문서 원본](../src/services/account/legal.json)의 시행일은 ‘DAYS 0.4.1 정식 공개일’로 표시한다. 공개 전 확정 날짜로 교체한 뒤 앱과 웹을 함께 생성한다. 읽음 기록의 외래 키를 위해 [문서 등록 SQL](../supabase/migrations/202701030001_my_documents.sql)을 준비했다. 운영 DB에 적용하지 않았다. 적용 전에는 새 버전의 읽음 기록 저장이 실패할 수 있다. 등록 후에도 draft=true이고 published_at은 비어 있다. 실제 게시·동의 처리와 구별한다.
 
 |상황|기록과 처리|
 |---|---|
@@ -43,10 +44,25 @@ MY → 내 데이터 관리에서 로그인 계정의 프로필, 캘린더와 �
 
 ## 출시 전 확인
 
-운영자와 담당자, 지원 및 권리 요청 연락처, 관할과 분쟁 절차, 가입 기준, 보유·파기·법적 보존 및 백업 정책, SMTP와 위탁 계약, 리전과 국외 이전, 제3자 제공 여부, 변경 고지와 시행일을 확정한다. [개인정보 보호법 제30조](https://www.law.go.kr/법령/개인정보보호법/제30조) 등을 검토하고 법률 검토 결과를 반영한다. 필요하면 보존 예외를 구현한 뒤 출시한다.
+- 운영 주체·담당자, 가입 연령, 고지와 동의 절차, 법적 근거, 메일·로그·백업 보존과 파기 기한, 실제 SMTP 제공자와 위탁·제공 관계를 확인한다. Supabase 리전과 Google·Expo 등 외부 처리 경로를 계약 및 운영 환경에서 확인하고 이전 대상·국가·시점·방법·보유 기간·거부 방법과 근거를 확정한다. [개인정보 보호법 제21조](https://www.law.go.kr/법령/개인정보보호법/제21조), [제28조의8](https://www.law.go.kr/법령/개인정보보호법/제28조의8), [제30조](https://www.law.go.kr/법령/개인정보보호법/제30조) 검토가 필요하다.
+- **삭제 범위** · [TOGETHER](../supabase/migrations/202612290001_together.sql)의 profile_signal은 초대를 제거하고 archive_pair로 연결을 닫는다. 회원 관계·공유 일정·다이어리·활동·초대 확인 및 신호 데이터와 days-diary 사진의 일괄 삭제는 확인되지 않았다. [ROUTINE](../supabase/migrations/202612300001_routine.sql)의 탈퇴 트리거는 개인 루틴만 삭제한다. [삭제 함수](../supabase/functions/delete-account/index.ts)의 Storage 정리는 dday-images에 한정된다. 공유 자료의 보존 필요성·근거·기간 및 실제 삭제 절차부터 확정해야 한다. 영구 보관이 정당하다고 간주하지 않는다.
+- **외부 요청** · [Google Play 계정 삭제 안내](https://support.google.com/googleplay/android-developer/answer/13327111?hl=ko)에 따라 로그인 없이 삭제를 요청할 메일 경로를 제공한다. 요청 수신, 본인 확인, Google 연결 철회·파일·공유 기록 정리 및 결과 통지 절차와 처리 기한을 운영자가 검증해야 한다. 이메일로 OTP를 받거나 계정을 자동 삭제하지 않는다.
+- **외부 데이터** · Calendar 일정은 선택 동기화 및 알림에 사용된다. 서버 푸시는 설정에 따라 일정 제목·내용과 식별자를 Expo 경유로 전달한다. 광고 요청에는 Calendar 데이터가 없다. [Google API 정책](https://developers.google.com/terms/api-services-user-data-policy)의 Limited Use 고지를 포함했다. 실제 권한 심사와 운영자 접근 절차, [광고 SDK 공개 항목](https://developers.google.com/admob/android/privacy/play-data-disclosure), [Play 데이터 보안 신고](https://support.google.com/googleplay/android-developer/answer/10144311?hl=ko)를 출시 빌드와 대조한다.
 
-외부 계정 삭제 요청 페이지는 향후 운영 도메인에서 로그인 후 동일한 서버 함수와 이메일 확인 절차를 호출하도록 설계한다. 공개 페이지에는 삭제 범위, 소요 시간, 보존 예외, 문의 경로를 포함한다. 공개 페이지 자체는 아직 배포하지 않았다.
+## 공개 페이지 준비
 
-## Phase 07 고지
+Node 26에서 `node scripts/legal-pages.mjs`를 실행하면 `dist/legal`에 한국어 정적 HTML 세 개, CSS와 Pretendard·라이선스가 생성된다. 이 폴더만 게시 대상으로 사용한다. DAYS는 공개 저장소로 [GitHub Pages 프로젝트 사이트](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) 구성이 가능하다. 기존 포트폴리오와 분리한다. 사용자 승인 전 배포 및 Pages 설정 변경은 하지 않는다.
 
-약관과 개인정보 초안 draft-2026.12.16-gc는 Calendar 권한·이용·보관·해제·외부 처리·Limited Use를 설명한다. 내보내기에는 연결 계정 표시, 캘린더와 캐시 일정의 허용 필드가 포함된다. [출시 전 확인 사항](GOOGLE_CALENDAR_SETUP.md)을 따른다.
+예정 주소는 `https://woobin96.github.io/DAYS/` 아래 `privacy/`, `terms/`, `account-deletion/`이다. 2027-01-03 세 주소 모두 HTTP 404. 승인 후 실제 도메인과 로그인 없는 접근, 링크·메일·본문 및 시행일 일치 여부를 다시 확인한다.
+
+## 0.4.1(26) 검증 · 2027-01-03
+
+| 범위 | 결과 |
+|---|---|
+| MY-001~010, 032~038 | P · 웹 Preview에서 MY 진입, 버전·업데이트 내역 및 HOME 복귀. N/T · 실계정 편집·설정 전체 회귀 |
+| MY-011~015 | P · Chrome에서 로그인 전과 MY의 두 문서 진입·끝까지 스크롤·고정 헤더·복귀. 임시 PGlite에서 신규 문서 등록·읽음·동의 거부·계정 분리. 운영 반영 N/T |
+| MY-016~031 | P · 내보내기 및 탈퇴 모의 테스트, 임시 DB의 기존 계정 삭제와 타 계정 보존. N/T · 실제 OTP·Storage·모든 후속 공유 데이터 삭제 |
+| MY-039~040 | P · Android·iOS Hermes 번들, 타입 검사, npm test 190/190, diff 검사. N/T · 서명 앱 빌드 및 기기 설치 |
+| 문의·오류 | P · 수신자·제목·본문·특수문자·민감 필드 제외, Android/iOS 모델과 메일 앱 실패 모의, 웹 복사 성공·거부 Toast. N/T · 실제 메일 앱과 클립보드. 메일 발송 N/A |
+| 공개 문서 | P · 로컬 HTTP에서 세 경로의 원문·시행일·제목·키보드 건너뛰기·이메일 링크, 라이트 320px·다크 1024px 가로 넘침 검사. N/T · 실제 공개 배포 |
+| 광고·푸시 | P · 기존 자동화. N/T · 실기기 광고·푸시 수신. 기존 UMP 양식 문제는 별도이며 정책·설정은 유지했다. |

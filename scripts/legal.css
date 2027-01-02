@@ -1,0 +1,25 @@
+@font-face{font-family:Pretendard;src:url(Pretendard-Regular.otf);font-display:swap}
+@font-face{font-family:Pretendard;src:url(Pretendard-Bold.otf);font-weight:700;font-display:swap}
+:root { color-scheme: light dark; --bg:#fcfbf8; --ink:#17181c; --copy:#494846; --rule:#e4e1da; --link:#a44212 }
+@media (prefers-color-scheme:dark) {
+  :root { --bg:#17181c; --ink:#faf7f2; --copy:#d4d1cb; --rule:#393a40; --link:#ff9355 }
+}
+body {
+  background:var(--bg); color:var(--ink); max-width:44rem; margin:auto; padding:0 5vw;
+  font:1rem/1.8 Pretendard,system-ui,sans-serif; word-break:keep-all; overflow-wrap:anywhere
+}
+header, nav { display:flex; align-items:center; flex-wrap:wrap; gap:0 1.25rem }
+header { justify-content:space-between; padding:1rem 0; border-bottom:1px solid var(--rule) }
+strong { font-size:1.6rem; letter-spacing:-.05em }
+span { color:#ff9355 }
+a { display:inline-flex; align-items:center; min-height:48px; color:var(--link); text-underline-offset:4px }
+a:focus-visible { outline:3px solid var(--link); outline-offset:3px }
+.skip:not(:focus) { position:absolute; left:-10000px }
+nav a { font-size:.94rem; color:var(--copy); text-decoration:none }
+[aria-current], nav a:hover { color:var(--link); text-decoration:underline; font-weight:700 }
+h1 { margin:2.5rem 0 .5rem; font-size:clamp(1.8rem,5vw,2.5rem); line-height:1.3; letter-spacing:-.04em }
+h2 { font-size:1.22rem; line-height:1.5; margin:2.2rem 0 .65rem }
+p { white-space:pre-line; color:var(--copy); margin:0 }
+.date { font-size:.95rem; margin-bottom:1.5rem }
+.request { background:#ff9355; color:#17181c; font-weight:700; padding:0 1.1rem; border-radius:12px }
+footer { border-top:1px solid var(--rule); margin-top:3rem; padding:1rem 0 3rem }

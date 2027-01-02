@@ -1,7 +1,7 @@
-import {AppModal} from "@/components/Motion";
+import { AppModal } from "@/components/Motion";
 import { useState } from "react";
 import { View } from "react-native";
-import { TextAction } from "../auth/Form";
+import { TextAction, useRequest } from "../auth/Form";
 import {
   AppText,
   AppButton,
@@ -10,32 +10,51 @@ import {
   AppIconButton,
 } from "@/components";
 import { useSession } from "../auth/Session";
-import { useRequest } from "../auth/Form";
 import { Group, Item, Hint } from "./Parts";
 import { markRead } from "@/services/account/repository";
-import legal from "@/services/account/legal.json";
+import { supportEmail } from "@/services/account/contact";
+import { openGooglePolicy } from "@/services/account/support";
+import {
+  documents,
+  effective,
+  googlePolicy,
+  version,
+} from "@/services/account/documents";
 import packages from "@/services/account/licenses.json";
-export function Document({ kind }: { kind: keyof typeof legal }) {
+type Kind = "privacy" | "terms";
+export function Document({ kind }: { kind: Kind }) {
   const { state } = useSession();
-  const doc = legal[kind];
+  const [linkFailed, setLinkFailed] = useState(false);
+  const doc = documents[kind];
   const [saved, done] = useState(false);
   const { busy, error, run } = useRequest();
   return (
     <>
       <Hint>
-        법률 검토 전 초안 · {doc.version}
-        {"\n"}시행일 미정
+        시행일 · {effective}
+        {"\n"}문서 버전 · {version}
       </Hint>
       {doc.sections.map(([title, body], i) => (
         <View key={title} style={{ gap: 8 }}>
-          <AppText variant="large">
-            {i + 1}. {title}
+          <AppText variant="h3" accessibilityRole="header">
+            {kind === "terms" ? `제${i + 1}조` : `${i + 1}.`} {title}
           </AppText>
-          <AppText selectable style={{ lineHeight: 23 }}>
+          <AppText selectable style={{ lineHeight: 25 }}>
             {body}
           </AppText>
+          {body.includes("Limited Use") && (
+            linkFailed ? (
+              <AppText selectable>{googlePolicy}</AppText>
+            ) : (
+              <TextAction
+                label="Google API 서비스 사용자 데이터 정책"
+                onPress={() => void openGooglePolicy().catch(() => setLinkFailed(true))}
+              />
+            )
+          )}
         </View>
       ))}
+      <AppText selectable>개발자 문의 · {supportEmail}</AppText>
       {state.account && (
         <Hint>
           읽음 기록은 선택 사항입니다. 동의 효력이 없으며 기록하지 않아도
@@ -50,7 +69,7 @@ export function Document({ kind }: { kind: keyof typeof legal }) {
               ? undefined
               : () =>
                   void run(async () => {
-                    await markRead(state.account!.id, kind, doc.version);
+                    await markRead(state.account!.id, kind, version);
                     done(true);
                   })
           }
@@ -58,7 +77,7 @@ export function Document({ kind }: { kind: keyof typeof legal }) {
       )}
       {!!error && (
         <Hint error>
-          기록하지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.
+          읽음 기록을 저장하지 못했어요. 문서는 계속 읽을 수 있어요.
         </Hint>
       )}
     </>
@@ -86,7 +105,7 @@ export function Licenses() {
   );
 }
 export function PublicDocuments() {
-  const [kind, set] = useState<keyof typeof legal>();
+  const [kind, set] = useState<Kind>();
   const close = () => set(undefined);
   return (
     <Row style={{ justifyContent: "center", flexWrap: "wrap", gap: 8 }}>
@@ -98,17 +117,21 @@ export function PublicDocuments() {
       />
       {kind && (
         <AppModal visible onRequestClose={close}>
-          <AppScreen full>
-            <Row>
-              <AppIconButton
-                icon="arrow-left"
-                label="로그인으로 돌아가기"
-                onPress={close}
-              />
-              <AppText variant="h2" style={{ flex: 1 }}>
-                {legal[kind].title}
-              </AppText>
-            </Row>
+          <AppScreen
+            full
+            header={
+              <Row>
+                <AppIconButton
+                  icon="arrow-left"
+                  label="로그인으로 돌아가기"
+                  onPress={close}
+                />
+                <AppText variant="h2" accessibilityRole="header" style={{ flex: 1 }}>
+                  {documents[kind].title}
+                </AppText>
+              </Row>
+            }
+          >
             <Document kind={kind} />
           </AppScreen>
         </AppModal>

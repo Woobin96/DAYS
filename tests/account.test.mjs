@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { documents, version, effective, deletionScope } from "../src/services/account/documents.ts";
+import { mailto, supportEmail } from "../src/services/account/contact.ts";
 import { sanitize, serialize } from "../src/services/account/export.ts";
 import {
   defaults,
@@ -56,25 +58,38 @@ test("CSV 수식·큰따옴표·줄바꿈 처리", () => {
   assert(csv.includes('"a,""b""\nc"'));
 });
 test("문서 버전과 고지·약관 구분", () => {
-  const docs = JSON.parse(
-    readFileSync("src/services/account/legal.json", "utf8"),
-  );
   const sql = readFileSync(
-    "supabase/migrations/202612170001_notifications.sql",
+    "supabase/migrations/202701030001_my_documents.sql",
     "utf8",
   );
-  for (const [kind, doc] of Object.entries(docs))
-    assert(
-      sql.includes(
-        "('" +
-          kind +
-          "','" +
-          doc.version +
-          "','" +
-          (kind === "privacy" ? "notice" : "required") +
-          "')",
-      ),
-    );
+  assert(sql.includes(`('privacy','${version}','notice')`));
+  assert(sql.includes(`('terms','${version}','required')`));
+  assert(effective && !effective.includes("미정"));
+  for (const doc of Object.values(documents)) {
+    assert(!JSON.stringify(doc).match(/초안|확정 전|시행일 미정/));
+    assert(doc.sections.every(([title, body]) => title && body));
+  }
+  assert.deepEqual(documents.privacy.sections.slice(-deletionScope.length), deletionScope);
+  assert.deepEqual(documents["account-deletion"].sections.slice(-deletionScope.length), deletionScope);
+  assert.match(JSON.stringify(documents.privacy), /Limited Use/);
+  assert.match(JSON.stringify(deletionScope), /공동 루틴 기록은 서버에 남을 수 있습니다/);
+});
+
+test("문의·신고는 허용한 정보만 포함한 작성 링크를 만든다", () => {
+  const device = { os: "Android 17", model: "A&B + #1", uid: "private", token: "private",
+    email: "private@example.invalid", event: "private", location: "private" };
+  for (const report of [false, true]) {
+    const url = new URL(mailto("0.4.1", report ? device : undefined));
+    assert.equal(url.protocol, "mailto:");
+    assert.equal(url.pathname, "hmy1219@naver.com");
+    assert.equal(url.pathname, supportEmail);
+    assert.deepEqual([...url.searchParams.keys()], ["subject", "body"]);
+    assert.equal(url.searchParams.get("subject"), report ? "[DAYS] 오류 신고" : "[DAYS] 서비스 문의");
+    assert.deepEqual(url.searchParams.get("body").split("\r\n"), report
+      ? ["앱 버전: 0.4.1", "OS 및 OS 버전: Android 17", "기기 모델: A&B + #1", "",
+          "발생 화면:", "발생 현상:", "재현 절차:", "기대 결과:", "추가 참고 사항:"]
+      : ["문의 유형:", "문의 내용:", "", "앱 버전: 0.4.1"]);
+  }
 });
 const id = "00000000-0000-4000-8000-000000000001",
   path = id + "/" + id + "/" + id + ".jpg";

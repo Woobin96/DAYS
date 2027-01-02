@@ -1,5 +1,13 @@
 export const updates = [
   {
+    version: "0.4.1",
+    title: "이용 안내와 문의",
+    notes: [
+      "MY에서 개인정보 처리방침과 서비스 이용약관을 확인할 수 있어요.",
+      "문의나 오류 신고를 선택하면 이메일 작성 화면이 열려요.",
+    ],
+  },
+  {
     version: "0.4.0",
     title: "Android 광고 테스트",
     notes: [

@@ -1,6 +1,8 @@
 import { Columns } from "@/components/Layout";
 import { AppModal } from "@/components/Motion";
 import { updates } from "@/services/account/updates";
+import { supportEmail } from "@/services/account/contact";
+import { composeEmail, copyEmail } from "@/services/account/support";
 import { Manage } from "../together/Manage";
 import { FriendEntry, FriendSettings } from "../friends/Settings";
 import { NoticeSettings } from "../notifications/Host";
@@ -176,29 +178,39 @@ function Details({
         );
     }
   }
+  const header = (
+    <Row>
+      <AppIconButton
+        icon="arrow-left"
+        label="MY로 돌아가기"
+        onPress={locked ? undefined : close}
+      />
+      <AppText variant="h2" accessibilityRole="header" style={{ flex: 1 }}>
+        {titles[panel]}
+      </AppText>
+    </Row>
+  );
+  const document = panel === "terms" || panel === "privacy";
   return (
     <AppModal
       visible
       onRequestClose={locked ? () => {} : close}
       animationType="slide"
     >
-      <AppScreen full>
-        <Row>
-          <AppIconButton
-            icon="arrow-left"
-            label="MY로 돌아가기"
-            onPress={locked ? undefined : close}
-          />
-          <AppText variant="h2" accessibilityRole="header" style={{ flex: 1 }}>
-            {titles[panel]}
-          </AppText>
-        </Row>
+      <AppScreen full header={document ? header : undefined}>
+        {!document && header}
         {content()}
       </AppScreen>
     </AppModal>
   );
 }
 export default function Account() {
+  const toast = useDaysToast();
+  function contact(report: boolean) {
+    void composeEmail(version, report).catch(() =>
+      toast.error("메일 앱을 열 수 없어요. 아래 이메일 주소를 복사해 주세요."),
+    );
+  }
   const ads = useAds();
   const optionsRequired =
     ads.info?.privacyOptionsRequirementStatus === "REQUIRED";
@@ -409,13 +421,11 @@ export default function Account() {
               <Item
                 icon="shield"
                 label="개인정보 처리방침"
-                value="초안"
                 onPress={() => open("privacy")}
               />
               <Item
                 icon="file-text"
                 label="서비스 이용약관"
-                value="초안"
                 onPress={() => open("terms")}
               />
             </Group>
@@ -430,15 +440,29 @@ export default function Account() {
               <Item
                 icon="mail"
                 label="개발자 문의"
-                value="연락처 확정 전"
-                muted
+                onPress={() => contact(false)}
               />
               <Item
                 icon="alert-circle"
                 label="오류 신고"
-                value="접수처 확정 전"
-                muted
+                onPress={() => contact(true)}
               />
+              <View style={{ gap: 8, paddingVertical: 12 }}>
+                <Hint>
+                  메일 앱이 없으면 아래 주소로 보내 주세요. 비밀번호와 인증번호,
+                  개인 일정은 제외해 주세요.
+                </Hint>
+                <AppText selectable>{supportEmail}</AppText>
+                <AppButton
+                  label="이메일 주소 복사"
+                  onPress={() =>
+                    void copyEmail().then(
+                      () => toast.success("이메일 주소를 복사했어요."),
+                      () => toast.error("주소를 길게 눌러 직접 복사해 주세요."),
+                    )
+                  }
+                />
+              </View>
             </Group>
             <Group title="앱 정보">
               <Item icon="info" label="앱 이름" value={brand.name} />
